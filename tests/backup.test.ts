@@ -13,3 +13,14 @@ describe('backup validation', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe('backup with nutrition tables', () => {
+  const base = { app: 'boneh-guf', version: 1, profile: null, sessions: [] };
+  it('accepts known nutrition tables', () => {
+    expect(parseBackup(JSON.stringify({ ...base, extra: { weights: [{ date: '2026-12-01', kg: 65 }], food: [] } })).ok).toBe(true);
+  });
+  it('rejects unknown or broken tables', () => {
+    expect(parseBackup(JSON.stringify({ ...base, extra: { hacked: [] } })).ok).toBe(false);
+    expect(parseBackup(JSON.stringify({ ...base, extra: { food: 'x' } })).ok).toBe(false);
+  });
+});

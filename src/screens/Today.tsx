@@ -11,6 +11,33 @@ import type { Plan } from '../engine/model';
 import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
 import { fmtKg, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
+import { r0, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
+import { dayKey } from '../engine/nutrition';
+
+function TodayNutrition() {
+  const { profile, setTab } = useApp();
+  const date = dayKey();
+  const { total, creatine } = useDay(date);
+  if (!profile) return null;
+  const t = targetsFor(profile);
+  return (
+    <section className="card p-4">
+      <div className="flex items-center justify-between mb-2">
+        <div className="section-title !mb-0">🍽️ תזונה היום</div>
+        <button className="text-sm underline text-amber-300" onClick={() => setTab('nutrition')}>הוסף אוכל</button>
+      </div>
+      <div className="space-y-2 text-sm">
+        <div><div className="flex justify-between"><span>קלוריות</span><span className="ltr muted">{r0(total.kcal)}/{t.kcal}</span></div>
+          <div className="bar mt-1"><i style={{ width: `${Math.min(100, (total.kcal / t.kcal) * 100)}%` }} /></div></div>
+        <div><div className="flex justify-between"><span>💪 חלבון</span><span className="ltr muted">{r0(total.p)}/{t.p} ג׳</span></div>
+          <div className="bar mt-1"><i style={{ width: `${Math.min(100, (total.p / t.p) * 100)}%`, background: 'linear-gradient(90deg,#10b981,#34d399)' }} /></div></div>
+      </div>
+      <button className={`chip w-full mt-3 ${creatine ? 'chip-on' : ''}`} onClick={() => toggleCreatine(date, profile.creatineG ?? 5)} aria-pressed={!!creatine}>
+        {creatine ? '✓ קריאטין נלקח היום' : '💊 סמן שלקחתי קריאטין'}
+      </button>
+    </section>
+  );
+}
 
 const greet = () => {
   const h = new Date().getHours();
@@ -33,6 +60,10 @@ export function Today() {
   const install = useInstall();
   const now = Date.now();
 
+  const [backupStale, setBackupStale] = useState(false);
+  useEffect(() => {
+    getMeta<number>('lastBackup').then((t) => setBackupStale(!t || Date.now() - t > 7 * 864e5));
+  }, []);
   useEffect(() => {
     getMeta<{ place: Place; minutes: number }>('lastChoice').then((c) => { if (c) { setPlace(c.place); setMinutes(c.minutes); } });
   }, []);
@@ -166,10 +197,13 @@ export function Today() {
         </div>
       </section>
 
-      <section className="card p-4 opacity-80">
-        <div className="section-title">🍽️ תזונה</div>
-        <p className="muted text-sm">יומן אכילה, חלבון, קריאטין ומשקל גוף — מגיע בשלב הבא.</p>
-      </section>
+      <TodayNutrition />
+
+      {backupStale && sessions.length >= 3 && (
+        <button className="card w-full p-4 text-right !border-amber-400 border-2" onClick={() => setTab('settings')}>
+          <b>💾 הגיע הזמן לגבות</b><br /><span className="muted text-sm">כל הנתונים נשמרים רק בטלפון — גיבוי לוקח 5 שניות.</span>
+        </button>
+      )}
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
         {swapFor !== null && plan && (

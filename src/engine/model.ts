@@ -14,6 +14,12 @@ export interface Profile {
   known: Record<string, { weight?: number; reps: number }>;
   favorites: string[];
   restSec: { compound: number; isolation: number };
+  /** Nutrition settings (optional for profiles created before stage 2). */
+  sex?: 'male' | 'female';
+  proteinPerKg?: number;
+  kcalAdjust?: number;
+  creatineG?: number;
+  lastCheckin?: number;
 }
 
 export interface SetLog {

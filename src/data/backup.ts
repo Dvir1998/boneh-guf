@@ -3,6 +3,9 @@ import type { Profile, Session } from '../engine/model';
 export const BACKUP_APP = 'boneh-guf';
 export const BACKUP_VERSION = 1;
 
+export const EXTRA_TABLES = ['food', 'myFoods', 'savedMeals', 'weights', 'creatine'] as const;
+export type ExtraTable = (typeof EXTRA_TABLES)[number];
+
 export interface BackupData {
   app: typeof BACKUP_APP;
   version: number;
@@ -31,5 +34,11 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
     }
   }
   if (d.profile !== null && d.profile !== undefined && typeof d.profile !== 'object') return { ok: false, error: 'פרופיל פגום בקובץ' };
+  if (d.extra !== undefined) {
+    if (typeof d.extra !== 'object' || d.extra === null) return { ok: false, error: 'נתוני תזונה פגומים בקובץ' };
+    for (const [k, v] of Object.entries(d.extra)) {
+      if (!EXTRA_TABLES.includes(k as ExtraTable) || !Array.isArray(v)) return { ok: false, error: 'נתוני תזונה פגומים בקובץ' };
+    }
+  }
   return { ok: true, data: { app: BACKUP_APP, version: d.version, exportedAt: d.exportedAt ?? 0, profile: d.profile ?? null, sessions: d.sessions, extra: d.extra } };
 }

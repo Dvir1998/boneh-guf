@@ -1,5 +1,6 @@
 import { Apple, BookOpen, Dumbbell, Home, LineChart } from 'lucide-react';
 import { ExerciseView, Library } from './screens/Library';
+import { Nutrition } from './screens/Nutrition';
 import { Onboarding } from './screens/Onboarding';
 import { Progress } from './screens/Progress';
 import { Settings } from './screens/Settings';
@@ -14,16 +15,6 @@ const NAV: { t: Tab; l: string; I: typeof Home }[] = [
   { t: 'nutrition', l: 'תזונה', I: Apple },
   { t: 'progress', l: 'התקדמות', I: LineChart },
 ];
-
-function Nutrition() {
-  return (
-    <div className="card p-6 text-center mt-6">
-      <div className="text-5xl mb-3">🍽️</div>
-      <h1 className="text-xl font-extrabold mb-2">תזונה — בשלב הבא</h1>
-      <p className="muted">יומן אכילה, ברקוד, חלבון, קריאטין ומשקל גוף עם יעדים שמתעדכנים לבד.</p>
-    </div>
-  );
-}
 
 export default function App() {
   const { ready, profile, tab, setTab, active } = useApp();

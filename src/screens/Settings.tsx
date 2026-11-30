@@ -8,6 +8,7 @@ import { db, exportAll, getMeta, importAll, setMeta } from '../data/db';
 import type { Profile } from '../engine/model';
 import { fmtDate, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
+import { targetsFor } from '../lib/nutri';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 
 export function Settings() {
@@ -63,6 +64,18 @@ export function Settings() {
       </section>
 
       <section className="card p-4 space-y-3">
+        <div className="section-title">🍽️ תזונה</div>
+        <Chips value={p.sex ?? 'male'} onChange={(v) => set('sex', v)} options={[{ v: 'male', l: 'גבר' }, { v: 'female', l: 'אישה' }]} />
+        <div>
+          <div className="text-sm muted mb-1">חלבון לכל ק״ג משקל גוף</div>
+          <Chips value={p.proteinPerKg ?? 2} onChange={(v) => set('proteinPerKg', v)} options={[1.6, 1.8, 2, 2.2].map((v) => ({ v, l: <span className="ltr">{v}</span> }))} />
+        </div>
+        <NumField label="קריאטין ביום" suffix="ג׳" value={p.creatineG ?? 5} onChange={(v) => set('creatineG', v ?? 5)} />
+        <p className="text-sm">יעד יומי: <b className="ltr">{targetsFor(p).kcal}</b> קק״ל · <b className="ltr">{targetsFor(p).p}</b> ג׳ חלבון
+          {(p.kcalAdjust ?? 0) !== 0 && <> · כולל תיקון של <span className="ltr">{p.kcalAdjust! > 0 ? '+' : ''}{p.kcalAdjust}</span> <button className="underline" onClick={() => set('kcalAdjust', 0)}>אפס</button></>}</p>
+      </section>
+
+      <section className="card p-4 space-y-3">
         <div className="section-title">🏠 ציוד בבית</div>
         <Chips value={p.homeEquip} onChange={(q) => toggle('homeEquip', q)} options={HOME_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
         {p.homeEquip.includes('dumbbells') && <DumbbellEditor value={p.dumbbells} onChange={(v) => set('dumbbells', v)} />}
@@ -99,7 +112,7 @@ export function Settings() {
 
       <section className="card p-4 space-y-2">
         <div className="section-title">אודות</div>
-        <p className="text-sm muted">בונה גוף · גרסה 1 (שלב 1). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">בונה גוף · גרסה 2 (אימונים + תזונה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
 

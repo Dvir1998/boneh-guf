@@ -1,15 +1,47 @@
 import Dexie, { type Table } from 'dexie';
+import type { FoodItem } from '../content/foods';
 import type { Profile, Session } from '../engine/model';
-import { BACKUP_APP, BACKUP_VERSION, parseBackup, type BackupData } from './backup';
+import type { Macros, WeightEntry } from '../engine/nutrition';
+import { BACKUP_APP, BACKUP_VERSION, EXTRA_TABLES, parseBackup, type BackupData } from './backup';
 
 interface KV { key: string; value: unknown }
+
+export type MealId = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+
+export interface FoodEntry {
+  id: string;
+  date: string;
+  meal: MealId;
+  name: string;
+  grams: number;
+  macros: Macros;
+  foodId?: string;
+  at: number;
+}
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: Omit<FoodEntry, 'id' | 'date' | 'meal' | 'at'>[];
+}
+
+export interface CreatineEntry { date: string; g: number }
 
 class AppDB extends Dexie {
   kv!: Table<KV, string>;
   sessions!: Table<Session, string>;
+  food!: Table<FoodEntry, string>;
+  myFoods!: Table<FoodItem, string>;
+  savedMeals!: Table<SavedMeal, string>;
+  weights!: Table<WeightEntry, string>;
+  creatine!: Table<CreatineEntry, string>;
   constructor() {
     super('boneh-guf');
     this.version(1).stores({ kv: 'key', sessions: 'id, start' });
+    this.version(2).stores({
+      kv: 'key', sessions: 'id, start',
+      food: 'id, date', myFoods: 'id, barcode', savedMeals: 'id', weights: 'date', creatine: 'date',
+    });
   }
 }
 
@@ -38,9 +70,11 @@ export const getMeta = <T>(k: string) => getKV<T>(`meta:${k}`);
 export const setMeta = (k: string, v: unknown) => setKV(`meta:${k}`, v);
 
 export async function exportAll(): Promise<string> {
+  const extra: Record<string, unknown[]> = {};
+  for (const t of EXTRA_TABLES) extra[t] = await db.table(t).toArray();
   const data: BackupData = {
     app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: Date.now(),
-    profile: await getProfile(), sessions: await listSessions(),
+    profile: await getProfile(), sessions: await listSessions(), extra,
   };
   return JSON.stringify(data);
 }
@@ -49,11 +83,19 @@ export async function exportAll(): Promise<string> {
 export async function importAll(json: string): Promise<{ ok: boolean; error?: string; count?: number }> {
   const parsed = parseBackup(json);
   if (!parsed.ok) return { ok: false, error: parsed.error };
-  const { profile, sessions } = parsed.data;
-  await db.transaction('rw', db.kv, db.sessions, async () => {
+  const { profile, sessions, extra } = parsed.data;
+  const tables = [db.kv, db.sessions, ...EXTRA_TABLES.map((t) => db.table(t))];
+  await db.transaction('rw', tables, async () => {
     if (profile) await setKV('profile', profile);
     await db.sessions.clear();
     await db.sessions.bulkPut(sessions);
+    if (extra) {
+      for (const t of EXTRA_TABLES) {
+        if (!extra[t]) continue;
+        await db.table(t).clear();
+        await db.table(t).bulkPut(extra[t]);
+      }
+    }
   });
   await setMeta('lastBackup', Date.now());
   return { ok: true, count: sessions.length };

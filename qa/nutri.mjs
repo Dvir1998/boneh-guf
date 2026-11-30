@@ -1,0 +1,45 @@
+import { chromium, devices } from 'playwright';
+const url = process.argv[2] || 'http://localhost:4173/';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL' });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const shot = (n) => page.screenshot({ path: `shots/n-${n}.png`, fullPage: true });
+const click = (t) => page.getByRole('button', { name: t }).first().click();
+const nav = (t) => page.getByRole('navigation').getByRole('button', { name: t }).click();
+await page.goto(url); await page.waitForTimeout(600);
+await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await click('המשך');
+for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
+await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
+await page.waitForTimeout(400);
+await nav('תזונה'); await page.waitForTimeout(300); await shot('01-empty');
+await click('הוסף לבוקר');
+await page.getByPlaceholder(/חפש מזון/).fill('קוטג'); await page.waitForTimeout(200); await shot('02-search');
+await page.getByRole('button', { name: /קוטג׳ 5%/ }).click(); await page.waitForTimeout(200); await shot('03-amount');
+await click('הוסף ✓'); await page.waitForTimeout(300);
+await click('הוסף לבוקר');
+await page.getByPlaceholder(/חפש מזון/).fill('פיתה'); await page.getByRole('button', { name: /^פיתה/ }).click();
+await page.getByRole('button', { name: '2', exact: true }).click(); await click('הוסף ✓'); await page.waitForTimeout(300);
+// custom food
+await click('הוסף לצהריים'); await page.getByRole('button', { name: '✍️ ידני' }).click();
+await page.getByLabel('שם המזון').fill('שווארמה בלאפה');
+await page.getByRole('spinbutton', { name: 'קלוריות' }).fill('230'); await page.getByLabel('חלבון (ג׳)').fill('14'); await page.getByLabel('פחמימות (ג׳)').fill('20'); await page.getByLabel('שומן (ג׳)').fill('10');
+await shot('04-custom'); await click('שמור והמשך'); await page.getByLabel('כמה גרם?').fill('400'); await click('הוסף ✓'); await page.waitForTimeout(300);
+await click('סמן קריאטין');
+await page.getByLabel('משקל היום בק״ג').fill('65.4'); await page.getByRole('button', { name: 'שמור', exact: true }).click();
+await page.getByRole('button', { name: 'שמור את בוקר כארוחה קבועה' }).click(); await page.getByPlaceholder(/שם, למשל/).fill('בוקר קבוע'); await click('שמור ⭐');
+await page.waitForTimeout(400); await shot('05-day');
+// saved meal re-add to dinner
+await click('הוסף לערב'); await page.getByRole('button', { name: '⭐ ארוחות שמורות' }).click(); await page.waitForTimeout(200); await shot('06-saved');
+await page.getByRole('button', { name: /^בוקר קבוע/ }).click(); await page.waitForTimeout(300);
+const text = await page.locator('main').innerText();
+await nav('היום'); await page.waitForTimeout(300); await shot('07-today');
+// backup roundtrip contains nutrition
+await page.getByRole('button', { name: 'הגדרות' }).click(); await page.waitForTimeout(200); await shot('08-settings');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /גבה עכשיו/ }).click()]);
+const path = await dl.path(); const fs = await import('node:fs'); const bk = JSON.parse(fs.readFileSync(path, 'utf8'));
+console.log(JSON.stringify({ hasCreatine: text.includes('נלקח היום'), foodRows: bk.extra.food.length, weights: bk.extra.weights.length, myFoods: bk.extra.myFoods.length, saved: bk.extra.savedMeals.length, errors }, null, 1));
+await browser.close();
