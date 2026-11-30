@@ -27,6 +27,8 @@ export interface SetLog {
 export interface SessionExercise {
   exerciseId: string;
   sets: SetLog[];
+  /** What the engine suggested for this exercise when the workout was built. */
+  target?: Target;
 }
 
 export interface Session {

@@ -1,0 +1,118 @@
+import { ArrowRight, Download, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { DumbbellEditor } from '../components/DumbbellEditor';
+import { Chips, NumField, Sheet } from '../components/ui';
+import { EQUIP_HE } from '../content/muscles';
+import type { Equip } from '../content/types';
+import { db, exportAll, getMeta, importAll, setMeta } from '../data/db';
+import type { Profile } from '../engine/model';
+import { fmtDate, useApp } from '../lib/store';
+import { useInstall } from '../lib/install';
+import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
+
+export function Settings() {
+  const { profile, saveProfile, setTab, reload } = useApp();
+  const [p, setP] = useState<Profile | null>(profile);
+  const [msg, setMsg] = useState('');
+  const [lastBackup, setLastBackup] = useState<number | null>(null);
+  const [reset, setReset] = useState(0);
+  const file = useRef<HTMLInputElement>(null);
+  const install = useInstall();
+
+  useEffect(() => { getMeta<number>('lastBackup').then(setLastBackup); }, []);
+  if (!p) return null;
+
+  const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
+  const toggle = (k: 'homeEquip' | 'gymEquip', q: Equip) => set(k, p[k].includes(q) ? p[k].filter((x) => x !== q) : [...p[k], q]);
+  const dirty = JSON.stringify(p) !== JSON.stringify(profile);
+
+  const doExport = async () => {
+    const blob = new Blob([await exportAll()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `boneh-guf-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    await setMeta('lastBackup', Date.now());
+    setLastBackup(Date.now());
+    setMsg('✅ הגיבוי ירד לתיקיית ההורדות. שמור אותו גם בדרייב/וואטסאפ לעצמך.');
+  };
+  const doImport = async (f: File) => {
+    const r = await importAll(await f.text());
+    if (r.ok) { await reload(); setMsg(`✅ שוחזרו ${r.count} אימונים`); } else setMsg(`❌ ${r.error} — שום דבר לא השתנה.`);
+  };
+
+  const stale = !lastBackup || Date.now() - lastBackup > 7 * 864e5;
+
+  return (
+    <div className="space-y-4 pb-6">
+      <div className="flex items-center gap-2">
+        <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setTab('today')} aria-label="חזרה"><ArrowRight size={20} /></button>
+        <h1 className="text-2xl font-extrabold">הגדרות</h1>
+      </div>
+
+      <section className="card p-4 space-y-3">
+        <div className="section-title">פרופיל</div>
+        <label className="block"><span className="text-sm muted">שם</span><input className="field mt-1" value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <div className="grid grid-cols-3 gap-3">
+          <NumField label="גיל" value={p.age || undefined} onChange={(v) => set('age', v ?? 0)} />
+          <NumField label="גובה" suffix="ס״מ" value={p.heightCm} onChange={(v) => set('heightCm', v ?? 0)} />
+          <NumField label="משקל" suffix="ק״ג" step={0.1} value={p.weightKg} onChange={(v) => set('weightKg', v ?? 0)} />
+        </div>
+        <Chips value={p.experience} onChange={(v) => set('experience', v)} options={[{ v: 'beginner', l: 'מתחיל' }, { v: 'intermediate', l: 'בינוני' }, { v: 'advanced', l: 'מתקדם' }]} />
+      </section>
+
+      <section className="card p-4 space-y-3">
+        <div className="section-title">🏠 ציוד בבית</div>
+        <Chips value={p.homeEquip} onChange={(q) => toggle('homeEquip', q)} options={HOME_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
+        {p.homeEquip.includes('dumbbells') && <DumbbellEditor value={p.dumbbells} onChange={(v) => set('dumbbells', v)} />}
+      </section>
+
+      <section className="card p-4 space-y-3">
+        <div className="section-title">🏋️ ציוד בחדר הכושר</div>
+        <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
+      </section>
+
+      <section className="card p-4 space-y-3">
+        <div className="section-title">⏱ זמני מנוחה</div>
+        <div className="grid grid-cols-2 gap-3">
+          <NumField label="תרגילים מורכבים" suffix="שנ׳" step={15} value={p.restSec.compound} onChange={(v) => set('restSec', { ...p.restSec, compound: v ?? 120 })} />
+          <NumField label="תרגילי בידוד" suffix="שנ׳" step={15} value={p.restSec.isolation} onChange={(v) => set('restSec', { ...p.restSec, isolation: v ?? 75 })} />
+        </div>
+      </section>
+
+      {dirty && <button className="btn btn-primary w-full sticky bottom-24 z-10" onClick={() => saveProfile(p)}>שמור שינויים</button>}
+
+      <section className={`card p-4 space-y-3 ${stale ? '!border-amber-400 border-2' : ''}`}>
+        <div className="section-title">💾 גיבוי</div>
+        <p className="text-sm muted">כל הנתונים נשמרים רק בטלפון. גבה פעם בשבוע כדי לא לאבד היסטוריה.
+          {lastBackup ? <> גיבוי אחרון: <b>{fmtDate(lastBackup)}</b>.</> : <> עוד לא גיבית.</>}</p>
+        <div className="flex gap-2">
+          <button className="btn btn-primary flex-1" onClick={doExport}><Download size={18} /> גבה עכשיו</button>
+          <button className="btn btn-ghost flex-1" onClick={() => file.current?.click()}><Upload size={18} /> שחזר מקובץ</button>
+          <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ''; }} />
+        </div>
+        {msg && <p className="text-sm" role="status">{msg}</p>}
+      </section>
+
+      {install.canInstall && <button className="btn btn-ghost w-full" onClick={install.prompt}>📲 התקן כאפליקציה בטלפון</button>}
+
+      <section className="card p-4 space-y-2">
+        <div className="section-title">אודות</div>
+        <p className="text-sm muted">בונה גוף · גרסה 1 (שלב 1). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
+      </section>
+
+      <Sheet open={reset > 0} onClose={() => setReset(0)} title="איפוס כל הנתונים">
+        <p className="mb-4">{reset === 1 ? 'כל האימונים, הפרופיל וההגדרות יימחקו מהטלפון. מומלץ לגבות קודם.' : 'בטוח? אי אפשר לבטל את זה.'}</p>
+        <div className="flex gap-2">
+          <button className="btn btn-danger flex-1" onClick={async () => {
+            if (reset === 1) { setReset(2); return; }
+            await db.delete(); location.reload();
+          }}>{reset === 1 ? 'המשך' : 'כן, מחק הכל'}</button>
+          <button className="btn btn-ghost flex-1" onClick={() => setReset(0)}>ביטול</button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

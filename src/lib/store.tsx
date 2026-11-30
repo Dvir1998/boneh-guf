@@ -1,0 +1,138 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { EX_BY_ID } from '../content/exercises';
+import type { Place } from '../content/types';
+import * as data from '../data/db';
+import { historyFor } from '../engine/generator';
+import type { Plan, Profile, Session } from '../engine/model';
+import { bestE1rm } from '../engine/progression';
+
+export type Tab = 'today' | 'workout' | 'library' | 'nutrition' | 'progress' | 'settings';
+
+export interface FinishSummary {
+  session: Session;
+  sets: number;
+  volume: number;
+  minutes: number;
+  prs: { exerciseId: string; value: number }[];
+}
+
+interface AppState {
+  ready: boolean;
+  profile: Profile | null;
+  sessions: Session[];
+  active: Session | null;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  exerciseOpen: string | null;
+  openExercise: (id: string | null) => void;
+  saveProfile: (p: Profile) => Promise<void>;
+  startWorkout: (plan: Plan, place: Place) => Promise<void>;
+  updateActive: (s: Session) => Promise<void>;
+  finishWorkout: () => Promise<FinishSummary | null>;
+  discardWorkout: () => Promise<void>;
+  removeSession: (id: string) => Promise<void>;
+  reload: () => Promise<void>;
+}
+
+const Ctx = createContext<AppState | null>(null);
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [active, setActive] = useState<Session | null>(null);
+  const [tab, setTabState] = useState<Tab>('today');
+  const [exerciseOpen, openExercise] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const [p, s, a] = await Promise.all([data.getProfile(), data.listSessions(), data.getActive()]);
+    setProfile(p);
+    setSessions(s);
+    setActive(a);
+    // Reopened the app in the middle of a workout → go straight back to it.
+    setTabState((t) => (a && t === 'today' ? 'workout' : t));
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    reload();
+    data.requestPersistence();
+  }, [reload]);
+
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    window.scrollTo({ top: 0 });
+  };
+
+  const value: AppState = {
+    ready, profile, sessions, active, tab, setTab, exerciseOpen, openExercise, reload,
+    async saveProfile(p) {
+      await data.saveProfile(p);
+      setProfile(p);
+    },
+    async startWorkout(plan, place) {
+      const s: Session = {
+        id: uid(), start: Date.now(), place, light: plan.light,
+        exercises: plan.items.map((it) => ({
+          exerciseId: it.exerciseId,
+          target: it.target,
+          sets: Array.from({ length: it.sets }, () => ({ weight: it.target.weight, reps: it.target.reps, done: false })),
+        })),
+      };
+      await data.saveActive(s);
+      setActive(s);
+      setTab('workout');
+    },
+    async updateActive(s) {
+      setActive(s);
+      await data.saveActive(s);
+    },
+    async finishWorkout() {
+      if (!active) return null;
+      const exercises = active.exercises
+        .map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) }))
+        .filter((e) => e.sets.length);
+      if (!exercises.length) return null;
+      const session: Session = { ...active, exercises, end: Date.now() };
+      const prs = exercises.flatMap((e) => {
+        const prev = historyFor(sessions, e.exerciseId).map(bestE1rm);
+        const now = bestE1rm(e.sets);
+        return prev.length && now > Math.max(...prev) ? [{ exerciseId: e.exerciseId, value: now }] : [];
+      });
+      await data.saveSession(session);
+      await data.clearActive();
+      setSessions((x) => [...x, session]);
+      setActive(null);
+      const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
+      const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.weight ?? 0) * x.reps, 0), 0);
+      return { session, sets, volume, prs, minutes: Math.max(1, Math.round((session.end! - session.start) / 60000)) };
+    },
+    async discardWorkout() {
+      await data.clearActive();
+      setActive(null);
+      setTab('today');
+    },
+    async removeSession(id) {
+      await data.deleteSession(id);
+      setSessions((x) => x.filter((s) => s.id !== id));
+    },
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useApp outside provider');
+  return c;
+}
+
+export const exName = (id: string) => EX_BY_ID[id]?.he ?? id;
+
+export function fmtDate(t: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'numeric' }) {
+  return new Date(t).toLocaleDateString('he-IL', opts);
+}
+
+export const fmtKg = (w?: number) => (w === undefined ? '' : Number.isInteger(w) ? String(w) : w.toFixed(1).replace(/\.0$/, ''));

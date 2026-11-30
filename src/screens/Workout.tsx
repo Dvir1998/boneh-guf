@@ -1,0 +1,278 @@
+import { Check, Info, Plus, Repeat, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Confetti, ExImage, Sheet, Title3D } from '../components/ui';
+import { EX_BY_ID } from '../content/exercises';
+import { MUSCLES } from '../content/muscles';
+import { alternatives, available, historyFor, targetFor } from '../engine/generator';
+import type { Session, SetLog } from '../engine/model';
+import { fmtKg, useApp, type FinishSummary } from '../lib/store';
+import { targetText } from './Today';
+
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.5);
+  } catch { /* audio not available */ }
+}
+
+function RestTimer({ endAt, onAdd, onSkip }: { endAt: number; onAdd: () => void; onSkip: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  const fired = useRef(false);
+  useEffect(() => {
+    fired.current = false;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [endAt]);
+  const left = Math.max(0, Math.ceil((endAt - now) / 1000));
+  useEffect(() => {
+    if (left === 0 && !fired.current) {
+      fired.current = true;
+      navigator.vibrate?.([200, 100, 200]);
+      beep();
+    }
+  }, [left]);
+  const mm = Math.floor(left / 60);
+  const ss = String(left % 60).padStart(2, '0');
+  return (
+    <div className="fixed inset-x-0 z-40 px-3" style={{ bottom: 'calc(76px + var(--safe-b))' }}>
+      <div className={`max-w-lg mx-auto card p-3 flex items-center gap-3 ${left === 0 ? '!border-emerald-400' : ''}`} role="timer" aria-live="off">
+        <div className="text-sm muted">{left === 0 ? 'יאללה, סט הבא!' : 'מנוחה'}</div>
+        <div className="text-3xl font-black ltr flex-1 text-center tabular-nums">{mm}:{ss}</div>
+        <button className="btn btn-ghost !min-h-0 !py-2" onClick={onAdd}>+30″</button>
+        <button className="btn btn-ghost !min-h-0 !py-2" onClick={onSkip}>{left === 0 ? 'סגור' : 'דלג'}</button>
+      </div>
+    </div>
+  );
+}
+
+function Summary({ s, onClose }: { s: FinishSummary; onClose: () => void }) {
+  const muscles = [...new Set(s.session.exercises.flatMap((e) => EX_BY_ID[e.exerciseId].primary))];
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-black/70">
+      <Confetti count={s.prs.length ? 90 : 50} />
+      <div className="relative card w-full max-w-md p-6 text-center overflow-hidden pop-in" style={{ isolation: 'isolate' }}>
+        <div className="rays" />
+        <div className="text-6xl mb-2">🏆</div>
+        <Title3D text="אימון הושלם!" className="text-4xl mb-4" />
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[[s.sets, 'סטים'], [s.minutes, 'דקות'], s.volume > 0 ? [Math.round(s.volume), 'ק״ג נפח'] : [s.session.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.reps, 0), 0), 'חזרות']].map(([v, l]) => (
+            <div key={l as string} className="rounded-2xl bg-black/30 p-3"><div className="text-2xl font-black ltr">{v}</div><div className="text-xs muted">{l}</div></div>
+          ))}
+        </div>
+        {s.prs.length > 0 && (
+          <div className="rounded-2xl p-3 mb-3 text-right" style={{ background: 'rgba(255,176,32,.15)', border: '2px solid #ffb020' }}>
+            <b>🎉 שיאים אישיים חדשים!</b>
+            <ul className="text-sm mt-1">{s.prs.map((p) => <li key={p.exerciseId}>{EX_BY_ID[p.exerciseId].he}</li>)}</ul>
+          </div>
+        )}
+        <p className="muted text-sm mb-4">עבדת על: {muscles.map((m) => MUSCLES[m].he).join(' · ')}</p>
+        <button className="btn btn-primary w-full" onClick={onClose}>מעולה! 💪</button>
+      </div>
+    </div>
+  );
+}
+
+export function Workout() {
+  const { active, profile, sessions, updateActive, finishWorkout, discardWorkout, openExercise, setTab } = useApp();
+  const [rest, setRest] = useState<number | null>(null);
+  const [swapFor, setSwapFor] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
+  const [summary, setSummary] = useState<FinishSummary | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+
+  const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
+
+  if (summary) return <Summary s={summary} onClose={() => { setSummary(null); setTab('today'); }} />;
+  if (!active || !profile) {
+    return (
+      <div className="card p-6 text-center mt-8">
+        <div className="text-5xl mb-3">🏋️</div>
+        <p className="mb-4">אין אימון פעיל כרגע.</p>
+        <button className="btn btn-primary" onClick={() => setTab('today')}>בנה אימון להיום</button>
+      </div>
+    );
+  }
+
+  const save = (s: Session) => updateActive(s);
+  const patchSet = (ei: number, si: number, patch: Partial<SetLog>) => {
+    const exercises = active.exercises.map((e, i) => (i !== ei ? e : { ...e, sets: e.sets.map((x, j) => (j === si ? { ...x, ...patch } : x)) }));
+    save({ ...active, exercises });
+  };
+  const toggleDone = (ei: number, si: number) => {
+    const set = active.exercises[ei].sets[si];
+    const ex = EX_BY_ID[active.exercises[ei].exerciseId];
+    if (!set.done && (!set.reps || (ex.track === 'weight' && set.weight === undefined))) {
+      setMissing(`${ei}-${si}`);
+      navigator.vibrate?.(80);
+      return;
+    }
+    setMissing(null);
+    const next = set.done ? -1 : active.exercises[ei].sets.findIndex((x, j) => j > si && !x.done);
+    const exercises = active.exercises.map((e, i) => (i !== ei ? e : {
+      ...e,
+      sets: e.sets.map((x, j) => (j === si ? { ...x, done: !set.done }
+        // carry the logged weight into the next set if it has none
+        : j === next && x.weight === undefined ? { ...x, weight: set.weight } : x)),
+    }));
+    save({ ...active, exercises });
+    if (!set.done) {
+      const sec = ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation;
+      setRest(Date.now() + sec * 1000);
+    }
+  };
+  const addSet = (ei: number) => {
+    const e = active.exercises[ei];
+    const last = e.sets[e.sets.length - 1];
+    const exercises = active.exercises.map((x, i) => (i === ei ? { ...x, sets: [...x.sets, { weight: last?.weight, reps: last?.reps ?? 10, done: false }] } : x));
+    save({ ...active, exercises });
+  };
+  const removeExercise = (ei: number) => save({ ...active, exercises: active.exercises.filter((_, i) => i !== ei) });
+  const putExercise = (exId: string, at?: number) => {
+    const ex = EX_BY_ID[exId];
+    const target = targetFor(ex, { place: active.place, profile, sessions });
+    const item = { exerciseId: exId, target, sets: Array.from({ length: 3 }, () => ({ weight: target.weight, reps: target.reps, done: false })) };
+    const exercises = at === undefined ? [...active.exercises, item] : active.exercises.map((x, i) => (i === at ? item : x));
+    save({ ...active, exercises });
+  };
+
+  const total = active.exercises.reduce((a, e) => a + e.sets.length, 0);
+  const doneCount = active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+  const firstOpen = active.exercises.findIndex((e) => e.sets.some((x) => !x.done));
+
+  const finish = async () => {
+    const s = await finishWorkout();
+    if (s) setSummary(s); else setConfirmEnd(true);
+  };
+
+  return (
+    <div className="space-y-3 pb-24">
+      <header className="card p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xl font-extrabold">{active.light ? 'יום קל' : 'אימון'} · {active.place === 'home' ? 'בית 🏠' : 'חדר כושר 🏋️'}</div>
+            <div className="muted text-sm"><span className="ltr">{doneCount}/{total}</span> סטים הושלמו</div>
+          </div>
+          <button className="btn btn-primary !py-2" onClick={finish}>סיים</button>
+        </div>
+        <div className="bar mt-3"><i style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }} /></div>
+      </header>
+
+      {active.exercises.map((e, ei) => {
+        const ex = EX_BY_ID[e.exerciseId];
+        const prev = historyFor(sessions, e.exerciseId)[0];
+        const allDone = e.sets.every((x) => x.done);
+        const lastSet = e.sets[e.sets.length - 1];
+        return (
+          <section key={`${e.exerciseId}-${ei}`} className={`card p-4 ${ei === firstOpen ? '!border-amber-400 border-2' : ''} ${allDone ? 'opacity-80' : ''}`}>
+            <div className="flex items-center gap-3 mb-2">
+              <button onClick={() => openExercise(ex.id)} aria-label={`איך מבצעים ${ex.he}`}><ExImage img={ex.img} alt={ex.he} className="w-14 h-14 rounded-xl" /></button>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-extrabold text-lg leading-tight">{allDone && '✅ '}{ex.he}</h3>
+                <div className="text-xs muted">{ex.primary.map((m) => MUSCLES[m].he).join(' · ')} · טווח <span className="ltr">{ex.repRange[0]}–{ex.repRange[1]}</span></div>
+              </div>
+            </div>
+            <div className="text-sm space-y-0.5 mb-2">
+              {prev && <div className="muted">פעם שעברה: <span className="ltr">{prev.map((x) => (ex.track === 'weight' ? `${fmtKg(x.weight)}×${x.reps}` : `${x.reps}`)).join(', ')}</span></div>}
+              {e.target && <div>🎯 היעד: <b>{targetText(e.target, ex.track)}</b></div>}
+              {e.target?.note && <div className="text-amber-300">{e.target.note}</div>}
+            </div>
+
+            <div className="grid gap-2" style={{ gridTemplateColumns: ex.track === 'weight' ? '2rem 1fr 1fr 3.25rem' : '2rem 1fr 3.25rem' }}>
+              <span className="text-xs muted self-end">סט</span>
+              {ex.track === 'weight' && <span className="text-xs muted self-end">ק״ג</span>}
+              <span className="text-xs muted self-end">חזרות</span>
+              <span />
+              {e.sets.map((s, si) => (
+                <div key={si} className="contents">
+                  <span className="self-center font-bold text-center ltr">{si + 1}</span>
+                  {ex.track === 'weight' && (
+                    <input className={`field text-center text-lg font-bold !py-1 ${missing === `${ei}-${si}` ? '!border-red-400' : ''}`} dir="ltr" inputMode="decimal" type="number" step={0.5} min={0} placeholder="ק״ג"
+                      aria-label={`משקל סט ${si + 1}`} value={s.weight ?? ''} disabled={s.done}
+                      onChange={(ev) => patchSet(ei, si, { weight: ev.target.value === '' ? undefined : Number(ev.target.value) })} />
+                  )}
+                  <input className="field text-center text-lg font-bold !py-1" dir="ltr" inputMode="numeric" type="number" min={0}
+                    aria-label={`חזרות סט ${si + 1}`} value={s.reps || ''} disabled={s.done}
+                    onChange={(ev) => patchSet(ei, si, { reps: Number(ev.target.value) })} />
+                  <button className={`rounded-2xl grid place-items-center min-h-[48px] border-2 ${s.done ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-white/30 bg-white/5'}`}
+                    onClick={() => toggleDone(ei, si)} aria-label={s.done ? `בטל סט ${si + 1}` : `סמן סט ${si + 1} כבוצע`} aria-pressed={s.done}>
+                    <Check size={24} strokeWidth={3} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {missing?.startsWith(`${ei}-`) && <p className="text-sm text-red-300 mt-2" role="alert">כתוב כמה ק״ג הרמת כדי שנוכל לחשב את הפעם הבאה</p>}
+            {allDone && lastSet && lastSet.rir === undefined && (
+              <div className="mt-3 rounded-2xl bg-black/25 p-3">
+                <div className="text-sm mb-2">כמה חזרות עוד היו לך בסט האחרון?</div>
+                <div className="flex gap-2">
+                  {([[1, '0–1'], [2, '2–3'], [4, '4+']] as const).map(([v, l]) => (
+                    <button key={v} className="chip flex-1" onClick={() => patchSet(ei, e.sets.length - 1, { rir: v })}><span className="ltr">{l}</span></button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 gap-2 mt-3">
+              <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-1 text-sm" onClick={() => addSet(ei)}><Plus size={16} /> סט</button>
+              <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-1 text-sm" onClick={() => setSwapFor(ei)}><Repeat size={16} /> החלף</button>
+              <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-1 text-sm" onClick={() => openExercise(ex.id)}><Info size={16} /> איך?</button>
+              <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-1 text-sm" onClick={() => removeExercise(ei)} aria-label={`הסר את ${ex.he}`}><Trash2 size={16} /></button>
+            </div>
+          </section>
+        );
+      })}
+
+      <button className="btn btn-ghost w-full" onClick={() => setAdding(true)}><Plus size={18} /> הוסף תרגיל</button>
+      <button className="btn btn-primary w-full text-lg" onClick={finish}>סיים אימון 🏁</button>
+      <button className="btn btn-danger w-full" onClick={() => setConfirmEnd(true)}>בטל אימון</button>
+
+      {rest && <RestTimer endAt={rest} onAdd={() => setRest(rest + 30_000)} onSkip={() => setRest(null)} />}
+
+      <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
+        {swapFor !== null && (
+          <ul className="space-y-2">
+            {alternatives(active.exercises[swapFor].exerciseId, active.place, profile, active.exercises.map((x) => x.exerciseId)).map((x) => (
+              <li key={x.id}>
+                <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id, swapFor); setSwapFor(null); }}>
+                  <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" /><span className="font-semibold">{x.he}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="הוסף תרגיל">
+        <input className="field mb-3" placeholder="חפש תרגיל או שריר…" value={query} onChange={(ev) => setQuery(ev.target.value)} />
+        <ul className="space-y-2">
+          {pool.filter((x) => !query || x.he.includes(query) || x.primary.some((m) => MUSCLES[m].he.includes(query))).map((x) => (
+            <li key={x.id}>
+              <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id); setAdding(false); setQuery(''); }}>
+                <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" />
+                <span><span className="font-semibold">{x.he}</span><br /><span className="text-xs muted">{x.primary.map((m) => MUSCLES[m].he).join(' · ')}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="לבטל את האימון?">
+        <p className="mb-4">{doneCount ? 'הסטים שסימנת לא יישמרו.' : 'עוד לא סימנת אף סט — אין מה לשמור.'}</p>
+        <div className="flex gap-2">
+          <button className="btn btn-danger flex-1" onClick={() => { setConfirmEnd(false); discardWorkout(); }}>כן, בטל</button>
+          <button className="btn btn-ghost flex-1" onClick={() => setConfirmEnd(false)}>המשך להתאמן</button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

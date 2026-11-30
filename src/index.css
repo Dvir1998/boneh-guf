@@ -67,3 +67,7 @@ input { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }
+
+/* Exercise image: alternates start/end frames to show the movement */
+@keyframes ex-flip { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
+.ex-flip { animation: ex-flip 1.8s steps(1) infinite; }

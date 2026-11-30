@@ -1,0 +1,35 @@
+import type { Profile, Session } from '../engine/model';
+
+export const BACKUP_APP = 'boneh-guf';
+export const BACKUP_VERSION = 1;
+
+export interface BackupData {
+  app: typeof BACKUP_APP;
+  version: number;
+  exportedAt: number;
+  profile: Profile | null;
+  sessions: Session[];
+  /** Future modules (nutrition, body weight…) live here as named tables. */
+  extra?: Record<string, unknown[]>;
+}
+
+/** Validates a backup file before anything is written. Pure — safe to unit test. */
+export function parseBackup(json: string): { ok: true; data: BackupData } | { ok: false; error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return { ok: false, error: 'הקובץ אינו קובץ גיבוי תקין' };
+  }
+  const d = raw as Partial<BackupData>;
+  if (!d || typeof d !== 'object' || d.app !== BACKUP_APP) return { ok: false, error: 'זה לא קובץ גיבוי של בונה גוף' };
+  if (typeof d.version !== 'number' || d.version > BACKUP_VERSION) return { ok: false, error: 'גרסת גיבוי לא נתמכת — עדכן את האפליקציה' };
+  if (!Array.isArray(d.sessions)) return { ok: false, error: 'חסרים אימונים בקובץ' };
+  for (const s of d.sessions) {
+    if (!s || typeof s.id !== 'string' || typeof s.start !== 'number' || !Array.isArray(s.exercises)) {
+      return { ok: false, error: 'נמצא אימון פגום בקובץ' };
+    }
+  }
+  if (d.profile !== null && d.profile !== undefined && typeof d.profile !== 'object') return { ok: false, error: 'פרופיל פגום בקובץ' };
+  return { ok: true, data: { app: BACKUP_APP, version: d.version, exportedAt: d.exportedAt ?? 0, profile: d.profile ?? null, sessions: d.sessions, extra: d.extra } };
+}

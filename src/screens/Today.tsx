@@ -1,0 +1,200 @@
+import { Download, Flame, Repeat, Settings, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BodyMap } from '../components/BodyMap';
+import { Chips, ExImage, Fireflies, Sheet, Title3D } from '../components/ui';
+import { EX_BY_ID } from '../content/exercises';
+import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
+import type { MuscleId, Place } from '../content/types';
+import { getMeta, setMeta } from '../data/db';
+import { alternatives, generateWorkout, targetFor } from '../engine/generator';
+import type { Plan } from '../engine/model';
+import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
+import { fmtKg, useApp } from '../lib/store';
+import { useInstall } from '../lib/install';
+
+const greet = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב';
+};
+
+export function targetText(t: { weight?: number; reps: number }, track: 'weight' | 'reps') {
+  if (track === 'reps') return `${t.reps} חזרות${t.weight ? ` + ${fmtKg(t.weight)} ק״ג` : ''}`;
+  return t.weight !== undefined ? `${fmtKg(t.weight)} ק״ג × ${t.reps}` : `${t.reps} חזרות`;
+}
+
+export function Today() {
+  const { profile, sessions, active, setTab, startWorkout, openExercise } = useApp();
+  const [place, setPlace] = useState<Place>('gym');
+  const [minutes, setMinutes] = useState(45);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [swapFor, setSwapFor] = useState<number | null>(null);
+  const [pickMuscles, setPickMuscles] = useState(false);
+  const [only, setOnly] = useState<MuscleId[]>([]);
+  const install = useInstall();
+  const now = Date.now();
+
+  useEffect(() => {
+    getMeta<{ place: Place; minutes: number }>('lastChoice').then((c) => { if (c) { setPlace(c.place); setMinutes(c.minutes); } });
+  }, []);
+
+  const ready = useMemo(() => readiness(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekly = useMemo(() => weeklySets(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const streak = consecutiveDays(sessions, now);
+  if (!profile) return null;
+
+  const build = (force = false, muscles?: MuscleId[]) => {
+    setMeta('lastChoice', { place, minutes });
+    setPlan(generateWorkout({ place, minutes, profile, sessions, now: Date.now(), force, only: muscles?.length ? muscles : undefined }));
+  };
+
+  const swap = (i: number, exId: string) => {
+    if (!plan) return;
+    const ex = EX_BY_ID[exId];
+    const items = plan.items.map((it, j) => (j === i ? { ...it, exerciseId: exId, target: targetFor(ex, { place, profile, sessions }) } : it));
+    setPlan({ ...plan, items });
+    setSwapFor(null);
+  };
+
+  const ranked = [...MUSCLE_IDS].sort((a, b) => MUSCLES[b].priority - MUSCLES[a].priority);
+
+  return (
+    <div className="space-y-4">
+      <header className="relative card p-5 overflow-hidden">
+        <Fireflies count={10} />
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="muted text-sm">{greet()}, {profile.name}</p>
+            <Title3D text="בונה גוף" className="text-4xl mt-1" />
+          </div>
+          <button className="btn btn-ghost !min-h-0 !p-2.5" onClick={() => setTab('settings')} aria-label="הגדרות"><Settings size={20} /></button>
+        </div>
+        <div className="relative mt-3 flex gap-2 flex-wrap">
+          <span className="chip !min-h-0 !py-1 flex items-center gap-1"><Flame size={16} className="text-orange-400" /> רצף: <b className="ltr">{streak}</b> ימים</span>
+          <span className="chip !min-h-0 !py-1">אימונים: <b className="ltr">{sessions.length}</b></span>
+        </div>
+      </header>
+
+      {active && (
+        <button className="card w-full p-4 text-right border-2 !border-amber-400 pop-in" onClick={() => setTab('workout')}>
+          <b>יש אימון פתוח 🔥</b> <span className="muted">— לחץ כדי להמשיך מאיפה שעצרת</span>
+        </button>
+      )}
+
+      {install.canInstall && (
+        <button className="card w-full p-4 text-right flex items-center gap-3" onClick={install.prompt}>
+          <Download className="text-amber-400" /> <span><b>התקן את בונה גוף בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
+        </button>
+      )}
+
+      <section className="card p-4">
+        <div className="section-title">השרירים שלך עכשיו</div>
+        <BodyMap mode="ready" ready={ready} size={120} />
+        <div className="flex justify-center gap-4 text-xs mt-2">
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
+        </div>
+      </section>
+
+      <section className="card p-4 space-y-4">
+        <div>
+          <div className="section-title">איפה מתאמנים היום?</div>
+          <Chips value={place} onChange={(v) => { setPlace(v); setPlan(null); }} options={[{ v: 'home', l: '🏠 בבית' }, { v: 'gym', l: '🏋️ חדר כושר' }]} />
+        </div>
+        <div>
+          <div className="section-title">כמה זמן יש לך?</div>
+          <Chips value={minutes} onChange={(v) => { setMinutes(v); setPlan(null); }} options={[20, 30, 45, 60, 75].map((m) => ({ v: m, l: <span className="ltr">{m}′</span> }))} />
+        </div>
+        <button className="btn btn-primary w-full text-lg" onClick={() => build()} disabled={!!active}>
+          <Sparkles size={20} /> בנה לי אימון
+        </button>
+        <button className="text-sm muted underline w-full" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
+      </section>
+
+      {plan && (
+        <section className="card p-4 space-y-3 pop-in" aria-live="polite">
+          {plan.light ? (
+            <>
+              <div className="section-title">🧘 מומלץ יום קל</div>
+              <p>{plan.note}</p>
+            </>
+          ) : (
+            <>
+              <div className="section-title">האימון שלך להיום</div>
+              <ul className="space-y-1 text-sm">
+                {plan.focus.map((f) => <li key={f.muscle}><b className="text-amber-300">{MUSCLES[f.muscle as MuscleId].he}</b> <span className="muted">— {f.reason}</span></li>)}
+              </ul>
+            </>
+          )}
+          <ol className="space-y-2">
+            {plan.items.map((it, i) => {
+              const ex = EX_BY_ID[it.exerciseId];
+              return (
+                <li key={i} className="flex items-center gap-3 rounded-2xl bg-black/20 p-2">
+                  <button onClick={() => openExercise(ex.id)} aria-label={`איך מבצעים ${ex.he}`}>
+                    <ExImage img={ex.img} alt={ex.he} className="w-14 h-14 rounded-xl shrink-0" />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold truncate">{ex.he}</div>
+                    <div className="text-sm muted"><span className="ltr">{it.sets}</span> סטים · {targetText(it.target, ex.track)}</div>
+                  </div>
+                  <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSwapFor(i)} aria-label={`החלף את ${ex.he}`}><Repeat size={18} /></button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="muted text-sm">⏱ בערך <span className="ltr">{plan.items.reduce((a, b) => a + b.sets, 0) * 3}</span> דקות</p>
+          <button className="btn btn-primary w-full text-lg" onClick={() => startWorkout(plan, place)}>{plan.light ? 'התחל יום קל' : 'יאללה, מתחילים! 💪'}</button>
+          {plan.light && <button className="btn btn-ghost w-full" onClick={() => build(true)}>בכל זאת — אימון מלא</button>}
+        </section>
+      )}
+
+      <section className="card p-4">
+        <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>
+        <div className="space-y-2">
+          {ranked.map((m) => {
+            const [lo, hi] = MUSCLES[m].weekly;
+            const v = weekly[m];
+            return (
+              <div key={m} className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 text-sm">
+                <span>{MUSCLES[m].he}</span>
+                <div className="bar"><i style={{ width: `${Math.min(100, (v / hi) * 100)}%`, background: v >= lo ? 'linear-gradient(90deg,#10b981,#34d399)' : undefined }} /></div>
+                <span className="muted ltr text-left">{Math.round(v)}/{hi}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="card p-4 opacity-80">
+        <div className="section-title">🍽️ תזונה</div>
+        <p className="muted text-sm">יומן אכילה, חלבון, קריאטין ומשקל גוף — מגיע בשלב הבא.</p>
+      </section>
+
+      <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
+        {swapFor !== null && plan && (
+          <ul className="space-y-2">
+            {alternatives(plan.items[swapFor].exerciseId, place, profile, plan.items.map((x) => x.exerciseId)).map((x) => (
+              <li key={x.id}>
+                <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => swap(swapFor, x.id)}>
+                  <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl shrink-0" />
+                  <span className="font-semibold">{x.he}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+
+      <Sheet open={pickMuscles} onClose={() => setPickMuscles(false)} title="על מה מתאמנים היום?">
+        <p className="muted text-sm mb-3">לחץ על השרירים במפה או ברשימה (עד 4).</p>
+        <BodyMap mode="highlight" primary={only} onPick={(m) => setOnly((o) => (o.includes(m) ? o.filter((x) => x !== m) : o.length < 4 ? [...o, m] : o))} size={110} />
+        <div className="mt-3">
+          <Chips value={only} onChange={(m) => setOnly((o) => (o.includes(m) ? o.filter((x) => x !== m) : o.length < 4 ? [...o, m] : o))}
+            options={MUSCLE_IDS.map((m) => ({ v: m, l: MUSCLES[m].he }))} />
+        </div>
+        <button className="btn btn-primary w-full mt-4" disabled={!only.length || !!active} onClick={() => { build(true, only); setPickMuscles(false); }}>בנה אימון לשרירים האלה</button>
+      </Sheet>
+    </div>
+  );
+}
