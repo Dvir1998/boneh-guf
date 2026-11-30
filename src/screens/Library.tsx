@@ -9,6 +9,9 @@ import { historyFor } from '../engine/generator';
 import { bestE1rm } from '../engine/progression';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 import { LineChart } from '../components/LineChart';
+import { Video } from '../components/Video';
+import { MACHINES } from '../content/gyms';
+import { gymName } from '../lib/gym';
 
 export function Library() {
   const { openExercise, profile } = useApp();
@@ -70,11 +73,20 @@ export function ExerciseView() {
   return (
     <Sheet open onClose={() => openExercise(null)} title={ex.he}>
       <div className="space-y-4">
+        {ex.video && <Video id={ex.video} title={ex.he} />}
         <ExImage img={ex.img} alt={`הדגמה של ${ex.he}`} animate className="w-full aspect-[4/3] rounded-2xl" />
         <div className="flex gap-2 flex-wrap">
           <button className={`chip ${fav ? 'chip-on' : ''}`} onClick={toggleFav} aria-pressed={fav}><Star size={16} className="inline -mt-0.5" /> {fav ? 'במועדפים' : 'הוסף למועדפים'}</button>
-          <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> סרטון הדגמה</a>
+          {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
         </div>
+        {ex.machine && (
+          <section className="rounded-2xl bg-black/25 p-3">
+            <div className="font-bold mb-2">📍 {MACHINES[ex.machine].he}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>
+            {MACHINES[ex.machine].photo && profile.gymId === 'naim'
+              ? <img src={`./gym/${MACHINES[ex.machine].photo}.webp`} alt={`${MACHINES[ex.machine].he} בסטודיו נעים`} className="w-full rounded-xl" loading="lazy" />
+              : <p className="text-sm muted">{ex.assist ? 'במכונה הזו משקל גבוה יותר = יותר עזרה = קל יותר.' : 'כוונו את המושב והכריות לפי הגוף שלכם לפני הסט הראשון.'}</p>}
+          </section>
+        )}
         <div className="text-sm muted">
           ציוד: {ex.equip.map((q) => EQUIP_HE[q]).join(' + ')} · {ex.places.map((p) => (p === 'home' ? 'בית' : 'חדר כושר')).join(' / ')} · טווח חזרות <span className="ltr">{ex.repRange[0]}–{ex.repRange[1]}</span>
         </div>

@@ -113,3 +113,35 @@ describe('progression', () => {
   });
   it('DAY constant sanity', () => expect(DAY).toBe(24 * HOUR));
 });
+
+import { GYMS } from '../src/content/gyms';
+import { MUSCLE_IDS } from '../src/content/muscles';
+import { available } from '../src/engine/generator';
+import { GYM_EQUIP } from '../src/screens/Onboarding';
+
+describe('Studio Na\'im gym profile', () => {
+  const naim = GYMS.find((g) => g.id === 'naim')!;
+  const p = { ...profile, gymEquip: GYM_EQUIP, gymMachines: naim.machines };
+  it('never offers a station that is not at Na\'im', () => {
+    for (const x of available('gym', p)) if (x.machine) expect(naim.machines).toContain(x.machine);
+    const ids = available('gym', p).map((x) => x.id);
+    expect(ids).not.toContain('hackSquat');
+    expect(ids).not.toContain('machineLateral');
+    expect(ids).toContain('hipAbduction');
+    expect(ids).toContain('assistedPullup');
+  });
+  it.each(MUSCLE_IDS)('%s has at least 2 options at Na\'im', (m) => {
+    expect(available('gym', p).filter((x) => x.primary.includes(m)).length).toBeGreaterThanOrEqual(2);
+  });
+  it('full Na\'im workouts only use Na\'im machines and include a warm-up', () => {
+    const plan = generateWorkout({ place: 'gym', minutes: 75, profile: p, sessions: [], now: NOW, force: true });
+    expect(plan.warmup).toBeTruthy();
+    for (const it of plan.items) { const m = EX_BY_ID[it.exerciseId].machine; if (m) expect(naim.machines).toContain(m); }
+  });
+  it('assisted machine: hitting the top lowers the assistance', () => {
+    const t = nextTarget(EX_BY_ID.assistedPullup, [done(30, 12)], { place: 'gym', dumbbells: [] });
+    expect(t.weight).toBe(25);
+    const hard = nextTarget(EX_BY_ID.assistedPullup, [done(30, 3)], { place: 'gym', dumbbells: [] });
+    expect(hard.weight).toBe(35);
+  });
+});

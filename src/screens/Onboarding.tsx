@@ -5,9 +5,11 @@ import type { Profile } from '../engine/model';
 import { useApp } from '../lib/store';
 import { Chips, Fireflies, NumField, Title3D } from '../components/ui';
 import { DumbbellEditor } from '../components/DumbbellEditor';
+import { GYMS } from '../content/gyms';
+import { applyGym } from '../lib/gym';
 
 export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair'];
-export const GYM_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable'];
+export const GYM_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable', 'kettlebell'];
 
 export const DEFAULT_PROFILE: Profile = {
   name: '', age: 0, heightCm: 165, weightKg: 65, experience: 'intermediate',
@@ -95,8 +97,9 @@ export function Onboarding() {
       ok: true,
       body: (
         <div className="space-y-4">
-          <h2 className="text-2xl font-extrabold">ומה יש בחדר הכושר? 🏋️</h2>
-          <p className="muted text-sm">ברירת מחדל: חדר כושר מלא. בטל מה שאין.</p>
+          <h2 className="text-2xl font-extrabold">איפה אתה מתאמן? 🏋️</h2>
+          <Chips value={p.gymId ?? ''} onChange={(id) => setP(applyGym(p, id))} options={GYMS.map((g) => ({ v: g.id, l: g.he }))} />
+          <p className="muted text-sm">בסטודיו נעים האימונים ייבנו רק מהמכשירים שיש שם. ציוד כללי (בטל מה שאין):</p>
           <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
         </div>
       ),

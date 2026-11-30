@@ -35,7 +35,9 @@ export function equipFor(place: Place, p: Profile): Equip[] {
 
 export function available(place: Place, p: Profile): Exercise[] {
   const have = new Set(equipFor(place, p));
-  return EXERCISES.filter((x) => x.places.includes(place) && x.equip.every((q) => have.has(q)));
+  const machines = place === 'gym' && p.gymMachines ? new Set(p.gymMachines) : null;
+  return EXERCISES.filter((x) => x.places.includes(place) && x.equip.every((q) => have.has(q))
+    && (!x.machine || place === 'home' || !machines || machines.has(x.machine)));
 }
 
 export function targetFor(ex: Exercise, input: Pick<GenInput, 'place' | 'profile' | 'sessions'>) {
@@ -124,6 +126,7 @@ export function generateWorkout(input: GenInput): Plan {
   items.sort((a, b) => (EX_BY_ID[a.exerciseId].kind === 'compound' ? 0 : 1) - (EX_BY_ID[b.exerciseId].kind === 'compound' ? 0 : 1));
 
   return {
+    warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סט קל ראשון בכל תרגיל מורכב.' : undefined,
     focus: chosen.filter(({ m }) => items.some((it) => EX_BY_ID[it.exerciseId].primary.includes(m))).map(({ m, need }) => ({
       muscle: m,
       reason: `${need > 0 ? `חסרים ${Math.round(need)} סטים השבוע` : 'השלמת את היעד השבועי'} · מוכנות ${pct(ready[m])}`,

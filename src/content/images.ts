@@ -72,7 +72,7 @@ export const IMAGES: Record<string, string> = {
  "hackSquat": "Hack_Squat",
  "dbRdl": "Stiff-Legged_Dumbbell_Deadlift",
  "singleLegRdl": "Kettlebell_One-Legged_Deadlift",
- "legCurl": "Lying_Leg_Curls",
+ "legCurl": "Seated_Leg_Curl",
  "bbRdl": "Romanian_Deadlift",
  "gluteBridge": "Butt_Lift_Bridge",
  "dbHipThrust": "Barbell_Hip_Thrust",
@@ -80,5 +80,18 @@ export const IMAGES: Record<string, string> = {
  "calfRaise": "Standing_Dumbbell_Calf_Raise",
  "singleCalfRaise": "Calf_Raise_On_A_Dumbbell",
  "machineCalfRaise": "Standing_Calf_Raises",
- "seatedCalfRaise": "Seated_Calf_Raise"
+ "seatedCalfRaise": "Seated_Calf_Raise",
+ "pecDeckFly": "Butterfly",
+ "machineBicepsCurl": "Machine_Bicep_Curl",
+ "absMachine": "Ab_Crunch_Machine",
+ "hipAbduction": "Thigh_Abductor",
+ "assistedDip": "Dip_Machine",
+ "backExtension": "Hyperextensions_Back_Extensions",
+ "smithSquat": "Smith_Machine_Squat",
+ "smithIncline": "Smith_Machine_Incline_Bench_Press",
+ "inclineBench": "Barbell_Incline_Bench_Press_-_Medium_Grip",
+ "legPressCalf": "Calf_Press_On_The_Leg_Press_Machine",
+ "kbSwing": "One-Arm_Kettlebell_Swings",
+ "cableKickback": "One-Legged_Cable_Kickback",
+ "assistedPullup": "Pullups"
 };

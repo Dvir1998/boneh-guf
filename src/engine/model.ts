@@ -1,4 +1,4 @@
-import type { Equip, Place } from '../content/types';
+import type { Equip, MachineId, Place } from '../content/types';
 
 export interface Profile {
   name: string;
@@ -20,6 +20,9 @@ export interface Profile {
   kcalAdjust?: number;
   creatineG?: number;
   lastCheckin?: number;
+  /** Which gym the user trains at; null/undefined machines = generic full gym. */
+  gymId?: string;
+  gymMachines?: MachineId[] | null;
 }
 
 export interface SetLog {
@@ -63,6 +66,7 @@ export interface Plan {
   items: PlanItem[];
   light?: boolean;
   note?: string;
+  warmup?: string;
 }
 
 export const HOUR = 3_600_000;

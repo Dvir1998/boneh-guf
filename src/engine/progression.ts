@@ -72,6 +72,7 @@ export function nextTarget(ex: Exercise, history: SetLog[][], ctx: ProgressCtx):
     if (usesOwnedDumbbells(ex, ctx)) {
       return { weight: snapOwned(0, ctx.dumbbells), reps: lo, note: 'פעם ראשונה — אם קל מדי, עלה למשקולת הבאה' };
     }
+    if (ex.assist) return { reps: lo, note: 'פעם ראשונה — בחר עזרה שאיתה תגיע לכ-8 חזרות (יותר משקל = קל יותר)' };
     return { reps: lo, note: `פעם ראשונה — בחר משקל שאיתו תגיע לכ-${lo + 2} חזרות` };
   }
 
@@ -91,6 +92,12 @@ export function nextTarget(ex: Exercise, history: SetLog[][], ctx: ProgressCtx):
   }
 
   const w = last[0].weight ?? 0;
+  if (ex.assist) {
+    // Assisted machines: less assistance = harder.
+    if (allTop) return w <= 0 ? { weight: 0, reps: hi, note: maxedNote(ex) } : { weight: Math.max(0, w - 5), reps: lo, note: '💪 מורידים עזרה ב-5 ק״ג!' };
+    if (minReps < lo - 2) return { weight: w + 5, reps: lo, note: 'היה קשה מדי — מוסיפים עזרה' };
+    return { weight: w, reps: Math.min(hi, Math.max(lo, minReps + 1)), note: dropNote };
+  }
   if (allTop) {
     const up = increment(ex, w, ctx);
     if (up !== undefined) return { weight: up, reps: lo, note: '💪 עולים במשקל!' };

@@ -11,6 +11,7 @@ import type { Plan } from '../engine/model';
 import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
 import { fmtKg, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
+import { applyGym, gymName } from '../lib/gym';
 import { r0, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { dayKey } from '../engine/nutrition';
 
@@ -50,7 +51,7 @@ export function targetText(t: { weight?: number; reps: number }, track: 'weight'
 }
 
 export function Today() {
-  const { profile, sessions, active, setTab, startWorkout, openExercise } = useApp();
+  const { profile, sessions, active, setTab, startWorkout, openExercise, saveProfile } = useApp();
   const [place, setPlace] = useState<Place>('gym');
   const [minutes, setMinutes] = useState(45);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -111,6 +112,17 @@ export function Today() {
         </button>
       )}
 
+      {!profile.gymId && (
+        <section className="card p-4 !border-amber-400 border-2 space-y-2">
+          <b>🏋️ איפה אתה מתאמן?</b>
+          <p className="text-sm muted">בחר את חדר הכושר שלך — והאימונים ייבנו רק מהמכשירים שיש שם.</p>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={() => saveProfile(applyGym(profile, 'naim'))}>סטודיו נעים</button>
+            <button className="btn btn-ghost flex-1 !min-h-[44px]" onClick={() => saveProfile(applyGym(profile, 'generic'))}>חדר כושר אחר</button>
+          </div>
+        </section>
+      )}
+
       {install.canInstall && (
         <button className="card w-full p-4 text-right flex items-center gap-3" onClick={install.prompt}>
           <Download className="text-amber-400" /> <span><b>התקן את בונה גוף בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
@@ -130,7 +142,7 @@ export function Today() {
       <section className="card p-4 space-y-4">
         <div>
           <div className="section-title">איפה מתאמנים היום?</div>
-          <Chips value={place} onChange={(v) => { setPlace(v); setPlan(null); }} options={[{ v: 'home', l: '🏠 בבית' }, { v: 'gym', l: '🏋️ חדר כושר' }]} />
+          <Chips value={place} onChange={(v) => { setPlace(v); setPlan(null); }} options={[{ v: 'home', l: '🏠 בבית' }, { v: 'gym', l: `🏋️ ${profile.gymId ? gymName(profile) : 'חדר כושר'}` }]} />
         </div>
         <div>
           <div className="section-title">כמה זמן יש לך?</div>
@@ -157,6 +169,7 @@ export function Today() {
               </ul>
             </>
           )}
+          {plan.warmup && <p className="text-sm rounded-xl bg-black/25 p-2">🔥 {plan.warmup}</p>}
           <ol className="space-y-2">
             {plan.items.map((it, i) => {
               const ex = EX_BY_ID[it.exerciseId];

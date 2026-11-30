@@ -42,7 +42,7 @@ export const EXERCISES: Exercise[] = [
     'כוונו את המושב כך שהידיות בגובה אמצע החזה|דחפו קדימה בלי לנעול מרפקים בכוח|חזרו לאט עד מתיחה', 'כתפיים עולות לאוזניים|חזרה מהירה בלי שליטה'),
   e('cableFly', 'פרפר בכבלים', 'Cable Crossover', ['chest'], ['frontDelt'], ['cable'], G, 'isolation', 'weight', [10, 15],
     'כבלים בגובה כתף, צעד קדימה|מרפקים כפופים מעט, קרבו את הידיים לפני החזה|פתחו לאט עד מתיחה', 'כיפוף מרפקים משתנה לאורך התנועה|גוף מתנדנד'),
-  e('dips', 'מקבילים', 'Dips', ['chest', 'triceps'], ['frontDelt'], ['machine'], G, 'compound', 'reps', [6, 15],
+  e('dips', 'מקבילים', 'Dips', ['chest', 'triceps'], ['frontDelt'], ['bodyweight'], G, 'compound', 'reps', [6, 15],
     'אחזו במקבילים, גוף מעט נוטה קדימה|רדו עד שהכתף מעט מתחת למרפק|דחפו למעלה עד יישור', 'ירידה עמוקה מדי עם כאב בכתף|נדנוד רגליים'),
 
   // ───────── כתפיים
@@ -120,7 +120,7 @@ export const EXERCISES: Exercise[] = [
     'אחיזה ברוחב כתפיים|הרימו עד החזה|רדו לאט', 'נדנוד גב|מרפקים זזים'),
   e('cableCurl', 'כפיפת מרפקים בכבל', 'Standing Biceps Cable Curl', ['biceps'], [], ['cable'], G, 'isolation', 'weight', [10, 15],
     'כבל נמוך עם מוט קצר|כופפו והרימו לחזה|רדו לאט, מתח קבוע', 'גוף נשען אחורה|מרפקים זזים'),
-  e('preacherCurl', 'כפיפת מרפקים בכומר', 'Preacher Curl', ['biceps'], [], ['machine'], G, 'isolation', 'weight', [8, 12],
+  e('preacherCurl', 'כפיפה בספסל כומר (מוט EZ)', 'Preacher Curl', ['biceps'], [], ['barbell'], G, 'isolation', 'weight', [8, 12],
     'זרועות על הכרית|הרימו עד כיווץ|רדו כמעט ליישור מלא בשליטה', 'הקפצה מהתחתית|הרמת הישבן'),
   e('inclineCurl', 'כפיפה בשיפוע', 'Incline Dumbbell Curl', ['biceps'], [], ['dumbbells', 'bench'], G, 'isolation', 'weight', [8, 12],
     'שבו על ספסל בשיפוע, ידיים תלויות|כופפו והרימו|רדו עד מתיחה מלאה', 'מרפקים קדימה|תנופה'),
@@ -182,8 +182,8 @@ export const EXERCISES: Exercise[] = [
     'עמדו על רגל אחת, משקולת ביד הנגדית|הטו קדימה כשהרגל האחורית עולה בקו עם הגב|חזרו לעמידה', 'סיבוב האגן|גב מתעגל'),
   e('slidingLegCurl', 'כפיפת ברכיים בהחלקה', 'Sliding Leg Curl', ['hamstrings'], ['glutes'], ['bodyweight'], H, 'isolation', 'reps', [8, 15],
     'שכבו על הגב, עקבים על מגבת על רצפה חלקה, אגן מורם|משכו את העקבים לכיוון הישבן|ישרו לאט', 'אגן יורד לרצפה|תנועה מהירה'),
-  e('legCurl', 'כפיפת ברכיים במכונה', 'Lying Leg Curls', ['hamstrings'], [], ['machine'], G, 'isolation', 'weight', [10, 15],
-    'ברכיים מול ציר המכונה|כופפו עד הסוף|חזרו לאט', 'אגן מתרומם|הקפצה'),
+  e('legCurl', 'כפיפת ברכיים בישיבה (מכונה)', 'Seated Leg Curl', ['hamstrings'], [], ['machine'], G, 'isolation', 'weight', [10, 15],
+    'כוונו את משענת הגב כך שהברך מול ציר המכונה, והכרית מעל הקרסול|נעלו את כרית הירכיים צמוד|כופפו עד הסוף, החזיקו שנייה וחזרו לאט עד מתיחה', 'ישבן מתרומם מהמושב|תנועה חלקית בלי מתיחה למעלה'),
   e('bbRdl', 'דדליפט רומני במוט', 'Romanian Deadlift', ['hamstrings', 'glutes'], ['upperBack'], ['barbell'], G, 'compound', 'weight', [6, 10],
     'מוט מול הירכיים|אגן אחורה, מוט צמוד לרגליים עד מתיחה|חזרו בדחיפת אגן', 'גב מתעגל|מוט מתרחק מהגוף'),
   e('gluteBridge', 'גשר ישבן', 'Glute Bridge', ['glutes'], ['hamstrings'], ['bodyweight'], H, 'isolation', 'reps', [12, 25],
@@ -201,5 +201,68 @@ export const EXERCISES: Exercise[] = [
   e('seatedCalfRaise', 'הרמות עקבים בישיבה', 'Seated Calf Raise', ['calves'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
     'שבו, ברכיים תחת הכרית|רדו עד מתיחה|עלו והחזיקו', 'טווח קצר|תנופה'),
 ];
+
+// ───────── תוספות לפי המכשירים בסטודיו נעים
+EXERCISES.push(
+  e('pecDeckFly', 'פרפר במכונה (פק דק)', 'Butterfly', ['chest'], ['frontDelt'], ['machine'], G, 'isolation', 'weight', [10, 15],
+    'כוונו את המושב כך שהידיות בגובה אמצע החזה|גב צמוד למשענת, מרפקים כפופים מעט|קרבו את הידיות מול החזה, כווצו שנייה|פתחו לאט עד מתיחה בחזה', 'כתפיים נדחפות קדימה|פתיחה רחבה מדי עם כאב בכתף'),
+  e('machineBicepsCurl', 'כפיפת מרפקים במכונה', 'Machine Bicep Curl', ['biceps'], [], ['machine'], G, 'isolation', 'weight', [10, 15],
+    'כוונו את המושב כך שהמרפק מול ציר המכונה|זרועות על הכרית, אחזו בידיות|כופפו עד כיווץ מלא|חזרו לאט כמעט עד יישור', 'ישבן מתרומם|ירידה מהירה בלי שליטה'),
+  e('absMachine', 'כפיפות בטן במכונה', 'Ab Crunch Machine', ['abs'], [], ['machine'], G, 'isolation', 'weight', [10, 20],
+    'כוונו את המושב ואחזו בידיות/בכריות|כופפו את הגו קדימה בעזרת הבטן, לא הידיים|חזרו לאט בלי לתת למשקל לנחות', 'משיכה עם הידיים|תנופה'),
+  e('hipAbduction', 'הרחקת ירכיים במכונה', 'Thigh Abductor', ['glutes'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
+    'שבו עם גב צמוד, ברכיים בתוך הכריות החיצוניות|דחפו את הברכיים החוצה ככל שנוח|החזיקו שנייה וחזרו לאט', 'גוף מתנדנד קדימה ואחורה|טווח קצר עם משקל כבד'),
+  e('assistedPullup', 'מתח בעזרה (מכונה)', 'Assisted Pull-up', ['lats'], ['biceps', 'upperBack'], ['machine'], G, 'compound', 'weight', [6, 12],
+    'שימו לב: כאן משקל גבוה = יותר עזרה = קל יותר|עלו על המדרגות, אחזו בידיות ברוחב מעט רחב מהכתפיים, ברכיים על הכרית|רדו עד יישור ידיים, ואז משכו את המרפקים כלפי מטה עד שהסנטר מעל הידיות|רדו לאט', 'ירידה מהירה|כתפיים עולות לאוזניים'),
+  e('assistedDip', 'מקבילים בעזרה (מכונה)', 'Assisted Dip', ['triceps', 'chest'], ['frontDelt'], ['machine'], G, 'compound', 'weight', [8, 12],
+    'שימו לב: משקל גבוה = יותר עזרה|אחזו בידיות המקבילים, ברכיים על הכרית|רדו עד שהמרפקים בערך 90°|דחפו עד יישור', 'ירידה עמוקה עם כאב בכתף|כתפיים נשמטות קדימה'),
+  e('backExtension', 'פשיטת גב (היפראקסטנשן)', 'Hyperextensions (Back Extensions)', ['glutes', 'hamstrings'], [], ['machine'], G, 'compound', 'reps', [10, 20],
+    'כוונו את הכרית כך שהאגן מעליה ואפשר להתכופף בחופשיות|ידיים על החזה, גב ישר|רדו בכיפוף מהירכיים|עלו בכיווץ ישבן עד קו ישר — לא מעבר', 'עלייה לקשת חזקה בגב|תנועה מהירה ומתנדנדת'),
+  e('smithSquat', 'סקוואט בסמית׳', 'Smith Machine Squat', ['quads', 'glutes'], ['hamstrings'], ['machine'], G, 'compound', 'weight', [8, 12],
+    'מוט על הטרפזים, רגליים מעט לפני המוט|שחררו את המוט בסיבוב|רדו עד שהירך מקבילה לרצפה|עלו ונעלו בסיבוב בסוף הסט', 'רגליים מתחת למוט בדיוק — עומס על הברכיים|גב מתעגל בתחתית'),
+  e('smithIncline', 'לחיצת חזה בשיפוע בסמית׳', 'Smith Machine Incline Bench Press', ['chest'], ['frontDelt', 'triceps'], ['machine', 'bench'], G, 'compound', 'weight', [8, 12],
+    'ספסל בשיפוע 30° מתחת למוט, המוט מעל החזה העליון|שחררו, רדו בשליטה עד החזה העליון|דחפו למעלה', 'ספסל במקום לא נכון — המוט נוחת על הצוואר|מרפקים פתוחים ב-90°'),
+  e('inclineBench', 'לחיצת חזה בשיפוע במוט', 'Barbell Incline Bench Press', ['chest'], ['frontDelt', 'triceps'], ['barbell'], G, 'compound', 'weight', [6, 10],
+    'שכבו בעמדת השיפוע, עיניים מתחת למוט|אחיזה מעט רחבה מהכתפיים, שכמות לאחור|הורידו לחזה העליון ודחפו למעלה', 'ישבן מתרומם|הקפצת המוט'),
+  e('legPressCalf', 'הרמות עקבים בלחיצת רגליים', 'Calf Press On The Leg Press Machine', ['calves'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
+    'שבו במכונה, כריות כפות הרגליים בתחתית הפלטה|ברכיים כמעט ישרות (לא נעולות)|דחפו עם הבהונות עד הסוף ורדו למתיחה', 'כיפוף ברכיים|טווח קצר'),
+  e('kbSwing', 'סווינג בקטלבל', 'One-Arm Kettlebell Swings', ['glutes', 'hamstrings'], ['abs'], ['kettlebell'], G, 'compound', 'weight', [12, 20],
+    'רגליים מעט רחבות, קטלבל בשתי ידיים|כיפוף מהירכיים (לא סקוואט) — הקטלבל עובר בין הרגליים|דחיפת אגן חדה קדימה, הקטלבל עולה לגובה החזה|נותנים לו ליפול חזרה לכיפוף הבא', 'משיכה עם הידיים במקום דחיפה מהאגן|גב מתעגל'),
+  e('cableKickback', 'בעיטה לאחור בכבל', 'One-Legged Cable Kickback', ['glutes'], [], ['cable'], G, 'isolation', 'weight', [12, 20],
+    'רצועת קרסול על כבל נמוך, פנים אל המכונה|גו נוטה מעט קדימה, אחיזה במכונה|דחפו את הרגל לאחור בכיווץ ישבן|חזרו לאט', 'קשת בגב התחתון|תנופה'),
+);
+
+/** Station each exercise needs at the gym (exercises without one need only general equipment). */
+const MACHINE_OF: Record<string, Exercise['machine']> = {
+  benchPress: 'benchStation', closeBench: 'benchStation', inclineBench: 'inclineStation', machineChestPress: 'chestPress',
+  pecDeckFly: 'pecFly', reversePecDeck: 'pecFly', dips: 'powerTower', machineShoulderPress: 'shoulderPress',
+  machineLateral: 'lateralMachine', latPulldown: 'latPulldown', closePulldown: 'latPulldown', cableRow: 'seatedRow',
+  machineRow: 'chestSupportedRow', preacherCurl: 'preacherBench', machineBicepsCurl: 'bicepsCurl', legPress: 'legPress',
+  legPressCalf: 'legPress', legExtension: 'legExtension', legCurl: 'legCurl', hackSquat: 'hackSquat', machineCalfRaise: 'calfMachine',
+  seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', hipAbduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
+  assistedDip: 'assistedChinDip', backExtension: 'backExtension', smithSquat: 'smith', smithIncline: 'smith',
+  squat: 'squatRack', bbOhp: 'squatRack',
+  facePull: 'functionalTrainer', cableLateral: 'functionalTrainer', cableFly: 'functionalTrainer', cableCurl: 'functionalTrainer',
+  pushdown: 'functionalTrainer', cableOverheadExt: 'functionalTrainer', cableCrunch: 'functionalTrainer',
+  straightArmPulldown: 'functionalTrainer', cableKickback: 'functionalTrainer',
+};
+
+/** Short demo videos (YouTube ids) — mostly PureGym's 15-second tutorial series. */
+const VIDEOS: Record<string, string> = {
+  machineChestPress: 'sqNwDkUU_Ps', machineShoulderPress: 'GcY6TZxfS0k', legPress: 'p5dCqF7wWUw', assistedPullup: 'wFj808u2HWU',
+  assistedDip: 'wFj808u2HWU', legCurl: 'SjqyLjxSlCY', reversePecDeck: '5OI1CFf1oc8', pecDeckFly: 'dtwZQcV48vI',
+  legExtension: 'o90ocSBDJis', latPulldown: 'JGeRYIZdojU', closePulldown: 'JGeRYIZdojU', cableRow: 'lJoozxC0Rns',
+  hipAbduction: 'G_8LItOiZ0Q', smithSquat: 'iAcRGCsG_PY', backExtension: 'XrC0riyc2XI', pushdown: 'OxFilTRMbb0',
+  kbSwing: '6A0yJetx7hg', facePull: '0Po47vvj9g4', squat: 'rrJIyZGlK8c', lateralRaise: 'XPPfnSEATJA',
+  dbBentRow: '6gvmcqr226U', inclineDbPress: 'oZVCBM9f8Eo', stepUp: 'DxUNi119Qzs', dbFloorPress: 'T0Y3OBF1bNI',
+  gluteBridge: 'cruqsnAyU6A', dbHipThrust: 'cruqsnAyU6A', dbLunge: 'xrPteyQLGAo', dbUprightRow: 'Rd5AsxOGqss', gobletSquat: 'zBV3ceGyAxw',
+};
+
+for (const x of EXERCISES) {
+  x.machine = MACHINE_OF[x.id];
+  x.video = VIDEOS[x.id];
+  if (x.id === 'assistedPullup') { x.assist = true; x.harder = 'pullup'; }
+  if (x.id === 'assistedDip') { x.assist = true; x.harder = 'dips'; }
+}
 
 export const EX_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));

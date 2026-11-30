@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { EXERCISES, EX_BY_ID } from '../src/content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../src/content/muscles';
 
-const EQUIP = ['dumbbells', 'pullupBar', 'bodyweight', 'bench', 'chair', 'barbell', 'machine', 'cable', 'bands'];
+const EQUIP = ['dumbbells', 'pullupBar', 'bodyweight', 'bench', 'chair', 'barbell', 'machine', 'cable', 'bands', 'kettlebell'];
 const HOME_KIT = ['dumbbells', 'pullupBar', 'bodyweight', 'chair'];
 
 describe('exercise content', () => {

@@ -10,6 +10,9 @@ import { fmtDate, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
 import { targetsFor } from '../lib/nutri';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
+import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
+import type { MachineId } from '../content/types';
+import { applyGym } from '../lib/gym';
 
 export function Settings() {
   const { profile, saveProfile, setTab, reload } = useApp();
@@ -82,7 +85,27 @@ export function Settings() {
       </section>
 
       <section className="card p-4 space-y-3">
-        <div className="section-title">🏋️ ציוד בחדר הכושר</div>
+        <div className="section-title">🏋️ חדר הכושר שלי</div>
+        <Chips value={p.gymId ?? 'generic'} onChange={(id) => setP(applyGym(p, id))} options={GYMS.map((g) => ({ v: g.id, l: g.he }))} />
+        {p.gymMachines ? (
+          <>
+            <p className="text-sm muted">האימונים בחדר הכושר נבנים רק מהמכשירים המסומנים. נשבר מכשיר או הוסיפו חדש? סמן כאן.</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(MACHINES) as MachineId[]).map((m) => (
+                <button key={m} className={`chip !min-h-[38px] !py-1 text-sm ${p.gymMachines!.includes(m) ? 'chip-on' : ''}`} aria-pressed={p.gymMachines!.includes(m)}
+                  onClick={() => set('gymMachines', p.gymMachines!.includes(m) ? p.gymMachines!.filter((x) => x !== m) : [...p.gymMachines!, m])}>{MACHINES[m].he}</button>
+              ))}
+            </div>
+            {p.gymId === 'naim' && (
+              <div className="grid grid-cols-3 gap-2">
+                {GYM_PHOTOS.map((ph) => (
+                  <figure key={ph.file}><img src={`./gym/${ph.file}.webp`} alt={ph.he} className="w-full aspect-square object-cover rounded-xl" loading="lazy" /><figcaption className="text-[11px] muted text-center">{ph.he}</figcaption></figure>
+                ))}
+              </div>
+            )}
+          </>
+        ) : <p className="text-sm muted">כל סוגי המכונות זמינים.</p>}
+        <div className="text-sm muted">ציוד כללי:</div>
         <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
       </section>
 

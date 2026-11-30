@@ -4,7 +4,16 @@ export type MuscleId =
 
 export type Equip =
   | 'dumbbells' | 'pullupBar' | 'bodyweight' | 'bench' | 'chair'
-  | 'barbell' | 'machine' | 'cable' | 'bands';
+  | 'barbell' | 'machine' | 'cable' | 'bands' | 'kettlebell';
+
+/** A specific gym station. Exercises that need one are only offered where that station exists. */
+export type MachineId =
+  | 'chestPress' | 'shoulderPress' | 'pecFly' | 'latPulldown' | 'seatedRow' | 'bicepsCurl'
+  | 'legPress' | 'legExtension' | 'legCurl' | 'absCrunch' | 'hipAbAd' | 'assistedChinDip'
+  | 'smith' | 'functionalTrainer' | 'backExtension' | 'preacherBench' | 'benchStation'
+  | 'inclineStation' | 'squatRack' | 'powerTower'
+  // common elsewhere, not at Studio Na'im
+  | 'hackSquat' | 'lateralMachine' | 'calfMachine' | 'seatedCalf' | 'chestSupportedRow';
 
 export type Place = 'home' | 'gym';
 
@@ -27,6 +36,12 @@ export interface Exercise {
   img?: string;
   /** Id of the harder variation to move to when this one is maxed out. */
   harder?: string;
+  /** Specific station required at the gym. */
+  machine?: MachineId;
+  /** Assisted machine: more weight = easier, so progression lowers the weight. */
+  assist?: boolean;
+  /** YouTube video id for an embedded demo. */
+  video?: string;
 }
 
 export interface MuscleInfo {
