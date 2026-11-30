@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Cinema theme — the design language of "לומדים בכיף" */
+:root {
+  --bg: #0a1230; --bg2: #13235a; --card: rgba(16, 27, 69, 0.88); --card-solid: #101b45;
+  --border: rgba(255, 196, 77, 0.28); --text: #f6f1e4; --muted: #aab5d8;
+  --primary: #ffb020; --primary-ink: #2a1500; --accent: #a78bfa;
+  --success: #34d399; --danger: #f87171; --warn: #fbbf24; --radius: 22px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.38); --track: rgba(255, 255, 255, 0.1);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0; font-family: 'Rubik', Arial, sans-serif; color: var(--text);
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(255, 176, 32, 0.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 105%, rgba(167, 139, 250, 0.16), transparent 60%),
+    linear-gradient(180deg, #0a1230, #0b1638 60%, #0a1230);
+  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none;
+}
+button { font: inherit; color: inherit; }
+input { font: inherit; }
+.ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+@layer components {
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
+  .muted { color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .8rem 1.3rem; font-weight: 800; min-height: 48px; border: 2px solid transparent; transition: transform .12s ease, filter .12s ease, box-shadow .12s ease; }
+  .btn:disabled { opacity: .45; }
+  .btn-primary { background: linear-gradient(180deg, #ffd25a, #ff9a0a); color: #2a1500; box-shadow: 0 5px 0 #b86400, 0 12px 22px rgba(0, 0, 0, .35); }
+  .btn-primary:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #b86400; }
+  .btn-ghost { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .35); }
+  .btn-ghost:active { background: rgba(255, 255, 255, .12); }
+  .btn-danger { background: rgba(248, 113, 113, .15); border-color: rgba(248, 113, 113, .6); color: #fecaca; }
+  .chip { border: 2px solid var(--border); border-radius: 999px; padding: .5rem 1rem; background: var(--card-solid); font-weight: 600; min-height: 44px; transition: all .12s ease; }
+  .chip-on { background: linear-gradient(180deg, #ffd25a, #ff9a0a); color: #2a1500; border-color: #ffb020; }
+  .field { width: 100%; background: rgba(0, 0, 0, .25); border: 2px solid var(--border); border-radius: 14px; padding: .7rem .9rem; color: var(--text); min-height: 48px; }
+  .field:focus { outline: none; border-color: var(--primary); }
+  .bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff9a0a, #ffd25a); }
+  .section-title { font-weight: 800; font-size: 1.05rem; margin-bottom: .6rem; }
+}
+
+/* 3D gold title */
+.t3d { position: relative; display: inline-block; isolation: isolate; font-weight: 900; line-height: 1.05; letter-spacing: -.01em; }
+.t3d::before { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: #13235a; -webkit-text-stroke: .2em #13235a; text-shadow: 0 .09em 0 #0a1433, 0 .16em .25em rgba(0, 0, 0, .55); }
+.t3d > span { background: linear-gradient(180deg, #fff3c2 0%, #ffd34d 45%, #ff9f0a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 100% 200%; animation: t3d-shine 4s ease-in-out infinite; }
+@keyframes t3d-shine { 0%, 100% { background-position: 0 0 } 50% { background-position: 0 35% } }
+
+/* Decoration — only on Today / celebration screens */
+.firefly { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 10px 3px rgba(255, 214, 102, .7); animation: ff-drift var(--d, 9s) ease-in-out infinite, ff-blink var(--b, 2.6s) ease-in-out infinite; pointer-events: none; }
+@keyframes ff-drift { 0%, 100% { transform: translate(0, 0) } 33% { transform: translate(18px, -26px) } 66% { transform: translate(-14px, -12px) } }
+@keyframes ff-blink { 0%, 100% { opacity: .15 } 50% { opacity: .95 } }
+@keyframes pop-in { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes confetti { 0% { transform: translateY(-10vh) rotate(0); opacity: 1 } 100% { transform: translateY(105vh) rotate(720deg); opacity: .9 } }
+@keyframes rays { to { transform: rotate(360deg) } }
+.pop-in { animation: pop-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+.fade-in { animation: fade-in .3s ease both; }
+.confetti { position: fixed; top: 0; width: 10px; height: 14px; border-radius: 2px; animation: confetti var(--t, 2.6s) linear forwards; pointer-events: none; z-index: 60; }
+.rays { position: absolute; inset: -60%; background: repeating-conic-gradient(rgba(255, 210, 90, .14) 0 10deg, transparent 10deg 20deg); animation: rays 18s linear infinite; z-index: -1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}
