@@ -22,5 +22,8 @@ describe('backup with nutrition tables', () => {
   it('rejects unknown or broken tables', () => {
     expect(parseBackup(JSON.stringify({ ...base, extra: { hacked: [] } })).ok).toBe(false);
     expect(parseBackup(JSON.stringify({ ...base, extra: { food: 'x' } })).ok).toBe(false);
+    expect(parseBackup(JSON.stringify({ ...base, extra: { measures: [{ date: '2026-12-01', waist: 76 }], water: [{ date: '2026-12-01', ml: 2000 }] } })).ok).toBe(true);
+    expect(parseBackup(JSON.stringify({ ...base, extra: { photos: [{ id: 'a', date: '2026-12-01', pose: 'front', dataUrl: 'data:image/jpeg;base64,AAAA' }] } })).ok).toBe(true);
+    expect(parseBackup(JSON.stringify({ ...base, extra: { photos: [{ id: 'a', date: '2026-12-01', pose: 'front', dataUrl: 'javascript:alert(1)' }] } })).ok).toBe(false);
   });
 });

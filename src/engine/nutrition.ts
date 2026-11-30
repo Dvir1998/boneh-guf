@@ -92,3 +92,9 @@ export function streak(days: string[], now = Date.now()): number {
   while (set.has(dayKey(t))) { n++; t -= 864e5; }
   return n;
 }
+
+/** Daily water target in ml: ~35 ml per kg, rounded to whole glasses, +500 ml on a training day. */
+export function waterTarget(weightKg: number, trainedToday: boolean): number {
+  return Math.round((35 * weightKg) / 250) * 250 + (trainedToday ? 500 : 0);
+}
+export const GLASS_ML = 250;

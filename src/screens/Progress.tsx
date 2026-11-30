@@ -1,18 +1,25 @@
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { ChevronDown, Share2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { LineChart } from '../components/LineChart';
-import { Sheet } from '../components/ui';
+import { AchievementsTab } from '../components/AchievementsTab';
+import { BodyTab } from '../components/BodyTab';
+import { Chips, Sheet } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
 import { historyFor } from '../engine/generator';
 import { bestE1rm } from '../engine/progression';
+import { level, totalXP } from '../engine/gamify';
+import { useGameData } from '../lib/game';
+import { cardFor, shareCard } from '../lib/share';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 
-export function Progress() {
+function Strength() {
   const { sessions, openExercise, removeSession } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.start - a.start), [sessions]);
+  const game = useGameData();
+  const lv = game ? level(totalXP(game)) : { n: 1, title: 'מתחיל' };
 
   const lifts = useMemo(() => {
     const ids = [...new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)))];
@@ -35,7 +42,7 @@ export function Progress() {
 
   if (!sessions.length) {
     return (
-      <div className="card p-6 text-center mt-6">
+      <div className="card p-6 text-center">
         <div className="text-5xl mb-3">📈</div>
         <h1 className="text-xl font-extrabold mb-2">ההתקדמות שלך תופיע כאן</h1>
         <p className="muted">אחרי האימון הראשון תראה כאן גרפים של כוח, היסטוריה ושיאים.</p>
@@ -45,8 +52,6 @@ export function Progress() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-extrabold">התקדמות</h1>
-
       <section className="card p-4">
         <div className="section-title">אימונים בשבוע (8 שבועות)</div>
         <div className="flex items-end gap-2 h-24" dir="ltr">
@@ -105,7 +110,10 @@ export function Progress() {
                       <span className="ltr muted">{e.sets.map((x) => (x.weight ? `${fmtKg(x.weight)}×${x.reps}` : x.reps)).join(', ')}</span>
                     </div>
                   ))}
-                  <button className="btn btn-danger !min-h-0 !py-1.5 text-sm mt-2" onClick={() => setDel(s.id)}><Trash2 size={14} /> מחק אימון</button>
+                  <div className="flex gap-2 mt-2">
+                    <button className="btn btn-ghost !min-h-0 !py-1.5 text-sm" onClick={() => shareCard(cardFor(s, [], lv))}><Share2 size={14} /> שתף</button>
+                    <button className="btn btn-danger !min-h-0 !py-1.5 text-sm" onClick={() => setDel(s.id)}><Trash2 size={14} /> מחק אימון</button>
+                  </div>
                 </div>
               )}
             </article>
@@ -120,6 +128,21 @@ export function Progress() {
           <button className="btn btn-ghost flex-1" onClick={() => setDel(null)}>ביטול</button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+type PTab = 'strength' | 'body' | 'awards';
+
+export function Progress() {
+  const [tab, setTab] = useState<PTab>('strength');
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-extrabold">התקדמות</h1>
+      <Chips value={tab} onChange={setTab} label="סוג התקדמות" options={[{ v: 'strength', l: '💪 כוח' }, { v: 'body', l: '📏 גוף' }, { v: 'awards', l: '🏆 הישגים' }]} />
+      {tab === 'strength' && <Strength />}
+      {tab === 'body' && <BodyTab />}
+      {tab === 'awards' && <AchievementsTab />}
     </div>
   );
 }

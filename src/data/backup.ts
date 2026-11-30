@@ -3,7 +3,7 @@ import type { Profile, Session } from '../engine/model';
 export const BACKUP_APP = 'boneh-guf';
 export const BACKUP_VERSION = 1;
 
-export const EXTRA_TABLES = ['food', 'myFoods', 'savedMeals', 'weights', 'creatine'] as const;
+export const EXTRA_TABLES = ['food', 'myFoods', 'savedMeals', 'weights', 'creatine', 'measures', 'photos', 'water'] as const;
 export type ExtraTable = (typeof EXTRA_TABLES)[number];
 
 export interface BackupData {
@@ -38,6 +38,11 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
     if (typeof d.extra !== 'object' || d.extra === null) return { ok: false, error: 'נתוני תזונה פגומים בקובץ' };
     for (const [k, v] of Object.entries(d.extra)) {
       if (!EXTRA_TABLES.includes(k as ExtraTable) || !Array.isArray(v)) return { ok: false, error: 'נתוני תזונה פגומים בקובץ' };
+    }
+    // photos are rendered as <img src>, so only accept real image data URLs
+    const photos = (d.extra as Record<string, unknown[]>).photos;
+    if (photos?.some((p) => !p || typeof (p as { dataUrl?: unknown }).dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test((p as { dataUrl: string }).dataUrl))) {
+      return { ok: false, error: 'תמונת התקדמות פגומה בקובץ' };
     }
   }
   return { ok: true, data: { app: BACKUP_APP, version: d.version, exportedAt: d.exportedAt ?? 0, profile: d.profile ?? null, sessions: d.sessions, extra: d.extra } };

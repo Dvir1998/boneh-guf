@@ -27,6 +27,13 @@ export interface SavedMeal {
 
 export interface CreatineEntry { date: string; g: number }
 
+/** Body measurements in cm, one entry per day. */
+export interface Measure { date: string; waist?: number; chest?: number; arm?: number; shoulders?: number; thigh?: number }
+export type Pose = 'front' | 'side' | 'back';
+/** Progress photo — stored as a compressed JPEG data URL so it lives on the phone and travels with backups. */
+export interface ProgressPhoto { id: string; date: string; pose: Pose; dataUrl: string }
+export interface WaterEntry { date: string; ml: number }
+
 class AppDB extends Dexie {
   kv!: Table<KV, string>;
   sessions!: Table<Session, string>;
@@ -35,12 +42,20 @@ class AppDB extends Dexie {
   savedMeals!: Table<SavedMeal, string>;
   weights!: Table<WeightEntry, string>;
   creatine!: Table<CreatineEntry, string>;
+  measures!: Table<Measure, string>;
+  photos!: Table<ProgressPhoto, string>;
+  water!: Table<WaterEntry, string>;
   constructor() {
     super('boneh-guf');
     this.version(1).stores({ kv: 'key', sessions: 'id, start' });
     this.version(2).stores({
       kv: 'key', sessions: 'id, start',
       food: 'id, date', myFoods: 'id, barcode', savedMeals: 'id', weights: 'date', creatine: 'date',
+    });
+    this.version(3).stores({
+      kv: 'key', sessions: 'id, start',
+      food: 'id, date', myFoods: 'id, barcode', savedMeals: 'id', weights: 'date', creatine: 'date',
+      measures: 'date', photos: 'id, date', water: 'date',
     });
   }
 }

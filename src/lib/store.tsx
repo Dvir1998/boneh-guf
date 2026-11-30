@@ -78,6 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         exercises: plan.items.map((it) => ({
           exerciseId: it.exerciseId,
           target: it.target,
+          group: it.group,
           sets: Array.from({ length: it.sets }, () => ({ weight: it.target.weight, reps: it.target.reps, done: false })),
         })),
       };

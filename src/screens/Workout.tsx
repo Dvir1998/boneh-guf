@@ -1,10 +1,16 @@
-import { Check, Info, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Check, Info, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Confetti, ExImage, Sheet, Title3D } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
 import { alternatives, available, historyFor, targetFor } from '../engine/generator';
+import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue, tenLeftCue } from '../engine/cues';
 import type { Session, SetLog } from '../engine/model';
+import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
+import { level, totalXP } from '../engine/gamify';
+import { useGameData } from '../lib/game';
+import { cardFor, shareCard } from '../lib/share';
+import { speak, voicesReady } from '../lib/voice';
 import { fmtKg, useApp, type FinishSummary } from '../lib/store';
 import { targetText } from './Today';
 
@@ -22,28 +28,37 @@ function beep() {
   } catch { /* audio not available */ }
 }
 
-function RestTimer({ endAt, onAdd, onSkip }: { endAt: number; onAdd: () => void; onSkip: () => void }) {
+interface Rest { endAt: number; next?: string; hop?: boolean; endCue?: string }
+
+function RestTimer({ rest, voice, onAdd, onSkip }: { rest: Rest; voice: boolean; onAdd: () => void; onSkip: () => void }) {
+  const { endAt } = rest;
   const [now, setNow] = useState(Date.now());
   const fired = useRef(false);
+  const warned = useRef(false);
   useEffect(() => {
     fired.current = false;
+    warned.current = Math.ceil((endAt - Date.now()) / 1000) <= 10;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [endAt]);
   const left = Math.max(0, Math.ceil((endAt - now) / 1000));
   useEffect(() => {
+    if (left === 10 && !warned.current) {
+      warned.current = true;
+      if (voice) speak(tenLeftCue);
+    }
     if (left === 0 && !fired.current) {
       fired.current = true;
       navigator.vibrate?.([200, 100, 200]);
-      beep();
+      if (voice && rest.endCue) speak(rest.endCue); else beep();
     }
-  }, [left]);
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const mm = Math.floor(left / 60);
   const ss = String(left % 60).padStart(2, '0');
   return (
     <div className="fixed inset-x-0 z-40 px-3" style={{ bottom: 'calc(76px + var(--safe-b))' }}>
       <div className={`max-w-lg mx-auto card p-3 flex items-center gap-3 ${left === 0 ? '!border-emerald-400' : ''}`} role="timer" aria-live="off">
-        <div className="text-sm muted">{left === 0 ? 'יאללה, סט הבא!' : 'מנוחה'}</div>
+        <div className="text-sm muted max-w-[7.5rem] leading-tight">{left === 0 ? 'יאללה, סט הבא!' : rest.hop ? '⚡ עבור ל:' : 'מנוחה'}{rest.next && <><br /><b className="text-white">{rest.next}</b></>}</div>
         <div className="text-3xl font-black ltr flex-1 text-center tabular-nums">{mm}:{ss}</div>
         <button className="btn btn-ghost !min-h-0 !py-2" onClick={onAdd}>+30″</button>
         <button className="btn btn-ghost !min-h-0 !py-2" onClick={onSkip}>{left === 0 ? 'סגור' : 'דלג'}</button>
@@ -54,6 +69,14 @@ function RestTimer({ endAt, onAdd, onSkip }: { endAt: number; onAdd: () => void;
 
 function Summary({ s, onClose }: { s: FinishSummary; onClose: () => void }) {
   const muscles = [...new Set(s.session.exercises.flatMap((e) => EX_BY_ID[e.exerciseId].primary))];
+  const game = useGameData();
+  const lv = game ? level(totalXP(game)) : null;
+  const [sharing, setSharing] = useState<string | null>(null);
+  const share = async () => {
+    setSharing('מכין תמונה…');
+    const r = await shareCard(cardFor(s.session, s.prs.map((p) => p.exerciseId), lv ?? { n: 1, title: 'מתחיל' }));
+    setSharing(r === 'downloaded' ? 'התמונה נשמרה בהורדות' : null);
+  };
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-black/70">
       <Confetti count={s.prs.length ? 90 : 50} />
@@ -72,16 +95,23 @@ function Summary({ s, onClose }: { s: FinishSummary; onClose: () => void }) {
             <ul className="text-sm mt-1">{s.prs.map((p) => <li key={p.exerciseId}>{EX_BY_ID[p.exerciseId].he}</li>)}</ul>
           </div>
         )}
-        <p className="muted text-sm mb-4">עבדת על: {muscles.map((m) => MUSCLES[m].he).join(' · ')}</p>
-        <button className="btn btn-primary w-full" onClick={onClose}>מעולה! 💪</button>
+        <p className="muted text-sm mb-3">עבדת על: {muscles.map((m) => MUSCLES[m].he).join(' · ')}</p>
+        {lv && <p className="text-sm mb-4">⭐ רמה <b className="ltr">{lv.n}</b> · {lv.title} · עוד <span className="ltr">{lv.toNext}</span> XP לרמה הבאה</p>}
+        <div className="flex gap-2">
+          <button className="btn btn-ghost flex-1" onClick={share} disabled={sharing === 'מכין תמונה…'}>📤 שתף</button>
+          <button className="btn btn-primary flex-1" onClick={onClose}>מעולה! 💪</button>
+        </div>
+        {sharing && <p className="text-xs muted mt-2" role="status">{sharing}</p>}
       </div>
     </div>
   );
 }
 
 export function Workout() {
-  const { active, profile, sessions, updateActive, finishWorkout, discardWorkout, openExercise, setTab } = useApp();
-  const [rest, setRest] = useState<number | null>(null);
+  const { active, profile, sessions, updateActive, finishWorkout, discardWorkout, openExercise, setTab, saveProfile } = useApp();
+  const [rest, setRest] = useState<Rest | null>(null);
+  const [focus, setFocus] = useState<Step | null>(null);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
@@ -123,11 +153,25 @@ export function Workout() {
         // carry the logged weight into the next set if it has none
         : j === next && x.weight === undefined ? { ...x, weight: set.weight } : x)),
     }));
-    save({ ...active, exercises });
-    if (!set.done) {
-      const sec = ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation;
-      setRest(Date.now() + sec * 1000);
+    const ns = { ...active, exercises };
+    save(ns);
+    if (set.done) return;
+    const to = nextStep(ns, ei);
+    setFocus(to);
+    const hop = isSupersetHop(ns, ei, to);
+    const sec = hop ? SUPERSET_GAP_SEC : ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation;
+    if (!to) {
+      setRest(null);
+      if (profile.voice) speak('סיימת את כל הסטים! לחץ סיים.');
+      return;
     }
+    const nx = ns.exercises[to.ei];
+    const nxEx = EX_BY_ID[nx.exerciseId];
+    const nxSet = nx.sets[to.si];
+    const isLast = to.si === nx.sets.length - 1;
+    const endCue = `${goCue(nxEx.he)} ${setCue(nxEx.he, to.si + 1, { weight: nxSet.weight, reps: nxSet.reps }, nxEx.track)}${isLast ? ` ${lastSetCue}` : ''}`;
+    setRest({ endAt: Date.now() + sec * 1000, next: nxEx.he, hop, endCue });
+    if (profile.voice) speak(hop ? supersetCue(nxEx.he) : restCue(sec, nxEx.he));
   };
   const addSet = (ei: number) => {
     const e = active.exercises[ei];
@@ -135,11 +179,14 @@ export function Workout() {
     const exercises = active.exercises.map((x, i) => (i === ei ? { ...x, sets: [...x.sets, { weight: last?.weight, reps: last?.reps ?? 10, done: false }] } : x));
     save({ ...active, exercises });
   };
-  const removeExercise = (ei: number) => save({ ...active, exercises: active.exercises.filter((_, i) => i !== ei) });
+  const removeExercise = (ei: number) => { setFocus(null); save({ ...active, exercises: active.exercises.filter((_, i) => i !== ei) }); };
   const putExercise = (exId: string, at?: number) => {
     const ex = EX_BY_ID[exId];
     const target = targetFor(ex, { place: active.place, profile, sessions });
-    const item = { exerciseId: exId, target, sets: Array.from({ length: 3 }, () => ({ weight: target.weight, reps: target.reps, done: false })) };
+    const old = at === undefined ? undefined : active.exercises[at];
+    const partner = old?.group === undefined ? undefined : active.exercises.find((x, i) => i !== at && x.group === old.group);
+    const group = partner && compatible(ex, EX_BY_ID[partner.exerciseId]) ? old!.group : undefined;
+    const item = { exerciseId: exId, target, group, sets: Array.from({ length: 3 }, () => ({ weight: target.weight, reps: target.reps, done: false })) };
     const exercises = at === undefined ? [...active.exercises, item] : active.exercises.map((x, i) => (i === at ? item : x));
     save({ ...active, exercises });
   };
@@ -147,9 +194,20 @@ export function Workout() {
   const total = active.exercises.reduce((a, e) => a + e.sets.length, 0);
   const doneCount = active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
   const firstOpen = active.exercises.findIndex((e) => e.sets.some((x) => !x.done));
+  const current = focus && active.exercises[focus.ei]?.sets[focus.si] && !active.exercises[focus.ei].sets[focus.si].done ? focus.ei : firstOpen;
+
+  const toggleVoice = async () => {
+    const on = !profile.voice;
+    saveProfile({ ...profile, voice: on });
+    if (!on) { setVoiceNote(null); return; }
+    const hasHe = await voicesReady();
+    setVoiceNote(hasHe ? null : 'לא נמצא קול עברי בטלפון. באנדרואיד: הגדרות ← ניהול כללי ← המרת טקסט לדיבור ← מנוע Google ← התקן נתוני קול ← עברית.');
+    speak('המאמן הקולי מופעל. בהצלחה!');
+  };
 
   const finish = async () => {
     const s = await finishWorkout();
+    if (s && profile.voice) speak(doneCue(s.sets));
     if (s) setSummary(s); else setConfirmEnd(true);
   };
 
@@ -161,9 +219,15 @@ export function Workout() {
             <div className="text-xl font-extrabold">{active.light ? 'יום קל' : 'אימון'} · {active.place === 'home' ? 'בית 🏠' : 'חדר כושר 🏋️'}</div>
             <div className="muted text-sm"><span className="ltr">{doneCount}/{total}</span> סטים הושלמו</div>
           </div>
-          <button className="btn btn-primary !py-2" onClick={finish}>סיים</button>
+          <div className="flex gap-2">
+            <button className={`btn !py-2 !px-3 ${profile.voice ? 'btn-primary' : 'btn-ghost'}`} onClick={toggleVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>
+              {profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}
+            </button>
+            <button className="btn btn-primary !py-2" onClick={finish}>סיים</button>
+          </div>
         </div>
         <div className="bar mt-3"><i style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }} /></div>
+        {voiceNote && <p className="text-sm text-amber-300 mt-2" role="status">{voiceNote}</p>}
       </header>
 
       {active.exercises.map((e, ei) => {
@@ -172,7 +236,11 @@ export function Workout() {
         const allDone = e.sets.every((x) => x.done);
         const lastSet = e.sets[e.sets.length - 1];
         return (
-          <section key={`${e.exerciseId}-${ei}`} className={`card p-4 ${ei === firstOpen ? '!border-amber-400 border-2' : ''} ${allDone ? 'opacity-80' : ''}`}>
+          <section key={`${e.exerciseId}-${ei}`} className={`card p-4 ${ei === current ? '!border-amber-400 border-2' : ''} ${allDone ? 'opacity-80' : ''}`}>
+            {e.group !== undefined && (() => {
+              const pi = active.exercises.findIndex((x, i) => i !== ei && x.group === e.group);
+              return pi >= 0 ? <div className="text-xs font-bold text-amber-300 mb-1">⚡ סופרסט {groupLabel(e.group)} · לסירוגין עם {EX_BY_ID[active.exercises[pi].exerciseId].he}</div> : null;
+            })()}
             <div className="flex items-center gap-3 mb-2">
               <button onClick={() => openExercise(ex.id)} aria-label={`איך מבצעים ${ex.he}`}><ExImage img={ex.img} alt={ex.he} className="w-14 h-14 rounded-xl" /></button>
               <div className="flex-1 min-w-0">
@@ -236,7 +304,7 @@ export function Workout() {
       <button className="btn btn-primary w-full text-lg" onClick={finish}>סיים אימון 🏁</button>
       <button className="btn btn-danger w-full" onClick={() => setConfirmEnd(true)}>בטל אימון</button>
 
-      {rest && <RestTimer endAt={rest} onAdd={() => setRest(rest + 30_000)} onSkip={() => setRest(null)} />}
+      {rest && <RestTimer rest={rest} voice={!!profile.voice} onAdd={() => setRest({ ...rest, endAt: rest.endAt + 30_000 })} onSkip={() => setRest(null)} />}
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
         {swapFor !== null && (

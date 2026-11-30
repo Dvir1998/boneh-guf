@@ -7,6 +7,8 @@ import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId, Place } from '../content/types';
 import { getMeta, setMeta } from '../data/db';
 import { alternatives, generateWorkout, targetFor } from '../engine/generator';
+import { LevelCard } from '../components/AchievementsTab';
+import { compatible, groupLabel, MIN_PER_SET_SUPERSET } from '../engine/superset';
 import type { Plan } from '../engine/model';
 import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
 import { fmtKg, useApp } from '../lib/store';
@@ -76,13 +78,19 @@ export function Today() {
 
   const build = (force = false, muscles?: MuscleId[]) => {
     setMeta('lastChoice', { place, minutes });
-    setPlan(generateWorkout({ place, minutes, profile, sessions, now: Date.now(), force, only: muscles?.length ? muscles : undefined }));
+    setPlan(generateWorkout({ place, minutes, profile, sessions, now: Date.now(), force, only: muscles?.length ? muscles : undefined, supersets: !!profile.supersets }));
   };
 
   const swap = (i: number, exId: string) => {
     if (!plan) return;
     const ex = EX_BY_ID[exId];
-    const items = plan.items.map((it, j) => (j === i ? { ...it, exerciseId: exId, target: targetFor(ex, { place, profile, sessions }) } : it));
+    let items = plan.items.map((it, j) => (j === i ? { ...it, exerciseId: exId, target: targetFor(ex, { place, profile, sessions }) } : it));
+    // a swap can break a superset pairing — fall back to straight sets for that pair
+    const g = items[i].group;
+    const partner = g === undefined ? -1 : items.findIndex((it, j) => j !== i && it.group === g);
+    if (partner >= 0 && !compatible(ex, EX_BY_ID[items[partner].exerciseId])) {
+      items = items.map((it) => (it.group === g ? { ...it, group: undefined } : it));
+    }
     setPlan({ ...plan, items });
     setSwapFor(null);
   };
@@ -105,6 +113,8 @@ export function Today() {
           <span className="chip !min-h-0 !py-1">אימונים: <b className="ltr">{sessions.length}</b></span>
         </div>
       </header>
+
+      {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
 
       {active && (
         <button className="card w-full p-4 text-right border-2 !border-amber-400 pop-in" onClick={() => setTab('workout')}>
@@ -148,6 +158,11 @@ export function Today() {
           <div className="section-title">כמה זמן יש לך?</div>
           <Chips value={minutes} onChange={(v) => { setMinutes(v); setPlan(null); }} options={[20, 30, 45, 60, 75].map((m) => ({ v: m, l: <span className="ltr">{m}′</span> }))} />
         </div>
+        <label className="flex items-center gap-3 rounded-2xl bg-black/20 p-3 cursor-pointer">
+          <input type="checkbox" className="w-5 h-5 accent-amber-400" checked={!!profile.supersets}
+            onChange={(ev) => { saveProfile({ ...profile, supersets: ev.target.checked }); setPlan(null); }} />
+          <span><b>⚡ סופרסטים</b><br /><span className="text-sm muted">זוגות תרגילים לשרירים שונים, כמעט בלי מנוחה ביניהם — יותר סטים באותו זמן</span></span>
+        </label>
         <button className="btn btn-primary w-full text-lg" onClick={() => build()} disabled={!!active}>
           <Sparkles size={20} /> בנה לי אימון
         </button>
@@ -173,8 +188,10 @@ export function Today() {
           <ol className="space-y-2">
             {plan.items.map((it, i) => {
               const ex = EX_BY_ID[it.exerciseId];
+              const first = it.group !== undefined && plan.items.findIndex((x) => x.group === it.group) === i;
               return (
-                <li key={i} className="flex items-center gap-3 rounded-2xl bg-black/20 p-2">
+                <li key={i} className={`flex items-center gap-3 rounded-2xl bg-black/20 p-2 ${it.group !== undefined ? 'border-r-4 border-amber-400' : ''}`}>
+                  {it.group !== undefined && <span className="text-xs font-black text-amber-300 w-5 text-center" aria-label={`סופרסט ${groupLabel(it.group)}`}>{first ? `⚡${groupLabel(it.group)}` : groupLabel(it.group)}</span>}
                   <button onClick={() => openExercise(ex.id)} aria-label={`איך מבצעים ${ex.he}`}>
                     <ExImage img={ex.img} alt={ex.he} className="w-14 h-14 rounded-xl shrink-0" />
                   </button>
@@ -187,7 +204,7 @@ export function Today() {
               );
             })}
           </ol>
-          <p className="muted text-sm">⏱ בערך <span className="ltr">{plan.items.reduce((a, b) => a + b.sets, 0) * 3}</span> דקות</p>
+          <p className="muted text-sm">⏱ בערך <span className="ltr">{Math.round(plan.items.reduce((a, b) => a + b.sets * (b.group !== undefined ? MIN_PER_SET_SUPERSET : 3), 0))}</span> דקות</p>
           <button className="btn btn-primary w-full text-lg" onClick={() => startWorkout(plan, place)}>{plan.light ? 'התחל יום קל' : 'יאללה, מתחילים! 💪'}</button>
           {plan.light && <button className="btn btn-ghost w-full" onClick={() => build(true)}>בכל זאת — אימון מלא</button>}
         </section>

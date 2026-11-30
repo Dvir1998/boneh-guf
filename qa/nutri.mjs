@@ -21,7 +21,7 @@ await page.getByPlaceholder(/חפש מזון/).fill('קוטג'); await page.wait
 await page.getByRole('button', { name: /קוטג׳ 5%/ }).click(); await page.waitForTimeout(200); await shot('03-amount');
 await click('הוסף ✓'); await page.waitForTimeout(300);
 await click('הוסף לבוקר');
-await page.getByPlaceholder(/חפש מזון/).fill('פיתה'); await page.getByRole('button', { name: /^פיתה/ }).click();
+await page.getByPlaceholder(/חפש מזון/).fill('פיתה'); await page.getByRole('button', { name: /^פיתה/ }).first().click();
 await page.getByRole('button', { name: '2', exact: true }).click(); await click('הוסף ✓'); await page.waitForTimeout(300);
 // custom food
 await click('הוסף לצהריים'); await page.getByRole('button', { name: '✍️ ידני' }).click();

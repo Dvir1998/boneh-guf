@@ -256,6 +256,31 @@ const VIDEOS: Record<string, string> = {
   kbSwing: '6A0yJetx7hg', facePull: '0Po47vvj9g4', squat: 'rrJIyZGlK8c', lateralRaise: 'XPPfnSEATJA',
   dbBentRow: '6gvmcqr226U', inclineDbPress: 'oZVCBM9f8Eo', stepUp: 'DxUNi119Qzs', dbFloorPress: 'T0Y3OBF1bNI',
   gluteBridge: 'cruqsnAyU6A', dbHipThrust: 'cruqsnAyU6A', dbLunge: 'xrPteyQLGAo', dbUprightRow: 'Rd5AsxOGqss', gobletSquat: 'zBV3ceGyAxw',
+  // chest
+  pushup: 'WDIpL0pjun0', pushupDecline: 'aq2xZxfrQlM', pushupArcher: 'IDu6pRAPChg', dbFloorFly: 'Nhvz9EzdJ4U',
+  benchPress: 'CayG6UYqL8g', cableFly: 'Hh7UC-I3k_U', dips: 'SAqfMbjFaPo', smithIncline: '3lnMZ-_33qY', inclineBench: 'BjGLs6KGWUc',
+  // shoulders
+  dbOhp: 'aI2hGzsAMXs', pikePushup: '2b5t0Cu2nQI', pikePushupElevated: 'es_g35CbLRY', frontRaise: 'zkP0MsTcIVU',
+  bbOhp: 'nyFGh_wVVww', leanLateral: 'Qc3v4fAdv9c', cableLateral: 'Z5FA9aq3L6A', machineLateral: 'uh1UO-ieTYQ',
+  reverseFly: 'W_hNkKhtSJg', rearDeltRow: 'vWouUzyPweA',
+  // back
+  pullup: 'Y3dxtfzZZ-c', pullupNegative: 'ELOKABEA1mU', chinup: 'TUPvXqv0Mt8', dbRow: 'ZRSGpBUVcNw', dbPullover: 'QZlxP3evaOY',
+  invertedRow: '0AsxBmXeOIo', dbShrug: 'RLHxN6hq8NA', straightArmPulldown: '98W63pVdW38', bbRow: 'Nr6Gu67wf40',
+  machineRow: 'TeFo51Q_Nsc', bbShrug: 'q4x4syK-eXM',
+  // arms
+  dbCurl: 'MtXdEcW3Eog', hammerCurl: 'CFBZ4jN1CMI', concentrationCurl: '0AUGkch3tzc', bbCurl: 'QciWGMjD-nM',
+  cableCurl: 'OsQupgowb00', preacherCurl: 'KitITVwFv2g', inclineCurl: '5uAAU3sUURA', machineBicepsCurl: 'XbqX0TjRbqM',
+  chairDips: 'gol0_aPT28c', diamondPushup: 'F2NmddaQ4c8', dbOverheadExt: 'OihGTbQedrU', dbSkullcrusher: '8ncEJDm7Cig',
+  cableOverheadExt: 'JryE2ih4g-M', closeBench: 'DzA2xZhDGeo',
+  wristCurl: 'kEXbp67nJDc', reverseWristCurl: 'GVz_au4X24M', bbWristCurl: 'q3p0HDQU_zk',
+  // core
+  crunch: 'qZq9bNk1owk', lyingLegRaise: 'TE7R8Mkb9Bw', deadBug: 'bxn9FBrt4-A', hangingKneeRaise: 'O7iDA3ory-w',
+  hangingLegRaise: 'ByPKcOzBH1g', cableCrunch: 'kc0PRn372lo', absMachine: 'CNHS2OoUi30',
+  // legs
+  bulgarian: 'TEXl2b3__S4', hackSquat: 'Ga0RyX33RPM', dbRdl: 'wqMYwk_-P14', singleLegRdl: '6pEL3KxnlEo',
+  slidingLegCurl: '2phNwmuET64', bbRdl: '5jO4u1HFkTA', hipThrust: 'grVvryTVQi8', cableKickback: 'SqO-VUEak2M',
+  calfRaise: 'hPA98_r-6e4', singleCalfRaise: '_rKgZMP1X5o', machineCalfRaise: 'SorIB5_zO9A',
+  seatedCalfRaise: 'smyXy_dhXo8', legPressCalf: 'OMUvfMZOcSA',
 };
 
 for (const x of EXERCISES) {

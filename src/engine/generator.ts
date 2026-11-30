@@ -4,6 +4,7 @@ import type { Equip, Exercise, MuscleId, Place } from '../content/types';
 import type { Plan, PlanItem, Profile, Session, SetLog } from './model';
 import { nextTarget } from './progression';
 import { consecutiveDays, readiness, weeklySets } from './recovery';
+import { MIN_PER_SET_SUPERSET, pairSupersets } from './superset';
 
 export const MIN_PER_SET = 3;
 /** Easier versions that only beginners should get by default. */
@@ -19,6 +20,8 @@ export interface GenInput {
   force?: boolean;
   /** Restrict to these muscles (user picked them). */
   only?: MuscleId[];
+  /** Pair exercises into supersets (more sets in the same time). */
+  supersets?: boolean;
 }
 
 /** Completed sets of one exercise per session, most recent first. */
@@ -59,7 +62,7 @@ export function generateWorkout(input: GenInput): Plan {
   const ready = readiness(sessions, now);
   const weekly = weeklySets(sessions, now);
   const pool = available(place, profile);
-  const budget = Math.max(3, Math.floor(minutes / MIN_PER_SET));
+  const budget = Math.max(3, Math.floor(minutes / (input.supersets ? MIN_PER_SET_SUPERSET : MIN_PER_SET)));
 
   // Recently used exercises get a variety penalty.
   const recent = [...sessions].sort((a, b) => b.start - a.start).slice(0, 2)
@@ -131,6 +134,6 @@ export function generateWorkout(input: GenInput): Plan {
       muscle: m,
       reason: `${need > 0 ? `חסרים ${Math.round(need)} סטים השבוע` : 'השלמת את היעד השבועי'} · מוכנות ${pct(ready[m])}`,
     })),
-    items,
+    items: input.supersets ? pairSupersets(items) : items,
   };
 }

@@ -11,3 +11,16 @@ describe('food database', () => {
     if (x.unit) expect(x.unit.g).toBeGreaterThan(0);
   });
 });
+
+import { FOOD_BY_ID } from '../src/content/foods';
+import { ideaMacros, MEAL_IDEAS } from '../src/content/meals';
+
+describe('protein meal ideas', () => {
+  it.each(MEAL_IDEAS.map((m) => [m.he, m] as const))('%s uses real foods and is high in protein', (_, m) => {
+    for (const [id, g] of m.items) {
+      expect(FOOD_BY_ID[id], id).toBeDefined();
+      expect(g).toBeGreaterThan(0);
+    }
+    expect(ideaMacros(m).p).toBeGreaterThanOrEqual(20);
+  });
+});

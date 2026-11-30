@@ -23,6 +23,10 @@ export interface Profile {
   /** Which gym the user trains at; null/undefined machines = generic full gym. */
   gymId?: string;
   gymMachines?: MachineId[] | null;
+  /** Pair exercises into supersets to save time. */
+  supersets?: boolean;
+  /** Hebrew voice coach during workouts. */
+  voice?: boolean;
 }
 
 export interface SetLog {
@@ -38,6 +42,8 @@ export interface SessionExercise {
   sets: SetLog[];
   /** What the engine suggested for this exercise when the workout was built. */
   target?: Target;
+  /** Superset group — exercises sharing a number alternate sets. */
+  group?: number;
 }
 
 export interface Session {
@@ -59,6 +65,7 @@ export interface PlanItem {
   exerciseId: string;
   sets: number;
   target: Target;
+  group?: number;
 }
 
 export interface Plan {

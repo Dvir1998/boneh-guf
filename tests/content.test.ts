@@ -11,6 +11,11 @@ describe('exercise content', () => {
     expect(new Set(EXERCISES.map((x) => x.id)).size).toBe(EXERCISES.length);
   });
 
+  it('every exercise has an embedded demo video', () => {
+    expect(EXERCISES.filter((x) => !x.video).map((x) => x.id)).toEqual([]);
+    for (const x of EXERCISES) expect(x.video).toMatch(/^[\w-]{11}$/);
+  });
+
   it.each(EXERCISES.map((x) => [x.id, x] as const))('%s is complete and valid', (_, x) => {
     expect(x.primary.length).toBeGreaterThan(0);
     for (const m of [...x.primary, ...x.secondary]) expect(MUSCLES[m]).toBeDefined();
