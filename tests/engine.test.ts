@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { EX_BY_ID } from '../src/content/exercises';
+import { generateWorkout, MIN_PER_SET } from '../src/engine/generator';
+import { DAY, HOUR, type Profile, type Session } from '../src/engine/model';
+import { nextTarget } from '../src/engine/progression';
+import { readiness, weeklySets } from '../src/engine/recovery';
+
+const NOW = new Date('2026-12-01T18:00:00').getTime();
+
+const profile: Profile = {
+  name: 'דביר', age: 28, heightCm: 165, weightKg: 65, experience: 'intermediate',
+  homeEquip: ['dumbbells', 'pullupBar', 'bodyweight', 'chair'], dumbbells: [5, 7.5, 10],
+  gymEquip: ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable'],
+  known: {}, favorites: [], restSec: { compound: 120, isolation: 75 },
+};
+
+const done = (weight: number | undefined, reps: number, n = 3) => Array.from({ length: n }, () => ({ weight, reps, done: true }));
+const session = (hoursAgo: number, exs: [string, number][]): Session => ({
+  id: String(hoursAgo), start: NOW - hoursAgo * HOUR, end: NOW - hoursAgo * HOUR, place: 'gym',
+  exercises: exs.map(([id, n]) => ({ exerciseId: id, sets: done(20, 10, n) })),
+});
+
+describe('recovery', () => {
+  it('a fresh body is 100% ready', () => {
+    expect(readiness([], NOW).chest).toBe(1);
+  });
+  it('chest trained 2h ago with 6 sets is not ready; recovers after 72h', () => {
+    expect(readiness([session(2, [['benchPress', 6]])], NOW).chest).toBeLessThan(0.1);
+    expect(readiness([session(73, [['benchPress', 6]])], NOW).chest).toBe(1);
+  });
+  it('weekly sets count primary 1 and secondary 0.5', () => {
+    const w = weeklySets([session(24, [['benchPress', 4]])], NOW);
+    expect(w.chest).toBe(4);
+    expect(w.triceps).toBe(2);
+  });
+});
+
+describe('generator', () => {
+  it('first day (empty history) builds a full workout at home', () => {
+    const p = generateWorkout({ place: 'home', minutes: 45, profile, sessions: [], now: NOW });
+    expect(p.light).toBeFalsy();
+    expect(p.items.length).toBeGreaterThanOrEqual(2);
+    for (const it of p.items) expect(EX_BY_ID[it.exerciseId].places).toContain('home');
+  });
+  it('20 minutes fits the time budget and has at least one exercise', () => {
+    const p = generateWorkout({ place: 'gym', minutes: 20, profile, sessions: [], now: NOW });
+    const sets = p.items.reduce((a, b) => a + b.sets, 0);
+    expect(p.items.length).toBeGreaterThanOrEqual(1);
+    expect(sets).toBeLessThanOrEqual(Math.floor(20 / MIN_PER_SET));
+  });
+  it('prefers recovered muscles over ones trained yesterday', () => {
+    const hist = [session(20, [['benchPress', 5], ['inclineDbPress', 4], ['latPulldown', 5], ['cableRow', 4]])];
+    const p = generateWorkout({ place: 'gym', minutes: 45, profile, sessions: hist, now: NOW });
+    const muscles = p.focus.map((f) => f.muscle);
+    expect(muscles).not.toContain('chest');
+    expect(muscles).not.toContain('lats');
+  });
+  it('wide-priority muscles come first on a fresh week', () => {
+    const p = generateWorkout({ place: 'gym', minutes: 45, profile, sessions: [], now: NOW });
+    expect(['sideDelt', 'lats', 'upperBack']).toContain(p.focus[0].muscle);
+  });
+  it('suggests a light day after 6 straight training days', () => {
+    const hist = [1, 2, 3, 4, 5, 6].map((d) => session(d * 24 - 2, [['crunch', 1]]));
+    const p = generateWorkout({ place: 'home', minutes: 45, profile, sessions: hist, now: NOW });
+    expect(p.light).toBe(true);
+  });
+  it('home equipment only — never a gym-only exercise', () => {
+    const p = generateWorkout({ place: 'home', minutes: 75, profile, sessions: [], now: NOW, force: true });
+    for (const it of p.items) for (const q of EX_BY_ID[it.exerciseId].equip) expect(profile.homeEquip).toContain(q);
+  });
+});
+
+describe('progression', () => {
+  const home = { place: 'home' as const, dumbbells: [5, 7.5, 10] };
+  const gym = { place: 'gym' as const, dumbbells: [] };
+
+  it('top of range on all sets → weight goes up (gym compound +2.5)', () => {
+    const t = nextTarget(EX_BY_ID.benchPress, [done(60, 10)], gym);
+    expect(t).toMatchObject({ weight: 62.5, reps: 6 });
+  });
+  it('missed the top → same weight, one more rep', () => {
+    const t = nextTarget(EX_BY_ID.benchPress, [[{ weight: 60, reps: 8, done: true }, { weight: 60, reps: 7, done: true }]], gym);
+    expect(t).toMatchObject({ weight: 60, reps: 8 });
+  });
+  it('home: moves to the next dumbbell that is actually owned', () => {
+    const t = nextTarget(EX_BY_ID.lateralRaise, [done(5, 20)], home);
+    expect(t.weight).toBe(7.5);
+  });
+  it('home: no heavier dumbbell → never suggests a weight not owned, adds reps instead', () => {
+    const t = nextTarget(EX_BY_ID.dbFloorPress, [done(10, 15)], home);
+    expect(t.weight).toBe(10);
+    expect(t.reps).toBe(16);
+    const capped = nextTarget(EX_BY_ID.gobletSquat, [done(10, 25)], home);
+    expect(capped.weight).toBe(10);
+    expect(capped.note).toContain('סקוואט בולגרי');
+  });
+  it('empty history uses known numbers, snapped to owned dumbbells', () => {
+    const t = nextTarget(EX_BY_ID.dbFloorPress, [], { ...home, known: { weight: 12, reps: 10 } });
+    expect(t.weight).toBe(10);
+  });
+  it('empty history and nothing known → safe default with a note', () => {
+    const t = nextTarget(EX_BY_ID.benchPress, [], gym);
+    expect(t.weight).toBeUndefined();
+    expect(t.note).toBeTruthy();
+  });
+  it('bodyweight maxed with a harder variation → suggests it', () => {
+    const t = nextTarget(EX_BY_ID.pushup, [done(undefined, 25)], home);
+    expect(t.note).toContain('שכיבות סמיכה עם רגליים על כיסא');
+  });
+  it('a very bad session lowers the weight', () => {
+    const t = nextTarget(EX_BY_ID.benchPress, [done(60, 3)], gym);
+    expect(t.weight).toBe(55);
+  });
+  it('DAY constant sanity', () => expect(DAY).toBe(24 * HOUR));
+});

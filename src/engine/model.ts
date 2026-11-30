@@ -1,0 +1,61 @@
+import type { Equip, Place } from '../content/types';
+
+export interface Profile {
+  name: string;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  experience: 'beginner' | 'intermediate' | 'advanced';
+  homeEquip: Equip[];
+  /** Dumbbell weights owned at home, kg per hand. */
+  dumbbells: number[];
+  gymEquip: Equip[];
+  /** Starting numbers the user entered in onboarding, per exercise id. */
+  known: Record<string, { weight?: number; reps: number }>;
+  favorites: string[];
+  restSec: { compound: number; isolation: number };
+}
+
+export interface SetLog {
+  weight?: number;
+  reps: number;
+  done: boolean;
+  /** Reps in reserve bucket from the quick question: 1 = 0–1, 2 = 2–3, 4 = 4+. */
+  rir?: 1 | 2 | 4;
+}
+
+export interface SessionExercise {
+  exerciseId: string;
+  sets: SetLog[];
+}
+
+export interface Session {
+  id: string;
+  start: number;
+  end?: number;
+  place: Place;
+  light?: boolean;
+  exercises: SessionExercise[];
+}
+
+export interface Target {
+  weight?: number;
+  reps: number;
+  note?: string;
+}
+
+export interface PlanItem {
+  exerciseId: string;
+  sets: number;
+  target: Target;
+}
+
+export interface Plan {
+  focus: { muscle: string; reason: string }[];
+  items: PlanItem[];
+  light?: boolean;
+  note?: string;
+}
+
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;

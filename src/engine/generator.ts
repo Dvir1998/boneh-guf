@@ -1,0 +1,133 @@
+import { EXERCISES, EX_BY_ID } from '../content/exercises';
+import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
+import type { Equip, Exercise, MuscleId, Place } from '../content/types';
+import type { Plan, PlanItem, Profile, Session, SetLog } from './model';
+import { nextTarget } from './progression';
+import { consecutiveDays, readiness, weeklySets } from './recovery';
+
+export const MIN_PER_SET = 3;
+/** Easier versions that only beginners should get by default. */
+const REGRESSIONS = ['pullupNegative'];
+
+export interface GenInput {
+  place: Place;
+  minutes: number;
+  profile: Profile;
+  sessions: Session[];
+  now: number;
+  /** Build a full workout even when a light day is recommended. */
+  force?: boolean;
+  /** Restrict to these muscles (user picked them). */
+  only?: MuscleId[];
+}
+
+/** Completed sets of one exercise per session, most recent first. */
+export function historyFor(sessions: Session[], exerciseId: string): SetLog[][] {
+  return [...sessions]
+    .sort((a, b) => b.start - a.start)
+    .map((s) => s.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets))
+    .filter((sets) => sets.some((x) => x.done));
+}
+
+export function equipFor(place: Place, p: Profile): Equip[] {
+  return place === 'home' ? p.homeEquip : p.gymEquip;
+}
+
+export function available(place: Place, p: Profile): Exercise[] {
+  const have = new Set(equipFor(place, p));
+  return EXERCISES.filter((x) => x.places.includes(place) && x.equip.every((q) => have.has(q)));
+}
+
+export function targetFor(ex: Exercise, input: Pick<GenInput, 'place' | 'profile' | 'sessions'>) {
+  return nextTarget(ex, historyFor(input.sessions, ex.id), {
+    place: input.place, dumbbells: input.profile.dumbbells, known: input.profile.known[ex.id],
+  });
+}
+
+/** Alternatives for swapping: same primary muscle, available here, not already in the workout. */
+export function alternatives(exId: string, place: Place, p: Profile, exclude: string[]): Exercise[] {
+  const ex = EX_BY_ID[exId];
+  return available(place, p).filter((x) => x.id !== exId && !exclude.includes(x.id) && x.primary.some((m) => ex.primary.includes(m)));
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+export function generateWorkout(input: GenInput): Plan {
+  const { place, minutes, profile, sessions, now } = input;
+  const ready = readiness(sessions, now);
+  const weekly = weeklySets(sessions, now);
+  const pool = available(place, profile);
+  const budget = Math.max(3, Math.floor(minutes / MIN_PER_SET));
+
+  // Recently used exercises get a variety penalty.
+  const recent = [...sessions].sort((a, b) => b.start - a.start).slice(0, 2)
+    .flatMap((s) => s.exercises.map((e) => e.exerciseId));
+
+  const avgReady = MUSCLE_IDS.reduce((a, m) => a + ready[m], 0) / MUSCLE_IDS.length;
+  const streak = consecutiveDays(sessions, now);
+  if (!input.force && !input.only && (avgReady < 0.6 || streak >= 6)) {
+    const abs = pool.filter((x) => x.primary.includes('abs')).slice(0, 2);
+    return {
+      light: true,
+      note: streak >= 6
+        ? `${streak} ימי אימון ברצף — הגוף גדל במנוחה. היום מומלץ יום קל: בטן, הליכה ומתיחות.`
+        : 'רוב השרירים עוד מתאוששים — היום מומלץ יום קל: בטן, הליכה ומתיחות.',
+      focus: [{ muscle: 'abs', reason: 'יום קל' }],
+      items: abs.map((x) => ({ exerciseId: x.id, sets: 3, target: targetFor(x, input) })),
+    };
+  }
+
+  const candidates = (input.only ?? MUSCLE_IDS).filter((m) => pool.some((x) => x.primary.includes(m)));
+  const scored = candidates.map((m) => {
+    const hi = MUSCLES[m].weekly[1];
+    const need = Math.max(0, hi - weekly[m]);
+    const score = (need / hi + 0.05) * ready[m] * MUSCLES[m].priority;
+    return { m, need, score };
+  }).filter((x) => input.only || ready[x.m] >= 0.5)
+    .sort((a, b) => b.score - a.score);
+
+  const count = Math.max(1, Math.min(4, Math.round(budget / 5), scored.length));
+  const chosen = scored.slice(0, input.only ? Math.min(scored.length, 4) : Math.max(Math.min(2, scored.length), count));
+
+  const items: PlanItem[] = [];
+  const used = new Set<string>();
+  let left = budget;
+  const per = Math.max(2, Math.floor(budget / Math.max(1, chosen.length)));
+
+  for (const { m } of chosen) {
+    if (left < 2) break;
+    const muscleSets = Math.min(per, left);
+    const exCount = muscleSets >= 5 ? 2 : 1;
+    const opts = pool
+      .filter((x) => x.primary.includes(m) && !used.has(x.id) && x.primary.every((p) => ready[p] >= 0.4))
+      .map((x, i) => ({
+        x,
+        s: (x.kind === 'compound' && MUSCLES[m].big ? 2 : 0) + (profile.favorites.includes(x.id) ? 1.5 : 0)
+          - (recent.includes(x.id) ? 1.2 : 0) + (x.primary.length === 1 ? 0.6 : 0)
+          + (!MUSCLES[m].big && x.kind === 'isolation' ? 0.5 : 0)
+          - (REGRESSIONS.includes(x.id) && profile.experience !== 'beginner' ? 1 : 0)
+          + ((i * 7 + new Date(now).getDate()) % 5) * 0.05,
+      }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, exCount);
+    let remaining = muscleSets;
+    opts.forEach(({ x }, i) => {
+      const sets = Math.max(2, Math.min(4, i === opts.length - 1 ? remaining : Math.round(muscleSets / opts.length)));
+      if (sets > left) return;
+      used.add(x.id);
+      items.push({ exerciseId: x.id, sets, target: targetFor(x, input) });
+      remaining -= sets;
+      left -= sets;
+    });
+  }
+
+  items.sort((a, b) => (EX_BY_ID[a.exerciseId].kind === 'compound' ? 0 : 1) - (EX_BY_ID[b.exerciseId].kind === 'compound' ? 0 : 1));
+
+  return {
+    focus: chosen.filter(({ m }) => items.some((it) => EX_BY_ID[it.exerciseId].primary.includes(m))).map(({ m, need }) => ({
+      muscle: m,
+      reason: `${need > 0 ? `חסרים ${Math.round(need)} סטים השבוע` : 'השלמת את היעד השבועי'} · מוכנות ${pct(ready[m])}`,
+    })),
+    items,
+  };
+}
