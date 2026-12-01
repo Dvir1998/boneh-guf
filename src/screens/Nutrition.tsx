@@ -146,8 +146,8 @@ export function Nutrition() {
           })}
         </div>
         <div className="flex gap-2 mt-3">
-          <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={() => setWater(ml + GLASS_ML)}>+ כוס (<span className="ltr">250</span> מ״ל)</button>
-          <button className="btn btn-ghost !min-h-[44px]" onClick={() => setWater(ml + 500)}>+ בקבוק חצי ליטר</button>
+          <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={() => setWater(ml + GLASS_ML)}>+ כוס מים</button>
+          <button className="btn btn-ghost !min-h-[44px]" onClick={() => setWater(ml + 500)}>+ חצי ליטר</button>
         </div>
         <p className="text-xs muted mt-2">{trainedOn ? 'יום אימון: היעד כולל עוד חצי ליטר.' : 'בערך 35 מ״ל לכל ק״ג משקל גוף.'} קריאטין עובד טוב יותר כשהגוף מספיק רטוב.</p>
       </section>
@@ -174,7 +174,7 @@ export function Nutrition() {
                   <li key={e.id} className="flex items-center gap-2 py-2">
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{e.name}</div>
-                      <div className="text-xs muted"><span className="ltr">{r0(e.grams)}</span> ג׳ · חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
+                      <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
                     </div>
                     <b className="ltr text-amber-300">{r0(e.macros.kcal)}</b>
                     <button className="p-2 muted" onClick={() => db.food.delete(e.id)} aria-label={`מחק ${e.name}`}><Trash2 size={16} /></button>

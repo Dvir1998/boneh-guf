@@ -9,7 +9,7 @@ import { lookupBarcode } from '../lib/off';
 import { uid } from '../lib/store';
 import { Chips, NumField, Sheet } from './ui';
 
-type Mode = 'search' | 'recent' | 'saved' | 'scan' | 'custom';
+type Mode = 'search' | 'quick' | 'recent' | 'saved' | 'scan' | 'custom';
 
 function MacroLine({ kcal, p, c, f }: { kcal: number; p: number; c: number; f: number }) {
   return (
@@ -47,6 +47,29 @@ function Amount({ food, onAdd, onBack }: { food: FoodItem; onAdd: (grams: number
         <div className="flex justify-center gap-4 mt-2 text-sm"><span>חלבון <b className="ltr">{r1(m.p)}</b></span><span>פחמ׳ <b className="ltr">{r1(m.c)}</b></span><span>שומן <b className="ltr">{r1(m.f)}</b></span></div>
       </div>
       <button className="btn btn-primary w-full text-lg" disabled={!grams} onClick={() => onAdd(grams)}>הוסף ✓</button>
+    </div>
+  );
+}
+
+/** Log calories/protein directly — for a restaurant meal or anything not worth creating a food for. */
+function QuickAdd({ onAdd }: { onAdd: (name: string, m: { kcal: number; p: number; c: number; f: number }) => void }) {
+  const [name, setName] = useState('');
+  const [kcal, setKcal] = useState<number | undefined>();
+  const [p, setP] = useState<number | undefined>();
+  const [c, setC] = useState<number | undefined>();
+  const [f, setF] = useState<number | undefined>();
+  return (
+    <div className="space-y-3">
+      <p className="text-sm muted">לארוחה במסעדה או כשאתה יודע רק את המספרים — בלי לחפש מוצר.</p>
+      <input className="field" placeholder="מה אכלת? (לא חובה)" value={name} onChange={(e) => setName(e.target.value)} aria-label="שם הארוחה" />
+      <NumField label="קלוריות" suffix="קק״ל" step={10} value={kcal} onChange={setKcal} />
+      <NumField label="חלבון" suffix="ג׳" step={1} value={p} onChange={setP} />
+      <div className="grid grid-cols-2 gap-2">
+        <NumField label="פחמימות (לא חובה)" suffix="ג׳" step={1} value={c} onChange={setC} />
+        <NumField label="שומן (לא חובה)" suffix="ג׳" step={1} value={f} onChange={setF} />
+      </div>
+      <button className="btn btn-primary w-full text-lg" disabled={!kcal && !p}
+        onClick={() => onAdd(name.trim() || 'הוספה מהירה', { kcal: kcal ?? 0, p: p ?? 0, c: c ?? 0, f: f ?? 0 })}>הוסף ✓</button>
     </div>
   );
 }
@@ -189,7 +212,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
             ))}
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {([['search', '🔎 חיפוש'], ['recent', '🕘 אחרונים'], ['saved', '⭐ ארוחות שמורות'], ['scan', '📷 ברקוד'], ['custom', '✍️ ידני']] as [Mode, string][]).map(([m, l]) => (
+            {([['search', '🔎 חיפוש'], ['quick', '⚡ מהיר'], ['recent', '🕘 אחרונים'], ['saved', '⭐ ארוחות שמורות'], ['scan', '📷 ברקוד'], ['custom', '✍️ ידני']] as [Mode, string][]).map(([m, l]) => (
               <button key={m} className={`chip shrink-0 !min-h-[40px] !py-1.5 text-sm ${mode === m ? 'chip-on' : ''}`} onClick={() => { setMode(m); setBusy(''); setDraft(undefined); }}>{l}</button>
             ))}
           </div>
@@ -221,7 +244,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
               {recent.map((e) => (
                 <li key={e.id}>
                   <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { await addEntry({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId }); onClose(); }}>
-                    <div className="font-semibold">{e.name} <span className="muted text-xs">· <span className="ltr">{r0(e.grams)}</span> ג׳</span></div>
+                    <div className="font-semibold">{e.name} {e.grams > 0 && <span className="muted text-xs">· <span className="ltr">{r0(e.grams)}</span> ג׳</span>}</div>
                     <MacroLine {...e.macros} />
                   </button>
                 </li>
@@ -251,9 +274,10 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
             </ul>
           )}
 
+          {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
           {mode === 'scan' && <Scanner onCode={onCode} />}
           {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} onSaved={(f) => { setBusy(''); setPicked(f); }} />}
-          {mode !== 'scan' && mode !== 'custom' && (
+          {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && (
             <button className="btn btn-ghost w-full" onClick={() => setMode('scan')}><Camera size={18} /> סרוק ברקוד של מוצר</button>
           )}
         </div>

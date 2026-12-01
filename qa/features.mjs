@@ -59,7 +59,7 @@ await page.waitForTimeout(800);
 out.photos = await page.locator('img[alt^="חזית"]').count();
 // nutrition: water + ideas
 await nav('תזונה'); await page.waitForTimeout(300);
-await click('+ כוס'); await click('+ כוס'); await page.waitForTimeout(200);
+await click('+ כוס מים'); await click('+ כוס מים'); await page.waitForTimeout(200);
 out.water = await page.getByText(/ליטר · רצף/).innerText();
 await page.getByRole('button', { name: /רעיונות לארוחות/ }).click(); await page.waitForTimeout(300); await shot('06-ideas');
 await page.getByRole('button', { name: /הוסף שייק חלבון/ }).click(); await page.waitForTimeout(400);
