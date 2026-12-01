@@ -52,6 +52,45 @@ export function targetText(t: { weight?: number; reps: number }, track: 'weight'
   return t.weight !== undefined ? `${fmtKg(t.weight)} ק״ג × ${t.reps}` : `${t.reps} חזרות`;
 }
 
+function ActiveWorkoutCard() {
+  const { active, setTab, discardWorkout } = useApp();
+  const [confirm, setConfirm] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30_000); return () => clearInterval(t); }, []);
+  if (!active) return null;
+  const sets = active.exercises.flatMap((e) => e.sets);
+  const done = sets.filter((x) => x.done).length;
+  const next = active.exercises.find((e) => e.sets.some((x) => !x.done));
+  const mins = Math.max(0, Math.round((Date.now() - active.start) / 60000));
+  return (
+    <section className="card p-4 border-2 !border-amber-400 pop-in space-y-3" aria-label="אימון פתוח">
+      <div className="flex items-center justify-between">
+        <div className="section-title !mb-0">🔥 יש לך אימון פתוח</div>
+        <span className="chip !min-h-0 !py-1">{active.place === 'home' ? '🏠 בית' : '🏋️ חדר כושר'}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-2xl bg-black/25 p-2"><div className="text-xl font-black ltr">{done}/{sets.length}</div><div className="text-xs muted">סטים</div></div>
+        <div className="rounded-2xl bg-black/25 p-2"><div className="text-xl font-black ltr">{mins}</div><div className="text-xs muted">דקות</div></div>
+        <div className="rounded-2xl bg-black/25 p-2"><div className="text-xl font-black ltr">{active.exercises.length}</div><div className="text-xs muted">תרגילים</div></div>
+      </div>
+      <div className="bar"><i style={{ width: `${sets.length ? (done / sets.length) * 100 : 0}%` }} /></div>
+      {next && <p className="text-sm">הבא בתור: <b>{EX_BY_ID[next.exerciseId]?.he}</b></p>}
+      <button className="btn btn-primary w-full text-lg" onClick={() => setTab('workout')}>המשך אימון 💪</button>
+      {!confirm ? (
+        <button className="text-sm muted underline w-full" onClick={() => setConfirm(true)}>לא מתאמן היום? סגור את האימון בלי לשמור</button>
+      ) : (
+        <div className="rounded-2xl bg-black/30 p-3 space-y-2" role="alertdialog" aria-label="אישור סגירת אימון">
+          <p className="text-sm">לסגור את האימון? הסטים שסימנת בו לא יישמרו.</p>
+          <div className="flex gap-2">
+            <button className="btn btn-danger flex-1 !min-h-[44px]" onClick={async () => { await discardWorkout(); setConfirm(false); }}>כן, סגור</button>
+            <button className="btn btn-ghost flex-1 !min-h-[44px]" onClick={() => setConfirm(false)}>ביטול</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Today() {
   const { profile, sessions, active, setTab, startWorkout, openExercise, saveProfile } = useApp();
   const [place, setPlace] = useState<Place>('gym');
@@ -70,6 +109,9 @@ export function Today() {
   useEffect(() => {
     getMeta<{ place: Place; minutes: number }>('lastChoice').then((c) => { if (c) { setPlace(c.place); setMinutes(c.minutes); } });
   }, []);
+
+  // a plan that was already started shouldn't reappear after the workout ends
+  useEffect(() => { if (active) setPlan(null); }, [active]);
 
   const ready = useMemo(() => readiness(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
   const weekly = useMemo(() => weeklySets(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,13 +156,12 @@ export function Today() {
         </div>
       </header>
 
+      {active && <ActiveWorkoutCard />}
+
+      <TodayNutrition />
+
       {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
 
-      {active && (
-        <button className="card w-full p-4 text-right border-2 !border-amber-400 pop-in" onClick={() => setTab('workout')}>
-          <b>יש אימון פתוח 🔥</b> <span className="muted">— לחץ כדי להמשיך מאיפה שעצרת</span>
-        </button>
-      )}
 
       {!profile.gymId && (
         <section className="card p-4 !border-amber-400 border-2 space-y-2">
@@ -139,16 +180,9 @@ export function Today() {
         </button>
       )}
 
-      <section className="card p-4">
-        <div className="section-title">השרירים שלך עכשיו</div>
-        <BodyMap mode="ready" ready={ready} size={120} />
-        <div className="flex justify-center gap-4 text-xs mt-2">
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
-        </div>
-      </section>
 
+      {!active && (
+        <>
       <section className="card p-4 space-y-4">
         <div>
           <div className="section-title">איפה מתאמנים היום?</div>
@@ -163,7 +197,7 @@ export function Today() {
             onChange={(ev) => { saveProfile({ ...profile, supersets: ev.target.checked }); setPlan(null); }} />
           <span><b>⚡ סופרסטים</b><br /><span className="text-sm muted">זוגות תרגילים לשרירים שונים, כמעט בלי מנוחה ביניהם — יותר סטים באותו זמן</span></span>
         </label>
-        <button className="btn btn-primary w-full text-lg" onClick={() => build()} disabled={!!active}>
+        <button className="btn btn-primary w-full text-lg" onClick={() => build()}>
           <Sparkles size={20} /> בנה לי אימון
         </button>
         <button className="text-sm muted underline w-full" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
@@ -209,6 +243,18 @@ export function Today() {
           {plan.light && <button className="btn btn-ghost w-full" onClick={() => build(true)}>בכל זאת — אימון מלא</button>}
         </section>
       )}
+        </>
+      )}
+
+      <section className="card p-4">
+        <div className="section-title">השרירים שלך עכשיו</div>
+        <BodyMap mode="ready" ready={ready} size={120} />
+        <div className="flex justify-center gap-4 text-xs mt-2">
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
+        </div>
+      </section>
 
       <section className="card p-4">
         <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>
@@ -226,8 +272,6 @@ export function Today() {
           })}
         </div>
       </section>
-
-      <TodayNutrition />
 
       {backupStale && sessions.length >= 3 && (
         <button className="card w-full p-4 text-right !border-amber-400 border-2" onClick={() => setTab('settings')}>
