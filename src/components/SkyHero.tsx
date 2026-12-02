@@ -24,7 +24,7 @@ export function useHour() {
   return h;
 }
 
-export function SkyHero({ hour, top, children }: { hour: number; top?: ReactNode; children?: ReactNode }) {
+export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H }: { hour: number; top?: ReactNode; children?: ReactNode; bleed?: string; height?: number }) {
   const [c1, c2] = skyColors(hour);
   const sun = sunPos(hour), moon = moonPos(hour), nf = starFactor(hour), pal = skyPalette(hour);
   const sunUp = sun.p > 0 && sun.p < 1, moonUp = moon.p > 0 && moon.p < 1;
@@ -32,7 +32,7 @@ export function SkyHero({ hour, top, children }: { hour: number; top?: ReactNode
   const sunGlow = sun.low ? 'rgba(255,140,80,.65)' : 'rgba(255,220,120,.55)';
 
   return (
-    <div className="sky-hero relative overflow-hidden -mx-4 -mt-4" style={{ height: H, background: `linear-gradient(180deg, ${c1} 0%, ${c2} 100%)` }}>
+    <div className={`sky-hero relative overflow-hidden ${bleed}`} style={{ height, background: `linear-gradient(180deg, ${c1} 0%, ${c2} 100%)` }}>
       <div className="absolute inset-0" role="img" aria-label={`השמיים עכשיו: ${phaseName(hour)}`}>
       <div className="absolute inset-0" style={{ opacity: nf, transition: 'opacity 2s' }} aria-hidden>
         {STARS.map((s, i) => (

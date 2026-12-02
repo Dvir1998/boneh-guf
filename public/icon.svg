@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c2"/><stop offset=".45" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="#0a1230"/><g fill="url(#g)"><rect x="96" y="226" width="320" height="60" rx="18"/><rect x="70" y="170" width="56" height="172" rx="20"/><rect x="386" y="170" width="56" height="172" rx="20"/><rect x="40" y="206" width="40" height="100" rx="14"/><rect x="432" y="206" width="40" height="100" rx="14"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A1D4A"/><stop offset=".48" stop-color="#5D3B7C"/><stop offset=".78" stop-color="#EE8656"/><stop offset="1" stop-color="#FFC27A"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE7A3"/><stop offset=".6" stop-color="#FFC94D"/><stop offset="1" stop-color="#FF9A3D"/></radialGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFD45C" stop-opacity=".55"/><stop offset="1" stop-color="#FFD45C" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4EA"/><stop offset="1" stop-color="#F6C9B4"/></linearGradient>
+    <clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <g fill="#fff" opacity=".85"><circle cx="96" cy="86" r="3.5"/><circle cx="168" cy="52" r="2.5"/><circle cx="410" cy="70" r="3"/><circle cx="350" cy="122" r="2.2"/><circle cx="60" cy="170" r="2.2"/><circle cx="452" cy="168" r="2.6"/></g>
+    <circle cx="256" cy="300" r="210" fill="url(#glow)"/>
+    <circle cx="256" cy="300" r="118" fill="url(#sun)"/>
+    <ellipse cx="256" cy="560" rx="380" ry="170" fill="#141B3D"/>
+    <g transform="translate(256 300) rotate(-12)">
+      <g fill="url(#bell)" stroke="#2B1E18" stroke-width="10" stroke-linejoin="round">
+        <rect x="-150" y="-17" width="300" height="34" rx="14"/>
+        <rect x="-128" y="-74" width="46" height="148" rx="18"/>
+        <rect x="82" y="-74" width="46" height="148" rx="18"/>
+        <rect x="-170" y="-46" width="36" height="92" rx="14"/>
+        <rect x="134" y="-46" width="36" height="92" rx="14"/>
+      </g>
+    </g>
+  </g>
+</svg>

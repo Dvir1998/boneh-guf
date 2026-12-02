@@ -3,7 +3,12 @@ import { EQUIP_HE } from '../content/muscles';
 import type { Equip } from '../content/types';
 import type { Profile } from '../engine/model';
 import { useApp } from '../lib/store';
-import { Chips, Fireflies, NumField, Title3D } from '../components/ui';
+import { Chips, NumField, Title3D } from '../components/ui';
+import { SkyHero, useHour } from '../components/SkyHero';
+import { Avatar, AvatarPicker } from '../components/Avatar';
+import { COACHES, poseSrc, type CoachId } from '../lib/coach';
+import { ImagePlus } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
@@ -29,10 +34,26 @@ const KNOWN: { id: string; label: string; weight: boolean }[] = [
   { id: 'legPress', label: 'לחיצת רגליים (חדר כושר)', weight: true },
 ];
 
+/** Step header: the chosen coach explains why we ask. */
+function StepHead({ title, tip, coach }: { title: ReactNode; tip: ReactNode; coach: CoachId }) {
+  return (
+    <div className="space-y-3">
+      <h2 className="text-2xl font-extrabold">{title}</h2>
+      <div className="flex items-end gap-2">
+        <img src={`./coach/face-${coach}.webp`} alt="" className="w-11 h-11 rounded-full shrink-0 object-cover" style={{ boxShadow: '0 0 0 2px var(--cream)' }} />
+        <p className="text-sm rounded-2xl rounded-br-md px-3 py-2 well flex-1">{tip}</p>
+      </div>
+    </div>
+  );
+}
+
 export function Onboarding() {
   const { saveProfile } = useApp();
   const [step, setStep] = useState(0);
   const [p, setP] = useState<Profile>(DEFAULT_PROFILE);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const hour = useHour();
+  const coach: CoachId = p.coach ?? 'alon';
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((x) => ({ ...x, [k]: v }));
   const toggle = (k: 'homeEquip' | 'gymEquip', q: Equip) => set(k, p[k].includes(q) ? p[k].filter((x) => x !== q) : [...p[k], q]);
   const setKnown = (id: string, patch: { weight?: number; reps?: number }) => {
@@ -48,13 +69,29 @@ export function Onboarding() {
       ok: p.name.trim().length > 0,
       body: (
         <div className="text-center">
-          <div className="text-6xl mb-4 pop-in">💪</div>
-          <Title3D text="בונה גוף" className="text-5xl mb-3" />
-          <p className="muted mb-6">האפליקציה שבונה לך אימון כל יום — בבית או בחדר כושר — ודוחפת אותך קדימה.</p>
+          <Title3D text="בונה גוף" className="text-5xl mb-2" />
+          <p className="muted mb-5">אימון שנבנה לך כל יום, בבית או בחדר הכושר, עם מאמן שמלווה אותך בכל סט. חינם, בלי הרשמה.</p>
           <label className="block text-right">
             <span className="muted text-sm">איך לקרוא לך?</span>
             <input className="field mt-1 text-lg" value={p.name} onChange={(e) => set('name', e.target.value)} placeholder="השם שלך" autoFocus />
           </label>
+          <div className="text-right mt-5">
+            <div className="muted text-sm mb-2">מי יאמן אותך?</div>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="בחירת מאמן">
+              {(Object.keys(COACHES) as CoachId[]).map((c) => (
+                <button key={c} type="button" aria-pressed={p.coach === c} onClick={() => set('coach', c)}
+                  className={`rounded-2xl p-2 flex items-center gap-2 border-2 ${p.coach === c ? 'border-amber-400 bg-amber-400/15' : 'border-transparent well'}`}>
+                  <img src={`./coach/face-${c}.webp`} alt="" className="w-12 h-12 rounded-full object-cover" />
+                  <span className="text-right"><b className="block">{COACHES[c].he}</b><span className="text-xs muted">{c === 'alon' ? 'מאמן' : 'מאמנת'}</span></span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 well min-h-[44px]" onClick={() => setAvatarOpen(true)}>
+            {p.avatar ? <Avatar profile={p} size={32} /> : <ImagePlus size={18} />}
+            <span className="text-sm font-semibold">{p.avatar ? 'החלף תמונת פרופיל' : 'הוסף תמונת פרופיל (לא חובה)'}</span>
+          </button>
+          <p className="text-[11px] muted mt-5">נוצר ע״י דביר ביטון · ExplAIn, בשיתוף רשת סטודיו נעים</p>
         </div>
       ),
     },
@@ -62,8 +99,7 @@ export function Onboarding() {
       ok: p.age >= 12 && p.age <= 90 && p.heightCm > 100 && p.weightKg > 30,
       body: (
         <div className="space-y-4">
-          <h2 className="text-2xl font-extrabold">קצת עליך</h2>
-          <p className="muted text-sm">צריך את זה כדי לחשב יעדים (גם לתזונה בהמשך). הכל נשמר רק בטלפון שלך.</p>
+          <StepHead coach={coach} title="קצת עליך" tip="צריך את זה כדי לחשב לך יעדים לאימון ולתזונה. הכל נשמר רק בטלפון שלך." />
           <div className="grid grid-cols-3 gap-3">
             <NumField label="גיל" value={p.age || undefined} onChange={(v) => set('age', v ?? 0)} />
             <NumField label="גובה" suffix="ס״מ" value={p.heightCm} onChange={(v) => set('heightCm', v ?? 0)} />
@@ -83,8 +119,7 @@ export function Onboarding() {
       ok: p.homeEquip.length > 0 && (!p.homeEquip.includes('dumbbells') || p.dumbbells.length > 0),
       body: (
         <div className="space-y-4">
-          <h2 className="text-2xl font-extrabold">מה יש לך בבית? 🏠</h2>
-          <p className="muted text-sm">סמן כל מה שיש — כל פריט פותח תרגילים נוספים. אפשר לשנות אחר כך בהגדרות.</p>
+          <StepHead coach={coach} title="מה יש לך בבית? 🏠" tip="סמן כל מה שיש. כל פריט פותח תרגילים נוספים, ואפשר לשנות אחר כך בהגדרות." />
           <Chips value={p.homeEquip} onChange={(q) => toggle('homeEquip', q)} options={HOME_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
           {p.homeEquip.includes('dumbbells') && (
             <div className="card p-4">
@@ -100,7 +135,7 @@ export function Onboarding() {
       ok: true,
       body: (
         <div className="space-y-4">
-          <h2 className="text-2xl font-extrabold">איפה אתה מתאמן? 🏋️</h2>
+          <StepHead coach={coach} title="איפה אתה מתאמן? 🏋️" tip="בחר את חדר הכושר שלך, והאימונים ייבנו רק מהמכשירים שיש בו." />
           <Chips value={p.gymId ?? ''} onChange={(id) => setP(applyGym(p, id))} options={GYMS.map((g) => ({ v: g.id, l: g.he }))} />
           {p.gymId === 'naim' && <p className="text-sm text-amber-300">בסטודיו נעים האימונים ייבנו רק מהמכשירים שבדקנו שיש שם (Matrix) — כולל תמונות של המכשירים.</p>}
           {p.gymId === 'generic' && <p className="text-sm text-amber-300">בחדר כושר אחר מניחים שיש את כל המכונות הנפוצות. אין אצלך מכונה? בטל אותה בהגדרות ← חדר הכושר שלי, והיא לא תופיע באימונים.</p>}
@@ -113,8 +148,7 @@ export function Onboarding() {
       ok: true,
       body: (
         <div className="space-y-3">
-          <h2 className="text-2xl font-extrabold">מה אתה עושה היום? (לא חובה)</h2>
-          <p className="muted text-sm">כתוב משקל וחזרות שאתה עושה בסט טוב. מה שלא תמלא — האפליקציה תלמד מהאימון הראשון.</p>
+          <StepHead coach={coach} title="מה אתה עושה היום? (לא חובה)" tip="כתוב משקל וחזרות של סט טוב. מה שלא תמלא, אני אלמד מהאימון הראשון." />
           {KNOWN.map((k) => (
             <div key={k.id} className="card p-3">
               <div className="font-semibold mb-2">{k.label}</div>
@@ -133,8 +167,13 @@ export function Onboarding() {
   const last = step === steps.length - 1;
 
   return (
-    <div className="relative min-h-screen max-w-lg mx-auto px-5 pt-10 pb-32">
-      {step === 0 && <Fireflies />}
+    <div className={`relative min-h-screen max-w-lg mx-auto px-5 pb-32 ${step === 0 ? 'pt-0' : 'pt-10'}`}>
+      {step === 0 && (
+        <SkyHero hour={hour} bleed="-mx-5 mb-4" height={250}>
+          <img src={poseSrc('noa', 'encourage')} alt="" aria-hidden className="absolute bottom-0 left-3 h-[190px] coach-img c-idle" />
+          <img src={poseSrc('alon', 'celebrate')} alt="" aria-hidden className="absolute bottom-0 right-3 h-[190px] coach-img c-rep" />
+        </SkyHero>
+      )}
       <div className="flex gap-1.5 mb-8" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1} aria-label={`שלב ${step + 1} מתוך ${steps.length}`}>
         {steps.map((_, i) => <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i <= step ? '#ffb020' : 'var(--track)' }} />)}
       </div>
@@ -146,6 +185,7 @@ export function Onboarding() {
           {last ? 'יאללה, מתחילים! 🚀' : 'המשך'}
         </button>
       </div>
+      <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} profile={p} onSave={(a) => set('avatar', a)} />
     </div>
   );
 }
