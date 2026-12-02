@@ -33,13 +33,14 @@ const BACK: Shape[] = [
 ];
 
 function Silhouette() {
-  const c = '#1b2a60';
+  const c = { fill: 'var(--body-base)' };
+  const st = { stroke: 'var(--body-base)' };
   return (
     <g>
-      <circle cx="60" cy="21" r="13" fill={c} />
-      <rect x="54" y="32" width="12" height="12" rx="4" fill={c} />
-      <path d="M38,45 Q60,38 82,45 L88,66 L80,132 Q60,142 40,132 L32,66Z" fill={c} />
-      <g stroke={c} strokeLinecap="round" fill="none">
+      <circle cx="60" cy="21" r="13" style={c} />
+      <rect x="54" y="32" width="12" height="12" rx="4" style={c} />
+      <path d="M38,45 Q60,38 82,45 L88,66 L80,132 Q60,142 40,132 L32,66Z" style={c} />
+      <g style={st} strokeLinecap="round" fill="none">
         <path d="M31,58 L25,100 L21,138" strokeWidth="14" />
         <path d="M89,58 L95,100 L99,138" strokeWidth="14" />
         <path d="M50,132 L48,190 L48,244" strokeWidth="21" />
@@ -69,13 +70,13 @@ export function BodyMap({ mode, ready = {}, primary = [], secondary = [], select
     if (mode === 'ready') return readyColor(ready[m] ?? 1);
     if (primary.includes(m)) return 'url(#gold)';
     if (secondary.includes(m)) return 'rgba(255,196,77,.45)';
-    return '#2a3a78';
+    return 'var(--body-idle)';
   };
   const render = (shapes: Shape[]) => shapes.map((s, i) => {
     const common = {
-      key: i, fill: fill(s.m), opacity: mode === 'ready' ? 0.85 : 1,
-      stroke: selected === s.m ? '#fff' : 'rgba(10,18,48,.9)', strokeWidth: selected === s.m ? 2 : 1,
-      onClick: onPick ? () => onPick(s.m) : undefined, style: { cursor: onPick ? 'pointer' : 'default' },
+      key: i, opacity: mode === 'ready' ? 0.85 : 1, strokeWidth: selected === s.m ? 2 : 1,
+      onClick: onPick ? () => onPick(s.m) : undefined,
+      style: { cursor: onPick ? 'pointer' : 'default', fill: fill(s.m), stroke: selected === s.m ? 'var(--text)' : 'var(--body-stroke)' },
     };
     return s.el === 'e'
       ? <ellipse {...common} cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry}><title>{MUSCLES[s.m].he}</title></ellipse>

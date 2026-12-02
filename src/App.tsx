@@ -7,6 +7,7 @@ import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
 import { useApp, type Tab } from './lib/store';
+import { useTheme } from './lib/theme';
 
 const NAV: { t: Tab; l: string; I: typeof Home }[] = [
   { t: 'today', l: 'היום', I: Home },
@@ -18,6 +19,7 @@ const NAV: { t: Tab; l: string; I: typeof Home }[] = [
 
 export default function App() {
   const { ready, profile, tab, setTab, active } = useApp();
+  useTheme(); // keeps light/dark in sync with the clock in "auto" mode
   if (!ready) return <div className="min-h-screen grid place-items-center text-4xl">💪</div>;
   if (!profile) return <Onboarding />;
 
@@ -26,7 +28,7 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <main className="max-w-lg mx-auto px-4 pt-4" style={{ paddingBottom: 'calc(96px + var(--safe-b))' }}>{screen}</main>
-      <nav className="fixed bottom-0 inset-x-0 z-30" style={{ background: 'rgba(8,14,40,.94)', borderTop: '1px solid var(--border)', paddingBottom: 'var(--safe-b)', backdropFilter: 'blur(10px)' }} aria-label="ניווט ראשי">
+      <nav className="fixed bottom-0 inset-x-0 z-30" style={{ background: 'var(--nav-bg)', borderTop: '1px solid var(--border)', paddingBottom: 'var(--safe-b)', backdropFilter: 'blur(10px)' }} aria-label="ניווט ראשי">
         <ul className="max-w-lg mx-auto grid grid-cols-5">
           {NAV.map(({ t, l, I }) => {
             const on = tab === t || (t === 'today' && tab === 'settings');

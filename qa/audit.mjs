@@ -67,6 +67,7 @@ await step('swap-in-plan', async () => { await page.getByRole('button', { name: 
 await snap('swap-sheet');
 await step('pick-alt', async () => { await page.locator('[role=dialog] li button').first().click(); });
 await step('start', async () => btn('יאללה, מתחילים! 💪').click());
+await step('list view', async () => { await page.waitForTimeout(400); await btn('תצוגת רשימה').click(); });
 await page.waitForTimeout(500);
 await snap('workout', { axe: true });
 

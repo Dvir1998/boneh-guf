@@ -19,11 +19,11 @@ function Ring({ value, max }: { value: number; max: number }) {
   return (
     <svg viewBox="0 0 120 120" width="130" height="130" role="img" aria-label={`${r0(value)} מתוך ${max} קלוריות`}>
       <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd25a" /><stop offset="1" stopColor="#ff9a0a" /></linearGradient></defs>
-      <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="11" />
+      <circle cx="60" cy="60" r={r} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="11" />
       <circle cx="60" cy="60" r={r} fill="none" stroke={over ? '#f87171' : 'url(#ring)'} strokeWidth="11" strokeLinecap="round"
         strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 60 60)" />
-      <text x="60" y="58" textAnchor="middle" fontSize="24" fontWeight="900" fill="#fff3c2">{r0(value)}</text>
-      <text x="60" y="78" textAnchor="middle" fontSize="11" fill="#aab5d8">מתוך {max}</text>
+      <text x="60" y="58" textAnchor="middle" fontSize="24" fontWeight="900" style={{ fill: 'var(--ink-hi)' }}>{r0(value)}</text>
+      <text x="60" y="78" textAnchor="middle" fontSize="11" style={{ fill: 'var(--muted)' }}>מתוך {max}</text>
     </svg>
   );
 }

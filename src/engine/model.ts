@@ -40,6 +40,10 @@ export interface Profile {
   trainDays?: number[];
   /** Reminder times "HH:MM". */
   remindAt?: { workout?: string; creatine?: string };
+  /** Animated coach shown during workouts. Default follows sex. */
+  coach?: 'alon' | 'noa';
+  /** Workout screen layout: big focus mode (default) or the classic list. */
+  workoutView?: 'focus' | 'list';
 }
 
 export interface SetLog {

@@ -21,13 +21,13 @@ export function LineChart({ points, label, height = 140 }: { points: { x: number
         <span className={change >= 0 ? 'text-emerald-300' : 'text-red-300'}><span className="ltr">{change >= 0 ? '+' : ''}{change.toFixed(0)}%</span></span>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ direction: "ltr" }} role="img" aria-label={label}>
-        <defs><linearGradient id="lc" x1="0" x2="1"><stop offset="0" stopColor="#ff9a0a" /><stop offset="1" stopColor="#ffd25a" /></linearGradient></defs>
+        <defs><linearGradient id="lc" x1="0" x2="1"><stop offset="0" stopColor="#ff9a0a" /><stop offset="1" style={{ stopColor: 'var(--gold)' }} /></linearGradient></defs>
         <path d={`${d} L${px(last.x)},${H - P} L${px(first.x)},${H - P}Z`} fill="rgba(255,176,32,.12)" />
         <path d={d} fill="none" stroke="url(#lc)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {points.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r="3.5" fill="#ffd25a" />)}
-        <text x={P} y={H - 6} fontSize="10" fill="#aab5d8">{fmtDate(first.x, { day: 'numeric', month: 'numeric' })}</text>
-        <text x={W - P} y={H - 6} fontSize="10" fill="#aab5d8" textAnchor="end">{fmtDate(last.x, { day: 'numeric', month: 'numeric' })}</text>
-        <text x={px(last.x)} y={py(last.y) - 8} fontSize="11" fill="#fff3c2" textAnchor="end" fontWeight="700">{Math.round(last.y)}</text>
+        {points.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r="3.5" style={{ fill: 'var(--gold)' }} />)}
+        <text x={P} y={H - 6} fontSize="10" style={{ fill: 'var(--muted)' }}>{fmtDate(first.x, { day: 'numeric', month: 'numeric' })}</text>
+        <text x={W - P} y={H - 6} fontSize="10" style={{ fill: 'var(--muted)' }} textAnchor="end">{fmtDate(last.x, { day: 'numeric', month: 'numeric' })}</text>
+        <text x={px(last.x)} y={py(last.y) - 8} fontSize="11" style={{ fill: 'var(--ink-hi)' }} textAnchor="end" fontWeight="700">{Math.round(last.y)}</text>
       </svg>
     </figure>
   );

@@ -1,0 +1,44 @@
+// Workout focus mode: coach, gauge, steppers, set → cheer → rest, list toggle.
+import { chromium, devices } from 'playwright';
+const url = process.argv[2] || 'http://localhost:4173/';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL' })).newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
+await page.goto(url + '?hour=11'); await page.waitForTimeout(600);
+await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await click('המשך');
+for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
+await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
+await page.waitForTimeout(300); await click('סטודיו נעים');
+await click('בנה לי אימון'); await page.waitForTimeout(300);
+await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(900);
+const out = {};
+out.focus = await page.getByRole('region', { name: 'מצב אימון ממוקד' }).count();
+out.coachSrc = await page.locator('.coach-img').getAttribute('src');
+out.bubble = await page.locator('.coach-bubble').innerText();
+await page.screenshot({ path: 'shots/focus-start.png' });
+// set a weight if empty, bump reps, tick
+const w = page.getByRole('spinbutton', { name: 'ק״ג' });
+if (await w.count()) { if (!(await w.inputValue())) await w.fill('20'); await click('הוסף ק״ג'); out.weightAfterUp = await w.inputValue(); }
+await click('הוסף חזרות');
+await click(/סמן סט 1 של/); await page.waitForTimeout(500);
+out.cheerSrc = await page.locator('.coach-img').getAttribute('src');
+out.sparks = await page.locator('.spark').count();
+await page.screenshot({ path: 'shots/focus-cheer.png' });
+await page.waitForTimeout(2300);
+out.restTimer = await page.getByRole('timer').getAttribute('aria-label');
+out.restSrc = await page.locator('.coach-img').getAttribute('src');
+await page.screenshot({ path: 'shots/focus-rest.png' });
+await click('+30″'); await click('דלג'); await page.waitForTimeout(300);
+out.afterSkip = await page.getByRole('timer').getAttribute('aria-label');
+await click('תצוגת רשימה'); await page.waitForTimeout(400);
+out.listView = await page.getByRole('button', { name: 'מצב פוקוס עם המאמן' }).count();
+out.listSetDone = await page.getByRole('button', { name: 'בטל סט 1' }).count();
+await click('מצב פוקוס עם המאמן'); await page.waitForTimeout(400);
+out.backToFocus = await page.getByRole('region', { name: 'מצב אימון ממוקד' }).count();
+await page.goto(url + '?hour=23'); await page.waitForTimeout(900);
+out.nightTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+out.resumedFocus = await page.getByRole('region', { name: 'מצב אימון ממוקד' }).count();
+out.errors = errors;
+console.log(JSON.stringify(out, null, 1)); await browser.close();

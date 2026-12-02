@@ -19,7 +19,7 @@ await click('המשך'); await shot('05-known');
 await click('יאללה, מתחילים');
 await page.waitForTimeout(500); await shot('06-today');
 await click('🏠 בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400); await shot('07-plan');
-await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400); await shot('08-workout');
+await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400); await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300); await shot('08-workout');
 // log two sets
 await page.getByRole('button', { name: 'סמן סט 1 כבוצע' }).first().click();
 await page.waitForTimeout(300); await shot('09-rest');

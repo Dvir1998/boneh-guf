@@ -22,7 +22,7 @@ await click('🏋️ סטודיו נעים');
 await page.getByText('⚡ סופרסטים').click();
 await click('בנה לי אימון'); await page.waitForTimeout(400); await shot('01-plan-superset');
 out.planHasSuperset = await page.getByLabel(/סופרסט A/).count();
-await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400);
+await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400); await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300);
 out.workoutBadge = await page.getByText(/⚡ סופרסט A · לסירוגין עם/).count();
 // voice toggle (no Hebrew voice in headless → shows install note)
 await click('הפעל מאמן קולי'); await page.waitForTimeout(1800);

@@ -13,7 +13,7 @@ await page.waitForTimeout(300); await click('סטודיו נעים');
 const order = async () => page.locator('.section-title').allInnerTexts();
 const out = { before: (await order()).slice(0, 4) };
 await click('בנה לי אימון'); await page.waitForTimeout(300);
-await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(300);
+await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(300); await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300);
 await page.getByRole('navigation').getByRole('button', { name: 'היום' }).click(); await page.waitForTimeout(300);
 out.activeCard = await page.getByLabel('אימון פתוח').count();
 out.builderHidden = (await page.getByRole('button', { name: 'בנה לי אימון' }).count()) === 0;

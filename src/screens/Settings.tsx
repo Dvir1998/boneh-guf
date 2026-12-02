@@ -17,6 +17,8 @@ import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
 import { applyGym } from '../lib/gym';
+import { THEME_LABEL, useTheme, type ThemeMode } from '../lib/theme';
+import { COACHES, coachOf, poseSrc, type CoachId } from '../lib/coach';
 
 export function Settings() {
   const { profile, saveProfile, setTab, reload } = useApp();
@@ -26,6 +28,7 @@ export function Settings() {
   const [reset, setReset] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const install = useInstall();
+  const theme = useTheme();
 
   const [persisted, setPersisted] = useState(false);
   useEffect(() => { getMeta<number>('lastBackup').then(setLastBackup); isPersisted().then(setPersisted); }, []);
@@ -66,6 +69,26 @@ export function Settings() {
           <NumField label="משקל" suffix="ק״ג" step={0.1} value={p.weightKg} onChange={(v) => set('weightKg', v ?? 0)} />
         </div>
         <Chips value={p.experience} onChange={(v) => set('experience', v)} options={[{ v: 'beginner', l: 'מתחיל' }, { v: 'intermediate', l: 'בינוני' }, { v: 'advanced', l: 'מתקדם' }]} />
+      </section>
+
+      <section className="card p-4 space-y-3">
+        <div className="section-title">🎨 מראה</div>
+        <Chips label="ערכת צבעים" value={theme.mode} onChange={(m: ThemeMode) => theme.setMode(m)}
+          options={(['auto', 'light', 'dark'] as ThemeMode[]).map((m) => ({ v: m, l: THEME_LABEL[m] }))} />
+        <p className="text-xs muted">{theme.mode === 'auto' ? 'בהיר ביום, כהה מהשקיעה עד הזריחה. השמיים במסך הבית תמיד זזים עם השעה.' : 'נשמר בטלפון הזה בלבד.'}</p>
+        <div className="text-sm muted">המאמן/ת באימון</div>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="בחירת מאמן">
+          {(Object.keys(COACHES) as CoachId[]).map((c) => {
+            const on = coachOf(p) === c;
+            return (
+              <button key={c} type="button" aria-pressed={on} onClick={() => set('coach', c)}
+                className={`rounded-2xl p-2 flex items-center gap-2 border-2 ${on ? 'border-amber-400 bg-amber-400/15' : 'border-transparent well'}`}>
+                <img src={poseSrc(c, 'encourage')} alt="" className="h-20 w-auto" loading="lazy" />
+                <span className="font-extrabold">{COACHES[c].he}</span>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <section className="card p-4 space-y-3">
@@ -143,7 +166,7 @@ export function Settings() {
       <section className="card p-4 space-y-2">
         <div className="section-title">אודות</div>
         <Credits />
-        <p className="text-sm muted">בונה גוף · גרסה 3 (אימונים, תזונה ואירובי). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">בונה גוף · גרסה 4 (עיצוב חדש: שמיים חיים, מצב בהיר/כהה ומאמן באימון). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
 

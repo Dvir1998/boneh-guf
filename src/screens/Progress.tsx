@@ -65,7 +65,7 @@ function Strength() {
           {weeks.map((w, i) => (
             <div key={i} className="flex-1 flex flex-col items-center gap-1">
               <span className="text-xs">{w || ''}</span>
-              <div className="w-full rounded-t-lg" style={{ height: `${(w / maxW) * 64 + 2}px`, background: i === 7 ? 'linear-gradient(180deg,#ffd25a,#ff9a0a)' : 'rgba(255,255,255,.18)' }} />
+              <div className="w-full rounded-t-lg" style={{ height: `${(w / maxW) * 64 + 2}px`, background: i === 7 ? 'linear-gradient(180deg,#ffd25a,#ff9a0a)' : 'var(--bar-idle)' }} />
             </div>
           ))}
         </div>

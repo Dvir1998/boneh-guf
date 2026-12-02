@@ -41,6 +41,7 @@ out.planHasPush = /חזה|לחיצ/.test(out.planText);
 out.planHasPull = /גב|פולי|חתירה|מתח/.test(out.planText);
 
 await step('start', async () => btn('יאללה, מתחילים! 💪').click());
+await step('list view', async () => { await page.waitForTimeout(400); await btn('תצוגת רשימה').click(); });
 await page.waitForTimeout(500);
 await step('warmup', async () => {
   const w = page.getByLabel('משקל סט 1').first();

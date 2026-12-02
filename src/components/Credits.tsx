@@ -27,7 +27,7 @@ export function NaimCat({ className = '' }: { className?: string }) {
 export function ExplainMark({ className = '' }: { className?: string }) {
   return (
     <span className={`ltr font-extrabold tracking-tight ${className}`} role="img" aria-label="ExplAIn">
-      <span style={{ color: '#d4a853' }}>Expl</span><span style={{ color: '#ffffff' }}>AI</span><span style={{ color: '#d4a853' }}>n</span>
+      <span style={{ color: '#d4a853' }}>Expl</span><span style={{ color: 'var(--ai-ink)' }}>AI</span><span style={{ color: '#d4a853' }}>n</span>
     </span>
   );
 }

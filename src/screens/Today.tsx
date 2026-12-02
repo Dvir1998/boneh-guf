@@ -2,10 +2,10 @@ import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
 import { CardioLogger, useCardio } from '../components/CardioLogger';
 import { WeekMini } from '../components/WeekCard';
-import { Download, Flame, Repeat, Settings, Sparkles } from 'lucide-react';
+import { Download, Flame, Repeat, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap } from '../components/BodyMap';
-import { Chips, ExImage, Fireflies, Sheet, Title3D } from '../components/ui';
+import { Chips, ExImage, Sheet } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId, Place } from '../content/types';
@@ -18,41 +18,13 @@ import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
 import { fmtKg, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
 import { applyGym, gymName } from '../lib/gym';
-import { r0, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
+import { targetsFor, useDay } from '../lib/nutri';
 import { dayKey } from '../engine/nutrition';
-
-function TodayNutrition() {
-  const { profile, setTab } = useApp();
-  const date = dayKey();
-  const { total, creatine } = useDay(date);
-  const cardio = useCardio(date);
-  if (!profile) return null;
-  const burned = cardio.reduce((a, c) => a + c.kcal, 0);
-  const t = targetsFor(profile);
-  return (
-    <section className="card p-4">
-      <div className="flex items-center justify-between mb-2">
-        <div className="section-title !mb-0">🍽️ תזונה היום</div>
-        <button className="text-sm underline text-amber-300 min-h-[40px] px-2" onClick={() => setTab('nutrition')}>הוסף אוכל</button>
-      </div>
-      <div className="space-y-2 text-sm">
-        <div><div className="flex justify-between"><span>קלוריות</span><span className="ltr muted">{r0(total.kcal)}/{t.kcal}</span></div>
-          <div className="bar mt-1"><i style={{ width: `${Math.min(100, (total.kcal / t.kcal) * 100)}%` }} /></div></div>
-        <div><div className="flex justify-between"><span>💪 חלבון</span><span className="ltr muted">{r0(total.p)}/{t.p} ג׳</span></div>
-          <div className="bar mt-1"><i style={{ width: `${Math.min(100, (total.p / t.p) * 100)}%`, background: 'linear-gradient(90deg,#10b981,#34d399)' }} /></div></div>
-      </div>
-      {burned > 0 && <p className="text-xs muted mt-2">🏃 אירובי היום: בערך <span className="ltr">{burned}</span> קק״ל{(profile.goal ?? 'bulk') === 'bulk' ? ' — במסה כדאי להשלים חלק מזה באוכל' : ''}</p>}
-      <button className={`chip w-full mt-3 ${creatine ? 'chip-on' : ''}`} onClick={() => toggleCreatine(date, profile.creatineG ?? 5)} aria-pressed={!!creatine}>
-        {creatine ? '✓ קריאטין נלקח היום' : '💊 סמן שלקחתי קריאטין'}
-      </button>
-    </section>
-  );
-}
-
-const greet = () => {
-  const h = new Date().getHours();
-  return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב';
-};
+import { SettingsButton, SkyHero, useHour } from '../components/SkyHero';
+import { ForYouCard, GoalRings, PathBar, StretchSheet } from '../components/HomeParts';
+import { homeStatus, heList } from '../engine/home';
+import { greeting, isNight } from '../lib/sky';
+import { regionOf, REGION_HE, type Region } from '../content/stretches';
 
 export function targetText(t: { weight?: number; reps: number }, track: 'weight' | 'reps') {
   if (track === 'reps') return `${t.reps} חזרות${t.weight ? ` + ${fmtKg(t.weight)} ק״ג` : ''}`;
@@ -107,7 +79,10 @@ export function Today() {
   const [pickMuscles, setPickMuscles] = useState(false);
   const [cardio, setCardio] = useState(false);
   const [only, setOnly] = useState<MuscleId[]>([]);
+  const [stretch, setStretch] = useState<Region | null>(null);
   const install = useInstall();
+  const hour = useHour();
+  const day = useDay(dayKey());
   const now = Date.now();
 
   const [backupStale, setBackupStale] = useState(false);
@@ -126,10 +101,21 @@ export function Today() {
   const streak = consecutiveDays(sessions, now);
   if (!profile) return null;
 
-  const build = (force = false, muscles?: MuscleId[]) => {
-    setMeta('lastChoice', { place, minutes });
-    setPlan(generateWorkout({ place, minutes, profile, sessions, now: Date.now(), force, only: muscles?.length ? muscles : undefined, supersets: !!profile.supersets }));
+  const build = (force = false, muscles?: MuscleId[], o: { place?: Place; minutes?: number } = {}) => {
+    const pl = o.place ?? place, mn = o.minutes ?? minutes;
+    if (o.place) setPlace(pl);
+    if (o.minutes) setMinutes(mn);
+    setMeta('lastChoice', { place: pl, minutes: mn });
+    setPlan(generateWorkout({ place: pl, minutes: mn, profile, sessions, now: Date.now(), force, only: muscles?.length ? muscles : undefined, supersets: !!profile.supersets }));
+    setTimeout(() => document.getElementById('plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
+
+  const female = profile.sex === 'female';
+  const status = homeStatus({ weekly, ready, streak, female });
+  const night = isNight(hour);
+  const proteinLeft = Math.round(targetsFor(profile).p - day.total.p);
+  const tiredRegion: Region = status.tired.length ? regionOf(status.tired[0]) : 'legs';
+  const focusHe = heList(status.focus.map((m) => MUSCLES[m].he));
 
   const swap = (i: number, exId: string) => {
     if (!plan) return;
@@ -149,20 +135,37 @@ export function Today() {
 
   return (
     <div className="space-y-4">
-      <header className="relative card p-5 overflow-hidden">
-        <Fireflies count={10} />
-        <div className="relative flex items-start justify-between">
-          <div>
-            <p className="muted text-sm">{greet()}, {profile.name}</p>
-            <Title3D text="בונה גוף" className="text-4xl mt-1" />
-          </div>
-          <button className="btn btn-ghost !min-h-0 !p-2.5" onClick={() => setTab('settings')} aria-label="הגדרות"><Settings size={20} /></button>
+      <SkyHero hour={hour} top={<>
+        <div className="flex items-center gap-2">
+          <span className="w-11 h-11 rounded-full grid place-items-center font-extrabold text-lg" style={{ background: '#F6C9B4', color: '#3a1c10', border: '3px solid var(--bg)' }} aria-hidden>{profile.name.trim().charAt(0) || '💪'}</span>
+          {streak > 0 && <span className="rounded-full px-3 py-1.5 text-sm font-bold flex items-center gap-1" style={{ background: night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.75)', color: night ? '#fff' : '#2B211D', backdropFilter: 'blur(6px)' }}>
+            <Flame size={15} className="text-orange-400" /> <span className="ltr">{streak}</span> ברצף</span>}
         </div>
-        <div className="relative mt-3 flex gap-2 flex-wrap">
-          <span className="chip !min-h-0 !py-1 flex items-center gap-1"><Flame size={16} className="text-orange-400" /> רצף: <b className="ltr">{streak}</b> ימים</span>
-          <span className="chip !min-h-0 !py-1">אימונים: <b className="ltr">{sessions.length}</b></span>
-        </div>
+        <SettingsButton night={night} onClick={() => setTab('settings')} />
+      </>} />
+
+      <header className="space-y-1.5 -mt-2 fade-in">
+        <p className="muted">{greeting(hour)}, {profile.name}</p>
+        <h1 className="text-[28px] font-extrabold leading-tight">{status.headline}</h1>
+        <p className="muted leading-relaxed">{status.body}</p>
       </header>
+      <PathBar pos={status.pos} load={status.load} />
+
+      {!active && (
+        <section aria-label="בשבילך">
+          <h2 className="text-xl font-extrabold mb-2">בשבילך</h2>
+          <div className="foryou flex gap-2.5 overflow-x-auto -mx-4 px-4 pb-1">
+            {status.load === 'over'
+              ? <ForYouCard kicker="מומלץ להיום" icon="stretch" title="יום קל ומתיחות" tag="● התאוששות" tone="purple" onClick={() => setStretch(tiredRegion)} />
+              : <ForYouCard kicker="מומלץ להיום" icon="dumbbell" title={focusHe ? `${focusHe}${place === 'gym' ? ' בחדר כושר' : ' בבית'}` : 'אימון מאוזן'} tag={`● ${minutes}′`} tone="orange"
+                  onClick={() => build(true, status.focus)} />}
+            <ForYouCard kicker="אין זמן?" icon="home" title="אימון בית מהיר" tag="● קל · 20′" tone="blue" onClick={() => build(false, undefined, { place: 'home', minutes: 20 })} />
+            <ForYouCard kicker="טיפ תזונה" icon="egg" green tone="green" onClick={() => setTab('nutrition')}
+              title={proteinLeft > 0 ? `חסרים לך ${proteinLeft} ג׳ חלבון` : 'יעד החלבון הושג 💪'} tag={proteinLeft > 0 ? 'רעיונות לארוחה' : 'כל הכבוד'} />
+            <ForYouCard kicker="התאוששות" icon="stretch" title={`מתיחות ל${REGION_HE[tiredRegion]}`} tag="● 10 דק׳" tone="purple" onClick={() => setStretch(tiredRegion)} />
+          </div>
+        </section>
+      )}
 
       <section className="card p-4">
         <div className="section-title">השרירים שלך עכשיו</div>
@@ -214,7 +217,7 @@ export function Today() {
       <CardioLogger open={cardio} onClose={() => setCardio(false)} />
 
       {plan && (
-        <section className="card p-4 space-y-3 pop-in" aria-live="polite">
+        <section id="plan" className="card p-4 space-y-3 pop-in scroll-mt-4" aria-live="polite">
           {plan.light ? (
             <>
               <div className="section-title">🧘 מומלץ יום קל</div>
@@ -256,7 +259,7 @@ export function Today() {
         </>
       )}
 
-      <TodayNutrition />
+      <GoalRings />
 
       <section className="card p-4">
         <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>
@@ -296,6 +299,8 @@ export function Today() {
       )}
 
       <Credits />
+
+      <StretchSheet region={stretch} onClose={() => setStretch(null)} />
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
         {swapFor !== null && plan && (

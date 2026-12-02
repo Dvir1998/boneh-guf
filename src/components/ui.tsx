@@ -79,12 +79,13 @@ export function NumField({ value, onChange, step = 1, label, suffix, min = 0 }: 
   );
 }
 
-export function ExImage({ img, alt, animate = false, className = '' }: { img?: string; alt: string; animate?: boolean; className?: string }) {
+export function ExImage({ img, alt, animate = false, className = '', cover = false }: { img?: string; alt: string; animate?: boolean; className?: string; cover?: boolean }) {
+  const fit = cover ? 'object-cover' : 'object-contain';
   if (!img) return <div className={`grid place-items-center bg-black/20 text-3xl ${className}`} aria-hidden>🏋️</div>;
   return (
     <div className={`relative overflow-hidden bg-white ${className}`}>
-      <img src={`./ex/${img}-0.webp`} alt={alt} loading="lazy" className="absolute inset-0 w-full h-full object-contain" />
-      <img src={`./ex/${img}-1.webp`} alt="" loading="lazy" className={`absolute inset-0 w-full h-full object-contain ${animate ? 'ex-flip' : 'opacity-0'}`} />
+      <img src={`./ex/${img}-0.webp`} alt={alt} loading="lazy" className={`absolute inset-0 w-full h-full ${fit}`} />
+      <img src={`./ex/${img}-1.webp`} alt="" loading="lazy" className={`absolute inset-0 w-full h-full ${fit} ${animate ? 'ex-flip' : 'opacity-0'}`} />
     </div>
   );
 }

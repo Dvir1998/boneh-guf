@@ -1,5 +1,5 @@
-import { Check, Info, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { ExerciseNote } from '../components/ExerciseNote';
 import { CardioLogger } from '../components/CardioLogger';
 import { Confetti, ExImage, Sheet, Title3D } from '../components/ui';
@@ -7,7 +7,9 @@ import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
 import { alternatives, available, historyFor, targetFor } from '../engine/generator';
 import { warmupSets } from '../engine/warmup';
-import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue, tenLeftCue } from '../engine/cues';
+import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue } from '../engine/cues';
+import { useRestCountdown, type Rest } from '../lib/restClock';
+import { FocusWorkout } from '../components/FocusWorkout';
 import type { Session, SetLog } from '../engine/model';
 import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
 import { level, totalXP } from '../engine/gamify';
@@ -17,45 +19,8 @@ import { speak, voicesReady } from '../lib/voice';
 import { fmtKg, useApp, type FinishSummary } from '../lib/store';
 import { targetText } from './Today';
 
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.2, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.5);
-  } catch { /* audio not available */ }
-}
-
-interface Rest { endAt: number; next?: string; hop?: boolean; endCue?: string }
-
 function RestTimer({ rest, voice, onAdd, onSkip }: { rest: Rest; voice: boolean; onAdd: () => void; onSkip: () => void }) {
-  const { endAt } = rest;
-  const [now, setNow] = useState(Date.now());
-  const fired = useRef(false);
-  const warned = useRef(false);
-  useEffect(() => {
-    fired.current = false;
-    warned.current = Math.ceil((endAt - Date.now()) / 1000) <= 10;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [endAt]);
-  const left = Math.max(0, Math.ceil((endAt - now) / 1000));
-  useEffect(() => {
-    if (left === 10 && !warned.current) {
-      warned.current = true;
-      if (voice) speak(tenLeftCue);
-    }
-    if (left === 0 && !fired.current) {
-      fired.current = true;
-      navigator.vibrate?.([200, 100, 200]);
-      if (voice && rest.endCue) speak(rest.endCue); else beep();
-    }
-  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const left = useRestCountdown(rest, voice);
   const mm = Math.floor(left / 60);
   const ss = String(left % 60).padStart(2, '0');
   return (
@@ -123,6 +88,8 @@ export function Workout() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [cardio, setCardio] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
+  const [doneTick, setDoneTick] = useState(0);
+  const [askRir, setAskRir] = useState<number | null>(null);
 
   const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
 
@@ -161,6 +128,8 @@ export function Workout() {
     const ns = { ...active, exercises };
     save(ns);
     if (set.done) return;
+    setDoneTick((x) => x + 1);
+    if (ns.exercises[ei].sets.every((x) => x.done)) setAskRir(ei);
     const to = nextStep(ns, ei);
     setFocus(to);
     const hop = isSupersetHop(ns, ei, to);
@@ -175,7 +144,7 @@ export function Workout() {
     const nxSet = nx.sets[to.si];
     const isLast = to.si === nx.sets.length - 1;
     const endCue = `${goCue(nxEx.he)} ${setCue(nxEx.he, to.si + 1, { weight: nxSet.weight, reps: nxSet.reps }, nxEx.track)}${isLast ? ` ${lastSetCue}` : ''}`;
-    setRest({ endAt: Date.now() + sec * 1000, next: nxEx.he, hop, endCue });
+    setRest({ endAt: Date.now() + sec * 1000, sec, next: nxEx.he, hop, endCue });
     if (profile.voice) speak(hop ? supersetCue(nxEx.he) : restCue(sec, nxEx.he));
   };
   const addSet = (ei: number) => {
@@ -201,6 +170,13 @@ export function Workout() {
   const firstOpen = active.exercises.findIndex((e) => e.sets.some((x) => !x.done));
   const current = focus && active.exercises[focus.ei]?.sets[focus.si] && !active.exercises[focus.ei].sets[focus.si].done ? focus.ei : firstOpen;
 
+  const openIdx = firstOpen >= 0 ? active.exercises[firstOpen].sets.findIndex((x) => !x.done) : -1;
+  const step = focus && active.exercises[focus.ei]?.sets[focus.si] && !active.exercises[focus.ei].sets[focus.si].done
+    ? focus : firstOpen >= 0 ? { ei: firstOpen, si: openIdx } : null;
+  const view = profile.workoutView ?? 'focus';
+  const setView = (v: 'focus' | 'list') => saveProfile({ ...profile, workoutView: v });
+  const answerRir = (ei: number, v: 1 | 2 | 4) => { patchSet(ei, active.exercises[ei].sets.length - 1, { rir: v }); setAskRir(null); };
+
   const toggleVoice = async () => {
     const on = !profile.voice;
     saveProfile({ ...profile, voice: on });
@@ -218,6 +194,68 @@ export function Workout() {
     if (s) setSummary(s); else setConfirmEnd(true);
   };
 
+  const sheets = (
+    <>
+      <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
+        {swapFor !== null && (
+          <ul className="space-y-2">
+            {alternatives(active.exercises[swapFor].exerciseId, active.place, profile, active.exercises.map((x) => x.exerciseId)).map((x) => (
+              <li key={x.id}>
+                <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id, swapFor); setSwapFor(null); }}>
+                  <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" /><span className="font-semibold">{x.he}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="הוסף תרגיל">
+        <input className="field mb-3" placeholder="חפש תרגיל או שריר…" value={query} onChange={(ev) => setQuery(ev.target.value)} />
+        <ul className="space-y-2">
+          {pool.filter((x) => !query || x.he.includes(query) || x.primary.some((m) => MUSCLES[m].he.includes(query))).map((x) => (
+            <li key={x.id}>
+              <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id); setAdding(false); setQuery(''); }}>
+                <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" />
+                <span><span className="font-semibold">{x.he}</span><br /><span className="text-xs muted">{x.primary.map((m) => MUSCLES[m].he).join(' · ')}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title="לסיים את האימון?">
+        <p className="mb-4">סימנת <span className="ltr font-bold">{doneCount}/{total}</span> סטים. רק הסטים שסימנת יישמרו — מה שלא סימנת לא ייספר.</p>
+        <div className="flex gap-2">
+          <button className="btn btn-primary flex-1" onClick={() => finish(true)}>כן, סיים ושמור</button>
+          <button className="btn btn-ghost flex-1" onClick={() => setConfirmFinish(false)}>המשך להתאמן</button>
+        </div>
+      </Sheet>
+
+      <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="לבטל את האימון?">
+        <p className="mb-4">{doneCount ? 'הסטים שסימנת לא יישמרו.' : 'עוד לא סימנת אף סט — אין מה לשמור.'} אירובי שרשמת נשמר בכל מקרה.</p>
+        <div className="flex gap-2">
+          <button className="btn btn-danger flex-1" onClick={() => { setConfirmEnd(false); discardWorkout(); }}>כן, בטל</button>
+          <button className="btn btn-ghost flex-1" onClick={() => setConfirmEnd(false)}>המשך להתאמן</button>
+        </div>
+      </Sheet>
+    </>
+  );
+
+  if (view === 'focus') {
+    const askOpen = askRir !== null && active.exercises[askRir]?.sets[active.exercises[askRir].sets.length - 1]?.rir === undefined ? askRir : null;
+    return (
+      <>
+        <FocusWorkout active={active} profile={profile} sessions={sessions} step={step} rest={rest} doneTick={doneTick} askRir={askOpen}
+          onPatch={patchSet} onDone={toggleDone} onRir={answerRir} missing={!!step && missing === `${step.ei}-${step.si}`}
+          onAddRest={() => rest && setRest({ ...rest, endAt: rest.endAt + 30_000, sec: rest.sec + 30 })} onSkipRest={() => setRest(null)}
+          onList={() => setView('list')} onFinish={() => finish()} onVoice={toggleVoice} onHow={openExercise} onHome={() => setTab('today')} />
+        {voiceNote && <p className="fixed top-16 inset-x-4 z-[45] card p-3 text-sm text-amber-300" role="status">{voiceNote}</p>}
+        {sheets}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-3 pb-24">
       <header className="card p-4">
@@ -230,6 +268,7 @@ export function Workout() {
             <button className={`btn !py-2 !px-3 ${profile.voice ? 'btn-primary' : 'btn-ghost'}`} onClick={toggleVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>
               {profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}
             </button>
+            <button className="btn btn-ghost !py-2 !px-3" onClick={() => setView('focus')} aria-label="מצב פוקוס עם המאמן"><Maximize2 size={20} /></button>
             <button className="btn btn-primary !py-2" onClick={() => finish()}>סיים</button>
           </div>
         </div>
@@ -288,7 +327,7 @@ export function Workout() {
                   <input className="field text-center text-lg font-bold !py-1" dir="ltr" inputMode="numeric" type="number" min={0}
                     aria-label={`חזרות סט ${si + 1}`} value={s.reps || ''} disabled={s.done}
                     onChange={(ev) => patchSet(ei, si, { reps: Number(ev.target.value) })} />
-                  <button className={`rounded-2xl grid place-items-center min-h-[48px] border-2 ${s.done ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-white/30 bg-white/5'}`}
+                  <button className={`rounded-2xl grid place-items-center min-h-[48px] border-2 ${s.done ? 'bg-emerald-500 border-emerald-400 text-white keep-white' : 'border-white/30 bg-white/5'}`}
                     onClick={() => toggleDone(ei, si)} aria-label={s.done ? `בטל סט ${si + 1}` : `סמן סט ${si + 1} כבוצע`} aria-pressed={s.done}>
                     <Check size={24} strokeWidth={3} />
                   </button>
@@ -328,49 +367,7 @@ export function Workout() {
 
       {rest && <RestTimer rest={rest} voice={!!profile.voice} onAdd={() => setRest({ ...rest, endAt: rest.endAt + 30_000 })} onSkip={() => setRest(null)} />}
 
-      <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
-        {swapFor !== null && (
-          <ul className="space-y-2">
-            {alternatives(active.exercises[swapFor].exerciseId, active.place, profile, active.exercises.map((x) => x.exerciseId)).map((x) => (
-              <li key={x.id}>
-                <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id, swapFor); setSwapFor(null); }}>
-                  <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" /><span className="font-semibold">{x.he}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Sheet>
-
-      <Sheet open={adding} onClose={() => setAdding(false)} title="הוסף תרגיל">
-        <input className="field mb-3" placeholder="חפש תרגיל או שריר…" value={query} onChange={(ev) => setQuery(ev.target.value)} />
-        <ul className="space-y-2">
-          {pool.filter((x) => !query || x.he.includes(query) || x.primary.some((m) => MUSCLES[m].he.includes(query))).map((x) => (
-            <li key={x.id}>
-              <button className="w-full flex items-center gap-3 rounded-2xl bg-black/20 p-2 text-right" onClick={() => { putExercise(x.id); setAdding(false); setQuery(''); }}>
-                <ExImage img={x.img} alt={x.he} className="w-12 h-12 rounded-xl" />
-                <span><span className="font-semibold">{x.he}</span><br /><span className="text-xs muted">{x.primary.map((m) => MUSCLES[m].he).join(' · ')}</span></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
-
-      <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title="לסיים את האימון?">
-        <p className="mb-4">סימנת <span className="ltr font-bold">{doneCount}/{total}</span> סטים. רק הסטים שסימנת יישמרו — מה שלא סימנת לא ייספר.</p>
-        <div className="flex gap-2">
-          <button className="btn btn-primary flex-1" onClick={() => finish(true)}>כן, סיים ושמור</button>
-          <button className="btn btn-ghost flex-1" onClick={() => setConfirmFinish(false)}>המשך להתאמן</button>
-        </div>
-      </Sheet>
-
-      <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="לבטל את האימון?">
-        <p className="mb-4">{doneCount ? 'הסטים שסימנת לא יישמרו.' : 'עוד לא סימנת אף סט — אין מה לשמור.'} אירובי שרשמת נשמר בכל מקרה.</p>
-        <div className="flex gap-2">
-          <button className="btn btn-danger flex-1" onClick={() => { setConfirmEnd(false); discardWorkout(); }}>כן, בטל</button>
-          <button className="btn btn-ghost flex-1" onClick={() => setConfirmEnd(false)}>המשך להתאמן</button>
-        </div>
-      </Sheet>
+      {sheets}
     </div>
   );
 }
