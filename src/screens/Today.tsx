@@ -4,7 +4,12 @@ import { CardioLogger, useCardio } from '../components/CardioLogger';
 import { WeekMini } from '../components/WeekCard';
 import { Download, Flame, Repeat, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { BodyMap } from '../components/BodyMap';
+import { BodyMap, readyColor } from '../components/BodyMap';
+import { MuscleSheet } from '../components/MuscleSheet';
+import { lazy, Suspense } from 'react';
+const Body3D = lazy(() => import('../components/Body3D'));
+/** 3D figure is an experiment: shown only with ?3d in the address (the 2D map is the real thing). */
+const TRY_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('3d');
 import { Chips, ExImage, Sheet } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
@@ -80,6 +85,8 @@ export function Today() {
   const [cardio, setCardio] = useState(false);
   const [only, setOnly] = useState<MuscleId[]>([]);
   const [stretch, setStretch] = useState<Region | null>(null);
+  const [muscleOpen, setMuscleOpen] = useState<MuscleId | null>(null);
+  const [show3d, setShow3d] = useState(false);
   const install = useInstall();
   const hour = useHour();
   const day = useDay(dayKey());
@@ -167,14 +174,30 @@ export function Today() {
         </section>
       )}
 
-      <section className="card p-4">
-        <div className="section-title">השרירים שלך עכשיו</div>
-        <BodyMap mode="ready" ready={ready} size={120} />
-        <div className="flex justify-center gap-4 text-xs mt-2">
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
+      <section className="card p-4" aria-label="השרירים שלך עכשיו">
+        <div className="flex items-center justify-between mb-1">
+          <div className="section-title !mb-0">השרירים שלך עכשיו</div>
+          <span className="text-xs muted">לחץ על שריר לפרטים</span>
         </div>
+        <BodyMap mode="ready" ready={ready} layout="flip" size={176} selected={muscleOpen} onPick={setMuscleOpen}
+          extra={TRY_3D ? <button className="btn btn-ghost !min-h-[36px] !px-3 text-sm font-extrabold" onClick={() => setShow3d(true)} aria-label="תצוגת תלת־ממד">3D</button> : undefined} />
+        <div className="mt-3" aria-hidden>
+          <div className="h-2 rounded-full" style={{ background: 'linear-gradient(90deg,#E8685A,#F2A93B,#3FB984)' }} />
+          <div className="flex justify-between text-[11px] muted mt-1" dir="ltr"><span>עייף</span><span>מתאושש</span><span>מוכן</span></div>
+        </div>
+        {(() => {
+          const low = [...MUSCLE_IDS].filter((m) => ready[m] < 0.8).sort((a, b) => ready[a] - ready[b]).slice(0, 4);
+          return low.length ? (
+            <div className="flex flex-wrap gap-2 mt-3">
+              <span className="text-sm muted self-center">עדיין מתאוששים:</span>
+              {low.map((m) => (
+                <button key={m} className="chip !min-h-[36px] !py-1 text-sm flex items-center gap-1.5" onClick={() => setMuscleOpen(m)}>
+                  <i className="w-2.5 h-2.5 rounded-full" style={{ background: readyColor(ready[m]) }} />{MUSCLES[m].he} <span className="ltr muted">{Math.round(ready[m] * 100)}%</span>
+                </button>
+              ))}
+            </div>
+          ) : <p className="text-sm mt-3 text-center">כל השרירים מוכנים לאימון 💪</p>;
+        })()}
       </section>
 
       {active && <ActiveWorkoutCard />}
@@ -301,6 +324,12 @@ export function Today() {
       <Credits />
 
       <StretchSheet region={stretch} onClose={() => setStretch(null)} />
+      <MuscleSheet muscle={muscleOpen} place={place} onClose={() => setMuscleOpen(null)} onBuild={(m) => { setMuscleOpen(null); setShow3d(false); build(true, [m]); }} />
+      {show3d && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-black/70 text-white" role="status">טוען תלת־ממד…</div>}>
+          <Body3D ready={ready} onClose={() => setShow3d(false)} onPick={(m) => setMuscleOpen(m)} />
+        </Suspense>
+      )}
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
         {swapFor !== null && plan && (

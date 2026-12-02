@@ -59,3 +59,23 @@ export function consecutiveDays(sessions: Session[], now: number): number {
   while (days.has(key(d))) { n++; d -= DAY; }
   return n;
 }
+
+/** Hours from now until muscle m reaches `threshold` readiness (0 if it already has). Capped at 72. */
+export function hoursUntilReady(sessions: Session[], now: number, m: MuscleId, threshold = 0.8): number {
+  for (let h = 0; h <= 72; h++) {
+    if (readiness(sessions, now + h * HOUR)[m] >= threshold) return h;
+  }
+  return 72;
+}
+
+/** Most recent time m was trained (as primary or secondary), with how many sets it got then. */
+export function lastTrained(sessions: Session[], m: MuscleId): { at: number; sets: number } | null {
+  let best: { at: number; sets: number } | null = null;
+  for (const s of sessions) {
+    let sets = 0;
+    forEachSet(s, (mm, load) => { if (mm === m) sets += load; });
+    const at = s.end ?? s.start;
+    if (sets > 0 && (!best || at > best.at)) best = { at, sets };
+  }
+  return best;
+}

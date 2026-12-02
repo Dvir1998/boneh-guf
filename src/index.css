@@ -181,3 +181,15 @@ input { font: inherit; }
 .sp7 { --sx: -110px; --sy: -70px; background: #3FCB8E; animation: spark 1.05s ease-out .05s both }
 .sp8 { --sx: 45px; --sy: -60px; background: #FFB347; animation: spark .8s ease-out .25s both }
 .sp9 { --sx: -25px; --sy: -70px; background: #F6C9B4; animation: spark .85s ease-out .2s both }
+
+/* Body map — Fitbod-style recovery figure with a 3D turn between front and back */
+.bm-stage { perspective: 900px; touch-action: pan-y; }
+.bm-card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.3, .7, .2, 1); }
+.bm-flipped { transform: rotateY(180deg); }
+.bm-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bm-back { transform: rotateY(180deg); }
+.bm-muscle { outline: none; }
+.bm-muscle:focus-visible { stroke: var(--text) !important; stroke-width: 2.6 !important; }
+@keyframes bm-pulse { 0%, 100% { filter: brightness(1) } 50% { filter: brightness(1.18) } }
+.bm-on { animation: bm-pulse 1.6s ease-in-out infinite; }
+.bm-face[aria-hidden='true'] { pointer-events: none; }
