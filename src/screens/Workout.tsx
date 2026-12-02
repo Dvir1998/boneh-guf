@@ -1,5 +1,5 @@
 import { Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExerciseNote } from '../components/ExerciseNote';
 import { CardioLogger } from '../components/CardioLogger';
 import { Confetti, ExImage, Sheet, Title3D } from '../components/ui';
@@ -9,6 +9,7 @@ import { alternatives, available, historyFor, targetFor } from '../engine/genera
 import { warmupSets } from '../engine/warmup';
 import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue } from '../engine/cues';
 import { useRestCountdown, type Rest } from '../lib/restClock';
+import { isLivePR } from '../engine/stats';
 import { FocusWorkout } from '../components/FocusWorkout';
 import type { Session, SetLog } from '../engine/model';
 import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
@@ -90,6 +91,8 @@ export function Workout() {
   const [missing, setMissing] = useState<string | null>(null);
   const [doneTick, setDoneTick] = useState(0);
   const [askRir, setAskRir] = useState<number | null>(null);
+  const [prToast, setPrToast] = useState<{ key: number; he: string; text: string } | null>(null);
+  useEffect(() => { if (!prToast) return; const t = setTimeout(() => setPrToast(null), 3400); return () => clearTimeout(t); }, [prToast]);
 
   const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
 
@@ -129,6 +132,13 @@ export function Workout() {
     save(ns);
     if (set.done) return;
     setDoneTick((x) => x + 1);
+    const earlier = active.exercises.filter((x, i) => x.exerciseId === ex.id && i !== ei).flatMap((x) => x.sets)
+      .concat(active.exercises[ei].sets.filter((_, j) => j !== si));
+    if (isLivePR(historyFor(sessions, ex.id), earlier, set)) {
+      setPrToast({ key: Date.now(), he: ex.he, text: ex.track === 'weight' && set.weight ? `${fmtKg(set.weight)} ק״ג × ${set.reps}` : `${set.reps} חזרות` });
+      navigator.vibrate?.([60, 40, 60, 40, 160]);
+      if (profile.voice) speak(`שיא אישי חדש ב${ex.he}!`);
+    }
     if (ns.exercises[ei].sets.every((x) => x.done)) setAskRir(ei);
     const to = nextStep(ns, ei);
     setFocus(to);
@@ -194,6 +204,13 @@ export function Workout() {
     if (s) setSummary(s); else setConfirmEnd(true);
   };
 
+  const toast = prToast && (
+    <div key={prToast.key} className="pr-toast" role="status" aria-live="assertive">
+      <span className="text-2xl" aria-hidden>🏆</span>
+      <span><span className="block text-sm">שיא אישי חדש!</span><span className="block">{prToast.he} · <span className="ltr">{prToast.text}</span></span></span>
+    </div>
+  );
+
   const sheets = (
     <>
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
@@ -249,7 +266,8 @@ export function Workout() {
         <FocusWorkout active={active} profile={profile} sessions={sessions} step={step} rest={rest} doneTick={doneTick} askRir={askOpen}
           onPatch={patchSet} onDone={toggleDone} onRir={answerRir} missing={!!step && missing === `${step.ei}-${step.si}`}
           onAddRest={() => rest && setRest({ ...rest, endAt: rest.endAt + 30_000, sec: rest.sec + 30 })} onSkipRest={() => setRest(null)}
-          onList={() => setView('list')} onFinish={() => finish()} onVoice={toggleVoice} onHow={openExercise} onHome={() => setTab('today')} />
+          onList={() => setView('list')} onFinish={() => finish()} onVoice={toggleVoice} onHow={openExercise} onHome={() => setTab('today')} pr={!!prToast} />
+        {toast}
         {voiceNote && <p className="fixed top-16 inset-x-4 z-[45] card p-3 text-sm text-amber-300" role="status">{voiceNote}</p>}
         {sheets}
       </>
@@ -368,6 +386,7 @@ export function Workout() {
       {rest && <RestTimer rest={rest} voice={!!profile.voice} onAdd={() => setRest({ ...rest, endAt: rest.endAt + 30_000 })} onSkip={() => setRest(null)} />}
 
       {sheets}
+      {toast}
     </div>
   );
 }

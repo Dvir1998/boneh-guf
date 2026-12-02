@@ -11,7 +11,7 @@ function zero(): Record<MuscleId, number> {
 }
 
 /** Calls fn(muscle, load) for every completed set: primary muscles 1, secondary 0.5. */
-function forEachSet(s: Session, fn: (m: MuscleId, load: number) => void) {
+export function forEachSet(s: Session, fn: (m: MuscleId, load: number) => void) {
   for (const se of s.exercises) {
     const ex = EX_BY_ID[se.exerciseId];
     if (!ex) continue;

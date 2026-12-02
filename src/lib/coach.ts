@@ -4,9 +4,7 @@ export type CoachId = 'alon' | 'noa';
 export type Pose = 'encourage' | 'count' | 'rest' | 'celebrate' | 'water' | 'stretch';
 
 export const COACHES: Record<CoachId, { he: string; file: 'man' | 'woman'; poses: Pose[] }> = {
-  // אלון: the celebrate/water renders came out in a different art style, so he reuses
-  // his fist-pump and towel poses for those moments until matching renders exist.
-  alon: { he: 'אלון', file: 'man', poses: ['encourage', 'count', 'rest', 'stretch'] },
+  alon: { he: 'אלון', file: 'man', poses: ['encourage', 'count', 'rest', 'celebrate', 'water', 'stretch'] },
   noa: { he: 'נועה', file: 'woman', poses: ['encourage', 'count', 'rest', 'celebrate', 'water', 'stretch'] },
 };
 

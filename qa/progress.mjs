@@ -1,0 +1,47 @@
+// Progress v2 (Hevy-style) + live PR toast. Seeds 8 weeks of history through the restore-from-file flow.
+import { chromium, devices } from 'playwright';
+const url = process.argv[2] || 'http://localhost:4173/';
+const seed = process.argv[3] || '/tmp/seed/backup.json';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL' })).newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
+const nav = (t) => page.getByRole('navigation').getByRole('button', { name: t }).click();
+await page.goto(url + '?hour=11'); await page.waitForTimeout(600);
+await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await click('המשך');
+for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
+await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
+await page.waitForTimeout(300); await click('סטודיו נעים');
+await click('הגדרות'); await page.waitForTimeout(400);
+await page.locator('input[type=file]').setInputFiles(seed); await page.waitForTimeout(800);
+const out = { restored: await page.getByRole('status').first().innerText() };
+await nav('התקדמות'); await page.waitForTimeout(900);
+out.hero = await page.getByRole('region', { name: '7 הימים האחרונים' }).innerText().then((t) => t.replace(/\n/g, ' '));
+out.prs = await page.getByRole('region', { name: 'שיאים אישיים' }).locator('li').count();
+out.newPR = await page.locator('.pr-pill').count();
+out.chartPRmarks = await page.getByRole('region', { name: 'התקדמות לפי תרגיל' }).locator('text=PR').count();
+await page.screenshot({ path: 'shots/prog-1.png', fullPage: false });
+await click('נפח'); await page.waitForTimeout(300);
+out.volumeLabel = await page.getByRole('region', { name: 'התקדמות לפי תרגיל' }).locator('figcaption').innerText();
+await page.getByRole('region', { name: 'לוח אימונים חודשי' }).scrollIntoViewIfNeeded();
+out.calDays = await page.locator('.cal-on').count();
+await page.screenshot({ path: 'shots/prog-2.png' });
+await click('חודש קודם'); await page.waitForTimeout(200); out.prevMonthDays = await page.locator('.cal-on').count();
+await page.getByRole('region', { name: 'סטים לפי קבוצת שרירים' }).scrollIntoViewIfNeeded();
+await page.screenshot({ path: 'shots/prog-3.png' });
+// live PR: add the incline press to a workout and beat the record
+await nav('היום'); await page.waitForTimeout(400);
+await click('בנה לי אימון'); await page.waitForTimeout(300); await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(700);
+await click('תצוגת רשימה'); await page.waitForTimeout(300);
+await click('הוסף תרגיל'); await page.getByPlaceholder('חפש תרגיל או שריר…').fill('לחיצת חזה בשיפוע במשקולות');
+await page.getByRole('dialog').getByRole('button', { name: /לחיצת חזה בשיפוע במשקולות/ }).first().click(); await page.waitForTimeout(300);
+const sec = page.locator('section').filter({ hasText: 'לחיצת חזה בשיפוע במשקולות' }).last();
+await sec.getByLabel('משקל סט 1').fill('60'); await sec.getByLabel('חזרות סט 1').fill('8');
+await sec.getByLabel('סמן סט 1 כבוצע').click(); await page.waitForTimeout(400);
+out.toast = await page.locator('.pr-toast').innerText().catch(() => 'none');
+await page.screenshot({ path: 'shots/prog-toast.png' });
+// focus mode PR: second set heavier
+await page.getByRole('button', { name: 'מצב פוקוס עם המאמן' }).click(); await page.waitForTimeout(600);
+out.errors = errors;
+console.log(JSON.stringify(out, null, 1)); await browser.close();

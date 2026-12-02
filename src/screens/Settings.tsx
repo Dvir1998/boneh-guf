@@ -166,7 +166,7 @@ export function Settings() {
       <section className="card p-4 space-y-2">
         <div className="section-title">אודות</div>
         <Credits />
-        <p className="text-sm muted">בונה גוף · גרסה 4 (עיצוב חדש: שמיים חיים, מצב בהיר/כהה ומאמן באימון). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">בונה גוף · גרסה 5 (שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
 

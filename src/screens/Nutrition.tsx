@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronLeft, ChevronRight, Plus, Star, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Flame, Plus, Star, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
 import { Sheet } from '../components/ui';
@@ -12,27 +12,52 @@ import { MealIdeas } from '../components/MealIdeas';
 import { addEntry, MEALS, mealNow, r0, r1, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { fmtDate, uid, useApp } from '../lib/store';
 
-function Ring({ value, max }: { value: number; max: number }) {
-  const r = 52; const C = 2 * Math.PI * r;
-  const pct = Math.min(1, value / Math.max(1, max));
-  const over = value > max * 1.05;
+function Arc({ pct, color, size, stroke, children, label }: { pct: number; color: string; size: number; stroke: number; children?: React.ReactNode; label: string }) {
+  const r = (size - stroke) / 2, C = 2 * Math.PI * r;
+  const [shown, setShown] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(t); }, []);
   return (
-    <svg viewBox="0 0 120 120" width="130" height="130" role="img" aria-label={`${r0(value)} מתוך ${max} קלוריות`}>
-      <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd25a" /><stop offset="1" stopColor="#ff9a0a" /></linearGradient></defs>
-      <circle cx="60" cy="60" r={r} fill="none" style={{ stroke: 'var(--ring-track)' }} strokeWidth="11" />
-      <circle cx="60" cy="60" r={r} fill="none" stroke={over ? '#f87171' : 'url(#ring)'} strokeWidth="11" strokeLinecap="round"
-        strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 60 60)" />
-      <text x="60" y="58" textAnchor="middle" fontSize="24" fontWeight="900" style={{ fill: 'var(--ink-hi)' }}>{r0(value)}</text>
-      <text x="60" y="78" textAnchor="middle" fontSize="11" style={{ fill: 'var(--muted)' }}>מתוך {max}</text>
-    </svg>
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="-rotate-90" role="img" aria-label={label}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} style={{ stroke: 'var(--ring-track)' }} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" style={{ stroke: color }} className="ring-arc"
+          strokeDasharray={C} strokeDashoffset={shown ? C * (1 - Math.min(1, Math.max(0, pct))) : C} />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center">{children}</div>
+    </div>
   );
 }
 
-function MacroBar({ label, v, t, color }: { label: string; v: number; t: number; color?: string }) {
+const MACRO = [
+  { k: 'p', he: 'חלבון', color: '#E8685A', icon: '🍗' },
+  { k: 'c', he: 'פחמימות', color: '#F2A93B', icon: '🌾' },
+  { k: 'f', he: 'שומן', color: '#4EA3E0', icon: '🥑' },
+] as const;
+
+/** Week strip (Sunday first). Dots mark days with food logged. */
+function DayStrip({ date, onPick, logged }: { date: string; onPick: (d: string) => void; logged: Set<string> }) {
+  const sel = new Date(`${date}T12:00:00`);
+  const start = new Date(sel); start.setDate(sel.getDate() - sel.getDay());
+  const today = dayKey();
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+  const shiftWeek = (n: number) => { const d = new Date(sel); d.setDate(sel.getDate() + n * 7); const k = dayKey(d); onPick(k > today ? today : k); };
   return (
-    <div className="text-sm">
-      <div className="flex justify-between"><span>{label}</span><span className="ltr muted">{r0(v)}/{t} ג׳</span></div>
-      <div className="bar mt-1"><i style={{ width: `${Math.min(100, (v / Math.max(1, t)) * 100)}%`, background: color }} /></div>
+    <div className="flex items-center gap-1">
+      <button className="btn btn-ghost !min-h-[36px] !p-1" onClick={() => shiftWeek(-1)} aria-label="שבוע קודם"><ChevronRight size={18} /></button>
+      <div className="flex-1 grid grid-cols-7 gap-1" role="group" aria-label="בחירת יום">
+        {days.map((d) => {
+          const k = dayKey(d), on = k === date, future = k > today;
+          return (
+            <button key={k} disabled={future} onClick={() => onPick(k)} aria-pressed={on} aria-label={fmtDate(d.getTime(), { weekday: 'long', day: 'numeric', month: 'numeric' })}
+              className={`rounded-2xl py-1.5 flex flex-col items-center gap-0.5 border ${on ? 'day-on' : 'border-transparent'} ${future ? 'opacity-35' : ''}`}>
+              <span className="text-[11px] muted">{d.toLocaleDateString('he-IL', { weekday: 'narrow' })}</span>
+              <span className={`w-8 h-8 rounded-full grid place-items-center text-sm font-bold ${k === today ? 'day-today' : ''}`}>{d.getDate()}</span>
+              <i className="w-1.5 h-1.5 rounded-full" style={{ background: logged.has(k) ? '#FF9A3D' : 'transparent' }} />
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn btn-ghost !min-h-[36px] !p-1" onClick={() => shiftWeek(1)} disabled={dayKey(new Date(start.getTime() + 7 * 864e5)) > today} aria-label="שבוע הבא"><ChevronLeft size={18} /></button>
     </div>
   );
 }
@@ -49,6 +74,7 @@ export function Nutrition() {
   const creatineDays = useLiveQuery(() => db.creatine.toArray(), []) ?? [];
   const water = useLiveQuery(() => db.water.get(date), [date]);
   const waterDays = useLiveQuery(() => db.water.toArray(), []) ?? [];
+  const loggedDays = new Set(useLiveQuery(() => db.food.orderBy('date').uniqueKeys(), []) as string[] ?? []);
   const [ideas, setIdeas] = useState(false);
   const [ideaSlot, setIdeaSlot] = useState<IdeaMeal>(IDEA_FOR[mealNow()]);
   const [added, setAdded] = useState<string | null>(null);
@@ -57,7 +83,6 @@ export function Nutrition() {
 
   const t = targetsFor(profile);
   const isToday = date === dayKey();
-  const shift = (d: number) => setDate(dayKey(new Date(`${date}T12:00:00`).getTime() + d * 864e5));
   const creatineG = profile.creatineG ?? 5;
   const cStreak = streak(creatineDays.map((x) => x.date));
 
@@ -108,46 +133,60 @@ export function Nutrition() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => shift(-1)} aria-label="יום קודם"><ChevronRight size={20} /></button>
-        <h1 className="text-xl font-extrabold">{isToday ? 'תזונה · היום' : fmtDate(new Date(`${date}T12:00:00`).getTime(), { weekday: 'long', day: 'numeric', month: 'numeric' })}</h1>
-        <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => shift(1)} disabled={isToday} aria-label="יום הבא"><ChevronLeft size={20} /></button>
-      </div>
+      <header className="space-y-2">
+        <h1 className="text-2xl font-extrabold">{isToday ? 'תזונה' : fmtDate(new Date(`${date}T12:00:00`).getTime(), { weekday: 'long', day: 'numeric', month: 'numeric' })}</h1>
+        <DayStrip date={date} onPick={setDate} logged={loggedDays} />
+      </header>
 
-      <section className="card p-4">
-        <div className="flex items-center gap-4">
-          <Ring value={total.kcal} max={t.kcal} />
-          <div className="flex-1 space-y-2.5">
-            <MacroBar label="💪 חלבון" v={total.p} t={t.p} color={total.p >= t.p ? 'linear-gradient(90deg,#10b981,#34d399)' : undefined} />
-            <MacroBar label="פחמימות" v={total.c} t={t.c} color="linear-gradient(90deg,#7c3aed,#a78bfa)" />
-            <MacroBar label="שומן" v={total.f} t={t.f} color="linear-gradient(90deg,#0891b2,#22d3ee)" />
-          </div>
+      <section className="card p-5 flex items-center gap-4" aria-label="קלוריות">
+        <div className="flex-1">
+          <div className="text-[44px] font-black leading-none ltr text-right">{r0(Math.abs(t.kcal - total.kcal)).toLocaleString('he-IL')}</div>
+          <div className="text-sm muted mt-1">{total.kcal <= t.kcal ? 'קלוריות שנשארו' : 'קלוריות מעל היעד'}</div>
+          <div className="text-xs muted mt-2">אכלת <b className="ltr">{r0(total.kcal).toLocaleString('he-IL')}</b> מתוך <span className="ltr">{t.kcal.toLocaleString('he-IL')}</span></div>
         </div>
-        <p className="text-sm text-center mt-2">
-          {total.kcal < t.kcal ? <>נשארו <b className="text-amber-300 ltr">{r0(t.kcal - total.kcal)}</b> קק״ל ו-<b className="ltr">{Math.max(0, r0(t.p - total.p))}</b> ג׳ חלבון</> : <>הגעת ליעד הקלורי היום 🎯</>}
-        </p>
+        <Arc pct={total.kcal / t.kcal} color={total.kcal > t.kcal * 1.05 ? '#E8685A' : 'var(--text)'} size={112} stroke={10} label={`${r0(total.kcal)} מתוך ${t.kcal} קלוריות`}>
+          <span className="w-12 h-12 rounded-full grid place-items-center well"><Flame size={26} className="text-orange-400" /></span>
+        </Arc>
       </section>
+
+      <div className="grid grid-cols-3 gap-2.5" aria-label="מאקרו">
+        {MACRO.map((m) => {
+          const v = total[m.k], tg = t[m.k], left = tg - v;
+          return (
+            <section key={m.k} className="card p-3 flex flex-col gap-2">
+              <div>
+                <div className="text-xl font-black leading-tight"><span className="ltr">{r0(Math.abs(left))}</span> <span className="text-sm font-bold">ג׳</span></div>
+                <div className="text-[11px] muted leading-tight">{m.he} {left >= 0 ? 'שנשארו' : 'מעל'}</div>
+              </div>
+              <Arc pct={v / tg} color={m.color} size={64} stroke={7} label={`${m.he}: ${r0(v)} מתוך ${tg} גרם`}>
+                <span className="text-lg" aria-hidden>{m.icon}</span>
+              </Arc>
+            </section>
+          );
+        })}
+      </div>
 
       {MEALS.map((m) => {
         const list = entries.filter((e) => e.meal === m.id);
         const kcal = list.reduce((a, e) => a + e.macros.kcal, 0);
         const p = list.reduce((a, e) => a + e.macros.p, 0);
         return (
-          <section key={m.id} className="card p-4">
-            <div className="flex items-center gap-2">
-              <div className="flex-1"><b>{m.icon} {m.he}</b> <span className="text-sm muted">· <span className="ltr">{r0(kcal)}</span> קק״ל · חלבון <span className="ltr">{r0(p)}</span></span></div>
+          <section key={m.id} className="card p-3.5">
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 rounded-2xl grid place-items-center text-xl well shrink-0" aria-hidden>{m.icon}</span>
+              <div className="flex-1 min-w-0"><b>{m.he}</b><div className="text-xs muted">{list.length ? <><span className="ltr">{r0(kcal)}</span> קק״ל · חלבון <span className="ltr">{r0(p)}</span> ג׳</> : 'עוד לא נרשם'}</div></div>
               {list.length > 0 && <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSaveMeal(m.id)} aria-label={`שמור את ${m.he} כארוחה קבועה`}><Star size={16} /></button>}
               <button className="btn btn-primary !min-h-0 !p-2" onClick={() => setAdding(m.id)} aria-label={`הוסף ל${m.he}`}><Plus size={20} /></button>
             </div>
             {list.length > 0 && (
-              <ul className="mt-2 divide-y divide-white/10">
+              <ul className="mt-2 space-y-1.5">
                 {list.map((e) => (
-                  <li key={e.id} className="flex items-center gap-2 py-2">
+                  <li key={e.id} className="flex items-center gap-2 rounded-2xl well px-3 py-2">
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{e.name}</div>
                       <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
                     </div>
-                    <b className="ltr text-amber-300">{r0(e.macros.kcal)}</b>
+                    <span className="rounded-full px-2.5 py-0.5 text-sm font-bold ltr flex items-center gap-1" style={{ background: 'var(--card)' }}><Flame size={13} className="text-orange-400" />{r0(e.macros.kcal)}</span>
                     <button className="p-2 muted" onClick={() => db.food.delete(e.id)} aria-label={`מחק ${e.name}`}><Trash2 size={16} /></button>
                   </li>
                 ))}
@@ -221,6 +260,9 @@ export function Nutrition() {
 
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
+      {adding === null && (
+        <button className="nutri-fab" onClick={() => setAdding(isToday ? mealNow() : 'snacks')} aria-label="הוסף אוכל"><Plus size={30} strokeWidth={2.6} /></button>
+      )}
       <AddFood open={adding !== null} onClose={() => setAdding(null)} date={date} meal={adding ?? mealNow()} />
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">

@@ -1,0 +1,31 @@
+import { chromium, devices } from 'playwright';
+const url = process.argv[2] || 'http://localhost:4173/';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL' })).newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
+const nav = (t) => page.getByRole('navigation').getByRole('button', { name: t }).click();
+await page.goto(url + '?hour=11'); await page.waitForTimeout(600);
+await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await click('המשך');
+for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
+await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
+await page.waitForTimeout(300); await click('סטודיו נעים');
+await nav('תזונה'); await page.waitForTimeout(600);
+const out = {};
+await click('הוסף אוכל'); await page.waitForTimeout(500);
+out.addOpen = await page.getByRole('dialog').count();
+// add first meal idea
+const addIdea = page.getByRole('dialog').getByRole('button', { name: /הוסף/ }).first();
+if (await addIdea.count()) { await addIdea.click(); await page.waitForTimeout(500); }
+await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+out.kcalLeft = await page.getByRole('region', { name: 'קלוריות' }).innerText().then((t) => t.replace(/\n/g, ' '));
+out.dots = await page.evaluate(() => [...document.querySelectorAll('[aria-label="בחירת יום"] i')].filter((i) => i.style.background && i.style.background !== 'transparent').length);
+await page.screenshot({ path: 'shots/nutri-light.png' });
+await page.goto(url + '?hour=22'); await page.waitForTimeout(800); await nav('תזונה'); await page.waitForTimeout(700);
+await page.screenshot({ path: 'shots/nutri-dark.png' });
+await page.getByRole('button', { name: /^יום/ }).first().click().catch(() => {});
+await click('שבוע קודם'); await page.waitForTimeout(300);
+out.prevWeekTitle = await page.locator('h1').first().innerText();
+out.errors = errors;
+console.log(JSON.stringify(out, null, 1)); await browser.close();

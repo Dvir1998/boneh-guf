@@ -3,46 +3,25 @@ import { EditSession } from '../components/EditSession';
 import { CardioHistory } from '../components/CardioLogger';
 import { WeekReportCard } from '../components/WeekCard';
 import { useMemo, useState } from 'react';
-import { LineChart } from '../components/LineChart';
+import { ExerciseProgress, GroupVolume, MonthCalendar, RecordsList, WeekHero } from '../components/ProgressParts';
 import { AchievementsTab } from '../components/AchievementsTab';
 import { BodyTab } from '../components/BodyTab';
 import { Chips, Sheet } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
-import { historyFor } from '../engine/generator';
-import { bestE1rm } from '../engine/progression';
 import { level, totalXP } from '../engine/gamify';
 import { useGameData } from '../lib/game';
 import { cardFor, shareCard } from '../lib/share';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 
 function Strength() {
-  const { sessions, openExercise, removeSession } = useApp();
+  const { sessions, removeSession } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.start - a.start), [sessions]);
   const game = useGameData();
   const lv = game ? level(totalXP(game)) : { n: 1, title: 'מתחיל' };
-
-  const lifts = useMemo(() => {
-    const ids = [...new Set(sessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)))];
-    return ids.map((id) => {
-      const h = historyFor(sessions, id);
-      const dates = sorted.filter((s) => s.exercises.some((e) => e.exerciseId === id && e.sets.some((x) => x.done))).map((s) => s.start);
-      return { id, best: Math.max(...h.map(bestE1rm)), count: h.length, points: h.map((x, i) => ({ x: dates[i], y: bestE1rm(x) })).reverse() };
-    }).sort((a, b) => b.count - a.count);
-  }, [sessions, sorted]);
-
-  const [chart, setChart] = useState<string | null>(null);
-  const shown = lifts.find((l) => l.id === (chart ?? lifts.find((x) => x.count > 1)?.id));
-
-  // workouts per week, last 8 weeks
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const end = Date.now() - i * 7 * 864e5;
-    return sessions.filter((s) => s.start <= end && s.start > end - 7 * 864e5).length;
-  }).reverse();
-  const maxW = Math.max(1, ...weeks);
 
   if (!sessions.length) {
     return (
@@ -58,40 +37,12 @@ function Strength() {
 
   return (
     <div className="space-y-4">
+      <WeekHero sessions={sessions} />
+      <ExerciseProgress sessions={sessions} />
+      <RecordsList sessions={sessions} />
+      <MonthCalendar sessions={sessions} />
+      <GroupVolume sessions={sessions} />
       <WeekReportCard />
-      <section className="card p-4">
-        <div className="section-title">אימונים בשבוע (8 שבועות)</div>
-        <div className="flex items-end gap-2 h-24" dir="ltr">
-          {weeks.map((w, i) => (
-            <div key={i} className="flex-1 flex flex-col items-center gap-1">
-              <span className="text-xs">{w || ''}</span>
-              <div className="w-full rounded-t-lg" style={{ height: `${(w / maxW) * 64 + 2}px`, background: i === 7 ? 'linear-gradient(180deg,#ffd25a,#ff9a0a)' : 'var(--bar-idle)' }} />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card p-4">
-        <div className="section-title">גרף כוח לפי תרגיל</div>
-        <select className="field mb-3" value={shown?.id ?? ''} onChange={(e) => setChart(e.target.value)} aria-label="בחר תרגיל">
-          {lifts.map((l) => <option key={l.id} value={l.id}>{EX_BY_ID[l.id]?.he} ({l.count})</option>)}
-        </select>
-        {shown && shown.points.length > 1
-          ? <LineChart points={shown.points} label={EX_BY_ID[shown.id].track === 'weight' ? 'כוח משוער (1RM, ק״ג)' : 'חזרות מקסימום'} />
-          : <p className="muted text-sm">צריך לפחות 2 אימונים בתרגיל הזה כדי להציג גרף.</p>}
-      </section>
-
-      <section className="card p-4">
-        <div className="section-title">🏅 השיאים שלך</div>
-        <ul className="space-y-1.5 text-sm">
-          {lifts.slice(0, 10).map((l) => (
-            <li key={l.id} className="flex justify-between">
-              <button className="underline-offset-2 hover:underline text-right" onClick={() => openExercise(l.id)}>{EX_BY_ID[l.id]?.he}</button>
-              <span className="ltr font-bold text-amber-300">{EX_BY_ID[l.id]?.track === 'weight' ? (l.best > 0 ? `${Math.round(l.best)} ק״ג` : 'בלי משקל') : `${l.best} חזרות`}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <section className="space-y-2">
         <div className="section-title">היסטוריית אימונים</div>

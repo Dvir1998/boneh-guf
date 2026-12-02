@@ -31,6 +31,8 @@ interface Props {
   onVoice: () => void;
   onHow: (id: string) => void;
   onHome: () => void;
+  /** A personal record was just set — the coach says so. */
+  pr?: boolean;
   missing: boolean;
 }
 
@@ -83,7 +85,7 @@ export function FocusWorkout(p: Props) {
   let pose: Pose = 'encourage', mood = 'c-idle', say = '';
   const seed = done + (step?.ei ?? 0);
   if (!step) { pose = 'celebrate'; mood = 'c-cheer'; say = 'סיימת הכל! 🔥 לחץ סיים.'; }
-  else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line('done', seed); }
+  else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line(p.pr ? 'pr' : 'done', seed); }
   else if (resting && rest) {
     const long = rest.sec >= 90 && left < rest.sec * 0.7;
     pose = long ? 'water' : 'rest'; mood = 'c-idle';

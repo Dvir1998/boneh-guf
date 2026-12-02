@@ -1,7 +1,7 @@
 import { fmtDate } from '../lib/store';
 
 /** Minimal SVG line chart (dates on x, value on y). */
-export function LineChart({ points, label, height = 140 }: { points: { x: number; y: number }[]; label: string; height?: number }) {
+export function LineChart({ points, label, height = 140, prs, unit = '' }: { points: { x: number; y: number }[]; label: string; height?: number; prs?: boolean[]; unit?: string }) {
   if (points.length < 2) return null;
   const W = 320; const H = height; const P = 24;
   const xs = points.map((p) => p.x); const ys = points.map((p) => p.y);
@@ -24,10 +24,12 @@ export function LineChart({ points, label, height = 140 }: { points: { x: number
         <defs><linearGradient id="lc" x1="0" x2="1"><stop offset="0" stopColor="#ff9a0a" /><stop offset="1" style={{ stopColor: 'var(--gold)' }} /></linearGradient></defs>
         <path d={`${d} L${px(last.x)},${H - P} L${px(first.x)},${H - P}Z`} fill="rgba(255,176,32,.12)" />
         <path d={d} fill="none" stroke="url(#lc)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {points.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r="3.5" style={{ fill: 'var(--gold)' }} />)}
+        {points.map((p, i) => prs?.[i]
+          ? <g key={i}><circle cx={px(p.x)} cy={py(p.y)} r="7.5" fill="#FFD45C" stroke="#c97412" strokeWidth="1.5" /><text x={px(p.x)} y={py(p.y) + 3.5} fontSize="9" textAnchor="middle" fill="#5a2d00" fontWeight="900">PR</text></g>
+          : <circle key={i} cx={px(p.x)} cy={py(p.y)} r="3.5" style={{ fill: 'var(--gold)' }} />)}
         <text x={P} y={H - 6} fontSize="10" style={{ fill: 'var(--muted)' }}>{fmtDate(first.x, { day: 'numeric', month: 'numeric' })}</text>
         <text x={W - P} y={H - 6} fontSize="10" style={{ fill: 'var(--muted)' }} textAnchor="end">{fmtDate(last.x, { day: 'numeric', month: 'numeric' })}</text>
-        <text x={px(last.x)} y={py(last.y) - 8} fontSize="11" style={{ fill: 'var(--ink-hi)' }} textAnchor="end" fontWeight="700">{Math.round(last.y)}</text>
+        <text x={px(last.x)} y={py(last.y) - 8} fontSize="11" style={{ fill: 'var(--ink-hi)' }} textAnchor="end" fontWeight="700">{Math.round(last.y).toLocaleString('he-IL')}{unit}</text>
       </svg>
     </figure>
   );
