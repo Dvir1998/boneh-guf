@@ -213,3 +213,8 @@ input { font: inherit; }
 .nutri-fab { position: fixed; left: 18px; bottom: calc(86px + var(--safe-b)); z-index: 35; width: 60px; height: 60px; border-radius: 999px; display: grid; place-items: center;
   background: linear-gradient(180deg, #ffd9b4, #ffb347 45%, #ff9a0a); color: #2a1500; box-shadow: 0 5px 0 #b86400, 0 14px 28px rgba(0, 0, 0, .3); transition: transform .12s; }
 .nutri-fab:active { transform: translateY(4px); box-shadow: 0 1px 0 #b86400; }
+.quick-opt:active { transform: scale(.96); } .quick-opt { transition: transform .12s; }
+.av-opt { transition: transform .15s; box-shadow: 0 0 0 2px var(--border); }
+.av-opt:active { transform: scale(.92); }
+.av-on { box-shadow: 0 0 0 3px #ff9a0a; }
+.avatar-btn { transition: transform .15s; } .avatar-btn:active { transform: scale(.93); }

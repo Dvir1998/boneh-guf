@@ -12,6 +12,7 @@ import { useInstall } from '../lib/install';
 import { targetsFor } from '../lib/nutri';
 import { ReminderSettings } from '../components/ReminderSettings';
 import { Credits } from '../components/Credits';
+import { Avatar, AvatarPicker } from '../components/Avatar';
 import { GoalFields } from '../components/GoalFields';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
@@ -29,6 +30,7 @@ export function Settings() {
   const file = useRef<HTMLInputElement>(null);
   const install = useInstall();
   const theme = useTheme();
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   const [persisted, setPersisted] = useState(false);
   useEffect(() => { getMeta<number>('lastBackup').then(setLastBackup); isPersisted().then(setPersisted); }, []);
@@ -62,7 +64,13 @@ export function Settings() {
 
       <section className="card p-4 space-y-3">
         <div className="section-title">פרופיל</div>
-        <label className="block"><span className="text-sm muted">שם</span><input className="field mt-1" value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <div className="flex items-end gap-3">
+          <button onClick={() => setAvatarOpen(true)} aria-label="החלף תמונת פרופיל" className="rounded-full relative avatar-btn">
+            <Avatar profile={profile ?? p} size={64} ring="var(--cream)" />
+            <span className="absolute -bottom-1 -left-1 w-6 h-6 rounded-full grid place-items-center text-xs chip-on" aria-hidden>✎</span>
+          </button>
+          <label className="block flex-1"><span className="text-sm muted">שם</span><input className="field mt-1" value={p.name} onChange={(e) => set('name', e.target.value)} /></label>
+        </div>
         <div className="grid grid-cols-3 gap-3">
           <NumField label="גיל" value={p.age || undefined} onChange={(v) => set('age', v ?? 0)} />
           <NumField label="גובה" suffix="ס״מ" value={p.heightCm} onChange={(v) => set('heightCm', v ?? 0)} />
@@ -169,6 +177,8 @@ export function Settings() {
         <p className="text-sm muted">בונה גוף · גרסה 5 (שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
+
+      {profile && <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} profile={profile} onSave={(a) => { saveProfile({ ...profile, avatar: a }); setP({ ...p, avatar: a }); }} />}
 
       <Sheet open={reset > 0} onClose={() => setReset(0)} title="איפוס כל הנתונים">
         <p className="mb-4">{reset === 1 ? 'כל האימונים, הפרופיל וההגדרות יימחקו מהטלפון. מומלץ לגבות קודם.' : 'בטוח? אי אפשר לבטל את זה.'}</p>

@@ -40,6 +40,8 @@ export interface Profile {
   trainDays?: number[];
   /** Reminder times "HH:MM". */
   remindAt?: { workout?: string; creatine?: string };
+  /** Profile picture: small JPEG data URL, or "av:<id>" for a built-in avatar. */
+  avatar?: string;
   /** Animated coach shown during workouts. Default follows sex. */
   coach?: 'alon' | 'noa';
   /** Workout screen layout: big focus mode (default) or the classic list. */
@@ -69,6 +71,8 @@ export interface Session {
   end?: number;
   place: Place;
   light?: boolean;
+  /** Rest override for quick workouts (seconds). */
+  restSec?: number;
   exercises: SessionExercise[];
 }
 
@@ -91,6 +95,8 @@ export interface Plan {
   light?: boolean;
   note?: string;
   warmup?: string;
+  /** Quick workout (≤15 min): fixed short rest between sets, in seconds. */
+  quickRest?: number;
 }
 
 export const HOUR = 3_600_000;

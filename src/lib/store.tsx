@@ -80,7 +80,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     async startWorkout(plan, place) {
       const s: Session = {
-        id: uid(), start: Date.now(), place, light: plan.light,
+        id: uid(), start: Date.now(), place, light: plan.light, restSec: plan.quickRest,
         exercises: plan.items.map((it) => ({
           exerciseId: it.exerciseId,
           target: it.target,

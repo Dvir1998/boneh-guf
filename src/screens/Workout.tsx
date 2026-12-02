@@ -143,7 +143,7 @@ export function Workout() {
     const to = nextStep(ns, ei);
     setFocus(to);
     const hop = isSupersetHop(ns, ei, to);
-    const sec = hop ? SUPERSET_GAP_SEC : ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation;
+    const sec = hop ? SUPERSET_GAP_SEC : active.restSec ?? (ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation);
     if (!to) {
       setRest(null);
       if (profile.voice) speak('סיימת את כל הסטים! לחץ סיים.');

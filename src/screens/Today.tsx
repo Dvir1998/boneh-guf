@@ -6,6 +6,7 @@ import { Download, Flame, Repeat, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
 import { MuscleSheet } from '../components/MuscleSheet';
+import { Avatar, AvatarPicker } from '../components/Avatar';
 import { lazy, Suspense } from 'react';
 const Body3D = lazy(() => import('../components/Body3D'));
 /** 3D figure is an experiment: shown only with ?3d in the address (the 2D map is the real thing). */
@@ -15,7 +16,7 @@ import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId, Place } from '../content/types';
 import { getMeta, setMeta } from '../data/db';
-import { alternatives, generateWorkout, targetFor } from '../engine/generator';
+import { alternatives, generateWorkout, MIN_PER_SET_QUICK, targetFor } from '../engine/generator';
 import { LevelCard } from '../components/AchievementsTab';
 import { compatible, groupLabel, MIN_PER_SET_SUPERSET } from '../engine/superset';
 import type { Plan } from '../engine/model';
@@ -87,6 +88,8 @@ export function Today() {
   const [stretch, setStretch] = useState<Region | null>(null);
   const [muscleOpen, setMuscleOpen] = useState<MuscleId | null>(null);
   const [show3d, setShow3d] = useState(false);
+  const [quickPick, setQuickPick] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const install = useInstall();
   const hour = useHour();
   const day = useDay(dayKey());
@@ -144,7 +147,7 @@ export function Today() {
     <div className="space-y-4">
       <SkyHero hour={hour} top={<>
         <div className="flex items-center gap-2">
-          <span className="w-11 h-11 rounded-full grid place-items-center font-extrabold text-lg" style={{ background: '#F6C9B4', color: '#3a1c10', border: '3px solid var(--bg)' }} aria-hidden>{profile.name.trim().charAt(0) || '💪'}</span>
+          <button onClick={() => setAvatarOpen(true)} aria-label="תמונת פרופיל — לחץ להחלפה" className="rounded-full avatar-btn"><Avatar profile={profile} size={46} ring="var(--bg)" /></button>
           {streak > 0 && <span className="rounded-full px-3 py-1.5 text-sm font-bold flex items-center gap-1" style={{ background: night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.75)', color: night ? '#fff' : '#2B211D', backdropFilter: 'blur(6px)' }}>
             <Flame size={15} className="text-orange-400" /> <span className="ltr">{streak}</span> ברצף</span>}
         </div>
@@ -166,7 +169,7 @@ export function Today() {
               ? <ForYouCard kicker="מומלץ להיום" icon="stretch" title="יום קל ומתיחות" tag="● התאוששות" tone="purple" onClick={() => setStretch(tiredRegion)} />
               : <ForYouCard kicker="מומלץ להיום" icon="dumbbell" title={focusHe ? `${focusHe}${place === 'gym' ? ' בחדר כושר' : ' בבית'}` : 'אימון מאוזן'} tag={`● ${minutes}′`} tone="orange"
                   onClick={() => build(true, status.focus)} />}
-            <ForYouCard kicker="אין זמן?" icon="home" title="אימון בית מהיר" tag="● קל · 20′" tone="blue" onClick={() => build(false, undefined, { place: 'home', minutes: 20 })} />
+            <ForYouCard kicker="אין זמן?" icon="home" title="אימון בית מהיר" tag="● 5 · 10 · 15′" tone="blue" onClick={() => setQuickPick(true)} />
             <ForYouCard kicker="טיפ תזונה" icon="egg" green tone="green" onClick={() => setTab('nutrition')}
               title={proteinLeft > 0 ? `חסרים לך ${proteinLeft} ג׳ חלבון` : 'יעד החלבון הושג 💪'} tag={proteinLeft > 0 ? 'רעיונות לארוחה' : 'כל הכבוד'} />
             <ForYouCard kicker="התאוששות" icon="stretch" title={`מתיחות ל${REGION_HE[tiredRegion]}`} tag="● 10 דק׳" tone="purple" onClick={() => setStretch(tiredRegion)} />
@@ -222,7 +225,7 @@ export function Today() {
         </div>
         <div>
           <div className="section-title">כמה זמן יש לך?</div>
-          <Chips value={minutes} onChange={(v) => { setMinutes(v); setPlan(null); }} options={[20, 30, 45, 60, 75].map((m) => ({ v: m, l: <span className="ltr">{m}′</span> }))} />
+          <Chips value={minutes} onChange={(v) => { setMinutes(v); setPlan(null); }} options={[15, 20, 30, 45, 60, 75].map((m) => ({ v: m, l: <span className="ltr">{m}′</span> }))} />
         </div>
         <label className="flex items-center gap-3 rounded-2xl bg-black/20 p-3 cursor-pointer">
           <input type="checkbox" className="w-5 h-5 accent-amber-400" checked={!!profile.supersets}
@@ -274,7 +277,7 @@ export function Today() {
               );
             })}
           </ol>
-          <p className="muted text-sm">⏱ בערך <span className="ltr">{Math.round(plan.items.reduce((a, b) => a + b.sets * (b.group !== undefined ? MIN_PER_SET_SUPERSET : 3), 0))}</span> דקות</p>
+          <p className="muted text-sm">⏱ בערך <span className="ltr">{Math.round(plan.items.reduce((a, b) => a + b.sets * (plan.quickRest ? MIN_PER_SET_QUICK : b.group !== undefined ? MIN_PER_SET_SUPERSET : 3), 0))}</span> דקות{plan.quickRest ? <> · מנוחה <span className="ltr">{plan.quickRest}</span> שנ׳ בין סטים</> : null}</p>
           <button className="btn btn-primary w-full text-lg" onClick={() => startWorkout(plan, place)}>{plan.light ? 'התחל יום קל' : 'יאללה, מתחילים! 💪'}</button>
           {plan.light && <button className="btn btn-ghost w-full" onClick={() => build(true)}>בכל זאת — אימון מלא</button>}
         </section>
@@ -324,6 +327,20 @@ export function Today() {
       <Credits />
 
       <StretchSheet region={stretch} onClose={() => setStretch(null)} />
+      <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} profile={profile} onSave={(a) => saveProfile({ ...profile, avatar: a })} />
+      <Sheet open={quickPick} onClose={() => setQuickPick(false)} title="אימון בית מהיר">
+        <p className="text-sm muted mb-3">סבב קצר בלי ציוד מיוחד: 45 שניות עבודה, 30 שניות מנוחה, ושוב. מתאים לבוקר, להפסקה או ליום עמוס.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {([[5, 'ניצוץ', '2 תרגילים'], [10, 'קצר וחזק', '3 תרגילים'], [15, 'מלא ומהיר', '4 תרגילים']] as const).map(([m, t, d]) => (
+            <button key={m} className="rounded-3xl p-3 flex flex-col items-center gap-1 border-2 well quick-opt" style={{ borderColor: 'var(--border)' }}
+              onClick={() => { setQuickPick(false); build(false, undefined, { place: 'home', minutes: m }); }} aria-label={`אימון של ${m} דקות`}>
+              <span className="text-3xl font-black ltr">{m}′</span>
+              <span className="text-sm font-bold">{t}</span>
+              <span className="text-[11px] muted">{d}</span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
       <MuscleSheet muscle={muscleOpen} place={place} onClose={() => setMuscleOpen(null)} onBuild={(m) => { setMuscleOpen(null); setShow3d(false); build(true, [m]); }} />
       {show3d && (
         <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-black/70 text-white" role="status">טוען תלת־ממד…</div>}>

@@ -7,6 +7,10 @@ import { consecutiveDays, readiness, weeklySets } from './recovery';
 import { MIN_PER_SET_SUPERSET, pairSupersets } from './superset';
 
 export const MIN_PER_SET = 3;
+/** Quick workouts (≤15 min) run as a circuit: ~45 s of work + 30 s rest per set. */
+export const MIN_PER_SET_QUICK = 1.25;
+export const QUICK_REST_SEC = 30;
+export const isQuick = (minutes: number) => minutes <= 15;
 /** Easier versions that only beginners should get by default. */
 const REGRESSIONS = ['pullupNegative', 'bandAssistedPullup'];
 
@@ -89,7 +93,9 @@ export function generateWorkout(input: GenInput): Plan {
   const ready = readiness(sessions, now);
   const weekly = weeklySets(sessions, now);
   const pool = available(place, profile);
-  const budget = Math.max(3, Math.floor(minutes / (input.supersets ? MIN_PER_SET_SUPERSET : MIN_PER_SET)));
+  const quick = isQuick(minutes);
+  const budget = quick ? Math.max(4, Math.floor(minutes / MIN_PER_SET_QUICK))
+    : Math.max(3, Math.floor(minutes / (input.supersets ? MIN_PER_SET_SUPERSET : MIN_PER_SET)));
 
   // Recently used exercises get a variety penalty.
   const recent = [...sessions].sort((a, b) => b.start - a.start).slice(0, 2)
@@ -118,13 +124,13 @@ export function generateWorkout(input: GenInput): Plan {
   }).filter((x) => input.only || ready[x.m] >= 0.5)
     .sort((a, b) => b.score - a.score);
 
-  const count = Math.max(1, Math.min(4, Math.round(budget / 5), scored.length));
+  const count = Math.max(1, Math.min(4, quick ? Math.max(2, Math.round(budget / 3)) : Math.round(budget / 5), scored.length));
   const chosen = input.only ? scored.slice(0, Math.min(scored.length, 4)) : balanced(scored, count, budget);
 
   const items: PlanItem[] = [];
   const used = new Set<string>();
   let left = budget;
-  const per = Math.max(2, Math.floor(budget / Math.max(1, chosen.length)));
+  const per = Math.max(2, (quick ? Math.ceil : Math.floor)(budget / Math.max(1, chosen.length)));
 
   for (const { m } of chosen) {
     if (left < 2) break;
@@ -157,6 +163,15 @@ export function generateWorkout(input: GenInput): Plan {
   }
 
   items.sort((a, b) => (EX_BY_ID[a.exerciseId].kind === 'compound' ? 0 : 1) - (EX_BY_ID[b.exerciseId].kind === 'compound' ? 0 : 1));
+
+  if (quick) {
+    return {
+      quickRest: QUICK_REST_SEC,
+      warmup: 'חימום קצר: 30 שניות סיבובי ידיים וכתפיים ו־10 סקוואטים קלים, ומתחילים. מנוחה של 30 שניות בין סטים.',
+      focus: chosen.filter(({ m }) => items.some((it) => EX_BY_ID[it.exerciseId].primary.includes(m))).map(({ m }) => ({ muscle: m, reason: `אימון מהיר · מוכנות ${pct(ready[m])}` })),
+      items,
+    };
+  }
 
   return {
     warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סטי החימום שמופיעים ליד התרגיל הכבד הראשון.'

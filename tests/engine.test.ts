@@ -202,3 +202,24 @@ describe('progressions', () => {
     }
   });
 });
+
+describe('quick workouts (5/10/15 min)', async () => {
+  const { generateWorkout, QUICK_REST_SEC } = await import('../src/engine/generator');
+  const profile = { name: 'x', age: 28, heightCm: 165, weightKg: 65, experience: 'intermediate', homeEquip: ['bodyweight', 'dumbbells', 'chair'], dumbbells: [5, 10], gymEquip: [], known: {}, favorites: [], restSec: { compound: 120, isolation: 75 } } as never;
+  for (const [min, lo, hi] of [[5, 4, 4], [10, 7, 8], [15, 10, 12]] as const) {
+    it(`${min} minutes → ${lo}–${hi} sets, at least 2 exercises, 30 s rest`, () => {
+      const p = generateWorkout({ place: 'home', minutes: min, profile, sessions: [], now: Date.now(), force: true });
+      const sets = p.items.reduce((a, b) => a + b.sets, 0);
+      expect(sets).toBeGreaterThanOrEqual(lo);
+      expect(sets).toBeLessThanOrEqual(hi);
+      expect(p.items.length).toBeGreaterThanOrEqual(2);
+      expect(p.quickRest).toBe(QUICK_REST_SEC);
+      // time estimate: sets × (45 s work + 30 s rest) fits the budget
+      expect((sets * 75) / 60).toBeLessThanOrEqual(min + 0.01);
+    });
+  }
+  it('20+ minutes stay a normal workout', () => {
+    const p = generateWorkout({ place: 'home', minutes: 20, profile, sessions: [], now: Date.now(), force: true });
+    expect(p.quickRest).toBeUndefined();
+  });
+});
