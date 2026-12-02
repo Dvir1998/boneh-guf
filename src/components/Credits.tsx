@@ -1,4 +1,4 @@
-import { MessageCircle, Phone } from 'lucide-react';
+import { Globe, MessageCircle, Mic, Phone, Users } from 'lucide-react';
 
 type IconProps = { size?: number };
 const Instagram = ({ size = 22 }: IconProps) => (
@@ -6,6 +6,9 @@ const Instagram = ({ size = 22 }: IconProps) => (
 );
 const Youtube = ({ size = 22 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8ZM10 15.2V8.8l5.2 3.2Z" /></svg>
+);
+const Facebook = ({ size = 22 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1Z" /></svg>
 );
 const Linkedin = ({ size = 22 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.5h4V21H3Zm7 0h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.2c0-1.2 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4Z" /></svg>
@@ -36,13 +39,24 @@ const PHONE = '972585777177';
 const WA_TEXT = 'היי דביר, הגעתי מאפליקציית בונה גוף 💪';
 const NAIM_URL = 'https://www.naim.org.il/';
 
-/** Dvir's links — the ones he gave (Instagram @dvir.ai is current). */
-const LINKS: { label: string; sub: string; href: string; Icon: (p: IconProps) => ReactNode; color: string }[] = [
-  { label: 'אינסטגרם', sub: '@dvir.ai', href: 'https://www.instagram.com/dvir.ai/', Icon: Instagram, color: '#e1306c' },
-  { label: 'ערוץ הוואטסאפ', sub: 'עדכוני AI בעברית', href: 'https://whatsapp.com/channel/0029VajI87m84Om3cCnfPX1P', Icon: MessageCircle, color: '#25d366' },
-  { label: 'קבוצת הוואטסאפ', sub: 'קהילת כלי AI', href: 'https://chat.whatsapp.com/GcxJ95c0yljAOEzBrCnum0', Icon: MessageCircle, color: '#25d366' },
-  { label: 'יוטיוב', sub: 'סרטונים והדרכות', href: 'https://youtube.com/@user-qr6xr4lg1j', Icon: Youtube, color: '#ff0033' },
-  { label: 'לינקדאין', sub: 'דביר ביטון', href: 'https://www.linkedin.com/in/dvir-biton-0a62b6240', Icon: Linkedin, color: '#0a66c2' },
+/** Dvir's links — checked Dec 2026 against dvirbiton.netlify.app and his public profiles; he confirmed both Instagram accounts. */
+type LinkItem = { label: string; sub: string; href: string; Icon: (p: IconProps) => ReactNode; color: string; handle?: boolean };
+const LINK_GROUPS: { title: string; items: LinkItem[] }[] = [
+  { title: 'האתר והקהילה', items: [
+    { label: 'האתר שלי', sub: 'הרצאות, ליווי אישי, מדריכים ועדכוני AI', href: 'https://dvirbiton.netlify.app/', Icon: Globe, color: '#d4a853' },
+    { label: 'קהילת הוואטסאפ', sub: 'מעל 5,000 חברים · עדכוני AI בעברית', href: 'https://chat.whatsapp.com/KuDn3E6xwnsHpzD15rI0pW', Icon: Users, color: '#25d366' },
+    { label: 'ערוץ הוואטסאפ', sub: 'עדכונים קצרים על כלי AI', href: 'https://whatsapp.com/channel/0029VajI87m84Om3cCnfPX1P', Icon: MessageCircle, color: '#25d366' },
+  ] },
+  { title: 'רשתות', items: [
+    { label: 'אינסטגרם', sub: '@dvir.ai', href: 'https://www.instagram.com/dvir.ai/', Icon: Instagram, color: '#e1306c', handle: true },
+    { label: 'אינסטגרם', sub: '@dvir_ai', href: 'https://www.instagram.com/dvir_ai/', Icon: Instagram, color: '#e1306c', handle: true },
+    { label: 'יוטיוב', sub: 'דביר ExplAIn · מדריכים בעברית', href: 'https://www.youtube.com/@dvirai', Icon: Youtube, color: '#ff0033' },
+    { label: 'לינקדאין', sub: 'דביר ביטון', href: 'https://www.linkedin.com/in/dvir-biton-0a62b6240', Icon: Linkedin, color: '#0a66c2' },
+    { label: 'פייסבוק', sub: 'Dvir Biton', href: 'https://www.facebook.com/dvir770/', Icon: Facebook, color: '#1877f2' },
+  ] },
+  { title: 'שמעו אותי', items: [
+    { label: 'פודקאסט "פשוט AI"', sub: 'פרק 157 איתי: דפדפני בינה מלאכותית', href: 'https://castbox.fm/channel/%D7%A4%D7%A9%D7%95%D7%98-AI-id5367984', Icon: Mic, color: '#a78bfa' },
+  ] },
 ];
 
 /** "About the creator" — links and contact (WhatsApp + call). */
@@ -56,17 +70,22 @@ function DvirSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           <a className="btn btn-primary !min-h-[52px]" href={`https://wa.me/${PHONE}?text=${encodeURIComponent(WA_TEXT)}`} target="_blank" rel="noreferrer"><MessageCircle size={20} /> וואטסאפ</a>
           <a className="btn btn-ghost !min-h-[52px]" href={`tel:+${PHONE}`}><Phone size={20} /> התקשר</a>
         </div>
-        <ul className="space-y-2 text-right">
-          {LINKS.map(({ label, sub, href, Icon, color }) => (
-            <li key={href}>
-              <a className="card flex items-center gap-3 p-3 min-h-[56px]" href={href} target="_blank" rel="noreferrer">
-                <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0" style={{ background: `${color}22`, color }}><Icon size={22} /></span>
-                <span className="flex-1"><b>{label}</b><br /><span className="text-xs muted ltr">{sub}</span></span>
-                <span className="muted" aria-hidden>←</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        {LINK_GROUPS.map((g) => (
+          <section key={g.title} className="text-right space-y-2">
+            <h3 className="text-sm font-extrabold muted">{g.title}</h3>
+            <ul className="space-y-2">
+              {g.items.map(({ label, sub, href, Icon, color, handle }) => (
+                <li key={href}>
+                  <a className="card flex items-center gap-3 p-3 min-h-[56px]" href={href} target="_blank" rel="noreferrer">
+                    <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0" style={{ background: `${color}22`, color }}><Icon size={22} /></span>
+                    <span className="flex-1 min-w-0"><b>{label}</b><br /><span className={`text-xs muted ${handle ? 'ltr' : ''}`}>{sub}</span></span>
+                    <span className="muted" aria-hidden>←</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </Sheet>
   );
