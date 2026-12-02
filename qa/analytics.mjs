@@ -1,0 +1,35 @@
+import { chromium, devices } from 'playwright';
+import fs from 'fs'; import path from 'path';
+const root = path.resolve('docs');
+const types = { '.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2' };
+const b = await chromium.launch();
+const ctx = await b.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+const page = await ctx.newPage();
+await page.route('https://dvir1998.github.io/**', (r) => {
+  let p = new URL(r.request().url()).pathname.replace(/^\/boneh-guf\/?/, '');
+  if (!p) p = 'index.html';
+  const f = path.join(root, p);
+  if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+  r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': types[path.extname(f)] || 'application/octet-stream' } });
+});
+let scriptLoaded = false;
+await page.route('https://gc.zgo.at/count.js', (r) => { scriptLoaded = true; r.fulfill({ status: 200, headers:{'content-type':'text/javascript'}, body: `window.__gc=[{path:location.pathname,ref:new URLSearchParams(location.search).get('ref')}];window.goatcounter=Object.assign(window.goatcounter||{}, {count:function(v){window.__gc.push(v)}});` }); });
+await page.goto('https://dvir1998.github.io/boneh-guf/?ref=ig');
+const click = (t) => page.getByRole('button', { name: t }).first().click();
+await page.waitForTimeout(800);
+await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await click('המשך');
+await page.getByRole('button', { name: '5', exact: true }).click(); await click('המשך');
+await click('המשך'); await click('יאללה, מתחילים');
+await page.waitForTimeout(500);
+await click('🏠 בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400);
+await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400);
+await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300);
+await page.getByRole('button', { name: 'סמן סט 1 כבוצע' }).first().click(); await page.waitForTimeout(200);
+await page.getByRole('button', { name: 'סיים אימון 🏁' }).click(); await page.waitForTimeout(500);
+{ const y = page.getByRole('button', { name: 'כן, סיים ושמור' }); if (await y.count()) { await y.click(); await page.waitForTimeout(600); } }
+const calls = await page.evaluate(() => window.__gc);
+console.log('script loaded:', scriptLoaded);
+console.log(JSON.stringify(calls));
+await page.screenshot({ path: '/tmp/qa-analytics.png' });
+await b.close();

@@ -1,3 +1,4 @@
+import { track } from './analytics';
 import { syncGymPreset } from './gym';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EX_BY_ID } from '../content/exercises';
@@ -91,6 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await data.saveActive(s);
       setActive(s);
       setTab('workout');
+      track('workout-start');
+      if (plan.quickRest) track('quick-workout');
     },
     async updateActive(s) {
       setActive(s);
@@ -112,6 +115,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await data.clearActive();
       setSessions((x) => [...x, session]);
       setActive(null);
+      track('workout-finish');
       const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
       const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.weight ?? 0) * x.reps, 0), 0);
       return { session, sets, volume, prs, minutes: Math.max(1, Math.round((session.end! - session.start) / 60000)) };

@@ -14,6 +14,9 @@ import '@fontsource/rubik/latin-700.css';
 import '@fontsource/rubik/latin-800.css';
 import '@fontsource/rubik/latin-900.css';
 import './index.css';
+import { initAnalytics } from './lib/analytics';
+
+initAnalytics();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
