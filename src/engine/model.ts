@@ -1,4 +1,5 @@
 import type { Equip, MachineId, Place } from '../content/types';
+import type { Goal } from './nutrition';
 
 export interface Profile {
   name: string;
@@ -27,6 +28,16 @@ export interface Profile {
   supersets?: boolean;
   /** Hebrew voice coach during workouts. */
   voice?: boolean;
+  /** Body goal — drives calorie targets and the weekly check-in. Default bulk. */
+  goal?: Goal;
+  /** Optional target body weight in kg. */
+  targetKg?: number;
+  /** Personal notes per exercise id (seat height, grip, pin…). */
+  notes?: Record<string, string>;
+  /** Weekdays (0=Sunday) the user plans to train — for the week view and reminders. */
+  trainDays?: number[];
+  /** Reminder times "HH:MM". */
+  remindAt?: { workout?: string; creatine?: string };
 }
 
 export interface SetLog {

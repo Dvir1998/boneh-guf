@@ -31,6 +31,8 @@ interface AppState {
   finishWorkout: () => Promise<FinishSummary | null>;
   discardWorkout: () => Promise<void>;
   removeSession: (id: string) => Promise<void>;
+  /** Save edits to a finished workout (fix a typo in weight/reps, remove a set). */
+  updateSession: (s: Session) => Promise<void>;
   reload: () => Promise<void>;
 }
 
@@ -118,6 +120,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async removeSession(id) {
       await data.deleteSession(id);
       setSessions((x) => x.filter((s) => s.id !== id));
+    },
+    async updateSession(s) {
+      const clean = { ...s, exercises: s.exercises.filter((e) => e.sets.length > 0) };
+      if (!clean.exercises.length) { await data.deleteSession(s.id); setSessions((x) => x.filter((y) => y.id !== s.id)); return; }
+      await data.saveSession(clean);
+      setSessions((x) => x.map((y) => (y.id === s.id ? clean : y)));
     },
   };
 

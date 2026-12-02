@@ -33,6 +33,8 @@ export type Pose = 'front' | 'side' | 'back';
 /** Progress photo — stored as a compressed JPEG data URL so it lives on the phone and travels with backups. */
 export interface ProgressPhoto { id: string; date: string; pose: Pose; dataUrl: string }
 export interface WaterEntry { date: string; ml: number }
+/** One cardio block (treadmill, bike…). kcal is an estimate from METs × body weight. */
+export interface CardioEntry { id: string; date: string; at: number; kind: string; minutes: number; level: 1 | 2 | 3; kcal: number }
 
 class AppDB extends Dexie {
   kv!: Table<KV, string>;
@@ -45,6 +47,7 @@ class AppDB extends Dexie {
   measures!: Table<Measure, string>;
   photos!: Table<ProgressPhoto, string>;
   water!: Table<WaterEntry, string>;
+  cardio!: Table<CardioEntry, string>;
   constructor() {
     super('boneh-guf');
     this.version(1).stores({ kv: 'key', sessions: 'id, start' });
@@ -56,6 +59,11 @@ class AppDB extends Dexie {
       kv: 'key', sessions: 'id, start',
       food: 'id, date', myFoods: 'id, barcode', savedMeals: 'id', weights: 'date', creatine: 'date',
       measures: 'date', photos: 'id, date', water: 'date',
+    });
+    this.version(4).stores({
+      kv: 'key', sessions: 'id, start',
+      food: 'id, date', myFoods: 'id, barcode', savedMeals: 'id', weights: 'date', creatine: 'date',
+      measures: 'date', photos: 'id, date', water: 'date', cardio: 'id, date',
     });
   }
 }

@@ -57,6 +57,33 @@ export function alternatives(exId: string, place: Place, p: Profile, exclude: st
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+/** Movement families: every regular workout should touch each one that is recovered. */
+export const FAMILY: Partial<Record<MuscleId, 'push' | 'pull' | 'legs'>> = {
+  chest: 'push', frontDelt: 'push', triceps: 'push',
+  lats: 'pull', upperBack: 'pull', rearDelt: 'pull', biceps: 'pull',
+  quads: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs',
+};
+
+type Scored = { m: MuscleId; need: number; score: number };
+
+/**
+ * Pick the muscles for a regular workout: first one anchor per family (push, pull, legs —
+ * a big muscle when possible), then fill any remaining slots by score. The "wide" priority
+ * still decides the order and the extra slots, but it can no longer crowd out a family.
+ * Short workouts (under ~27 min of sets) anchor only the two most needed families.
+ */
+function balanced(scored: Scored[], count: number, budget: number): Scored[] {
+  const slots = Math.max(Math.min(2, scored.length), count);
+  const anchorScore = (x: Scored) => x.score * (MUSCLES[x.m].big ? 1.3 : 1);
+  const anchors = (['push', 'pull', 'legs'] as const)
+    .map((f) => scored.filter((x) => FAMILY[x.m] === f).sort((a, b) => anchorScore(b) - anchorScore(a))[0])
+    .filter((x): x is Scored => !!x)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.min(budget >= 9 ? 3 : 2, slots + 1));
+  const rest = scored.filter((x) => !anchors.includes(x));
+  return [...anchors, ...rest].slice(0, Math.max(slots, anchors.length)).sort((a, b) => b.score - a.score);
+}
+
 export function generateWorkout(input: GenInput): Plan {
   const { place, minutes, profile, sessions, now } = input;
   const ready = readiness(sessions, now);
@@ -92,7 +119,7 @@ export function generateWorkout(input: GenInput): Plan {
     .sort((a, b) => b.score - a.score);
 
   const count = Math.max(1, Math.min(4, Math.round(budget / 5), scored.length));
-  const chosen = scored.slice(0, input.only ? Math.min(scored.length, 4) : Math.max(Math.min(2, scored.length), count));
+  const chosen = input.only ? scored.slice(0, Math.min(scored.length, 4)) : balanced(scored, count, budget);
 
   const items: PlanItem[] = [];
   const used = new Set<string>();
@@ -129,7 +156,7 @@ export function generateWorkout(input: GenInput): Plan {
   items.sort((a, b) => (EX_BY_ID[a.exerciseId].kind === 'compound' ? 0 : 1) - (EX_BY_ID[b.exerciseId].kind === 'compound' ? 0 : 1));
 
   return {
-    warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סט קל ראשון בכל תרגיל מורכב.' : undefined,
+    warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סטי החימום שמופיעים ליד התרגיל הכבד הראשון.' : undefined,
     focus: chosen.filter(({ m }) => items.some((it) => EX_BY_ID[it.exerciseId].primary.includes(m))).map(({ m, need }) => ({
       muscle: m,
       reason: `${need > 0 ? `חסרים ${Math.round(need)} סטים השבוע` : 'השלמת את היעד השבועי'} · מוכנות ${pct(ready[m])}`,

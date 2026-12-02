@@ -11,7 +11,14 @@ export interface NutriProfile {
   proteinPerKg: number;
   /** Manual adjustment on top of TDEE + surplus, accepted from weekly check-ins. */
   kcalAdjust: number;
+  /** Bulk (default), maintain or cut. */
+  goal?: Goal;
 }
+
+export type Goal = 'bulk' | 'maintain' | 'cut';
+export const GOAL_HE: Record<Goal, string> = { bulk: 'מסה (לגדול)', maintain: 'שמירה', cut: 'חיטוב (להוריד שומן)' };
+/** Daily kcal offset from maintenance per goal. */
+export const GOAL_KCAL: Record<Goal, number> = { bulk: 300, maintain: 0, cut: -400 };
 
 export const ACTIVITY = 1.6;
 export const SURPLUS = 300;
@@ -19,12 +26,17 @@ export const FAT_PER_KG = 0.9;
 /** Target gain range in kg/week (≈ lean bulk). */
 export const GAIN_RANGE: [number, number] = [0.15, 0.3];
 
+/** Healthy weekly weight change (kg/week) for each goal. */
+export function rateRange(goal: Goal = 'bulk'): [number, number] {
+  return goal === 'cut' ? [-0.7, -0.25] : goal === 'maintain' ? [-0.2, 0.2] : GAIN_RANGE;
+}
+
 export function bmr(p: Pick<NutriProfile, 'sex' | 'age' | 'heightCm' | 'weightKg'>): number {
   return 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
 }
 
 export function targets(p: NutriProfile): Macros {
-  const kcal = Math.round((bmr(p) * ACTIVITY + SURPLUS + p.kcalAdjust) / 10) * 10;
+  const kcal = Math.round((bmr(p) * ACTIVITY + GOAL_KCAL[p.goal ?? 'bulk'] + p.kcalAdjust) / 10) * 10;
   const protein = Math.round(p.weightKg * p.proteinPerKg);
   const fat = Math.round(p.weightKg * FAT_PER_KG);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
@@ -74,13 +86,33 @@ export function weeklyRate(entries: WeightEntry[], now = Date.now()): number | n
 
 export interface Suggestion { delta: number; text: string }
 
-/** Weekly check: suggest a calorie change (user approves) based on the gain rate. */
-export function suggestAdjust(rate: number | null): Suggestion | null {
+/** Weekly check: suggest a calorie change (user approves) based on the weight trend and the goal. */
+export function suggestAdjust(rate: number | null, goal: Goal = 'bulk'): Suggestion | null {
   if (rate === null) return null;
-  const [lo, hi] = GAIN_RANGE;
-  if (rate < lo) return { delta: rate < 0 ? 200 : 150, text: `עלית ${rate >= 0 ? rate : 0} ק״ג בשבוע — פחות מהיעד (${lo}–${hi}). כדי לגדול צריך עוד קצת אוכל.` };
-  if (rate > hi + 0.1) return { delta: -100, text: `עלית ${rate} ק״ג בשבוע — מהר מהיעד, חלק מזה שומן. מורידים מעט.` };
+  const [lo, hi] = rateRange(goal);
+  const r = `${rate > 0 ? '+' : ''}${rate}`;
+  if (goal === 'bulk') {
+    if (rate < lo) return { delta: rate < 0 ? 200 : 150, text: `עלית ${rate >= 0 ? rate : 0} ק״ג בשבוע — פחות מהיעד (${lo}–${hi}). כדי לגדול צריך עוד קצת אוכל.` };
+    if (rate > hi + 0.1) return { delta: -100, text: `עלית ${rate} ק״ג בשבוע — מהר מהיעד, חלק מזה שומן. מורידים מעט.` };
+    return null;
+  }
+  if (goal === 'maintain') {
+    if (rate > hi) return { delta: -150, text: `המשקל עלה ${r} ק״ג בשבוע — במטרת שמירה מורידים מעט.` };
+    if (rate < lo) return { delta: 150, text: `המשקל ירד ${r} ק״ג בשבוע — במטרת שמירה מוסיפים מעט.` };
+    return null;
+  }
+  // cut
+  if (rate > hi) return { delta: rate >= 0 ? -200 : -150, text: `קצב ${r} ק״ג בשבוע — לאט מהיעד (${lo} עד ${hi}). כדי לרדת בשומן מורידים עוד קצת.` };
+  if (rate < lo - 0.2) return { delta: 150, text: `ירדת ${r} ק״ג בשבוע — מהר מדי, ככה מאבדים גם שריר. מוסיפים מעט.` };
   return null;
+}
+
+/** Whole weeks until the target weight at the current weekly rate; null if moving the wrong way/not at all. */
+export function weeksToTarget(current: number, target: number, rate: number | null): number | null {
+  const diff = target - current;
+  if (Math.abs(diff) < 0.3) return 0;
+  if (!rate || Math.sign(rate) !== Math.sign(diff)) return null;
+  return Math.ceil(diff / rate);
 }
 
 /** Consecutive days (ending today or yesterday) that appear in `days`. */

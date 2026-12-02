@@ -1,9 +1,12 @@
 import { Check, Info, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ExerciseNote } from '../components/ExerciseNote';
+import { CardioLogger } from '../components/CardioLogger';
 import { Confetti, ExImage, Sheet, Title3D } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
 import { alternatives, available, historyFor, targetFor } from '../engine/generator';
+import { warmupSets } from '../engine/warmup';
 import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue, tenLeftCue } from '../engine/cues';
 import type { Session, SetLog } from '../engine/model';
 import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
@@ -118,6 +121,7 @@ export function Workout() {
   const [summary, setSummary] = useState<FinishSummary | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [cardio, setCardio] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
 
   const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
@@ -256,6 +260,17 @@ export function Workout() {
               {e.target && <div>🎯 היעד: <b>{targetText(e.target, ex.track)}</b></div>}
               {e.target?.note && <div className="text-amber-300">{e.target.note}</div>}
             </div>
+            {(() => {
+              const firstForMuscle = active.exercises.findIndex((x) => EX_BY_ID[x.exerciseId]?.primary[0] === ex.primary[0]) === ei;
+              const warm = firstForMuscle && !e.sets.some((x) => x.done) ? warmupSets(e.sets[0]?.weight ?? e.target?.weight, ex) : [];
+              return warm.length > 0 && (
+                <div className="text-sm mb-2 rounded-xl bg-orange-500/10 border border-orange-400/30 px-3 py-2">
+                  🔥 חימום לפני (לא נספר): <span className="ltr font-bold">{warm.map((w) => `${fmtKg(w.weight)}×${w.reps}`).join(' · ')}</span>
+                  <div className="text-xs muted">מנוחה קצרה (‎30–60 שנ׳) בין סטי החימום, ואז לסט הראשון.</div>
+                </div>
+              );
+            })()}
+            <div className="mb-2"><ExerciseNote key={e.exerciseId} exerciseId={e.exerciseId} /></div>
 
             <div className="grid gap-2" style={{ gridTemplateColumns: ex.track === 'weight' ? '2rem 1fr 1fr 3.25rem' : '2rem 1fr 3.25rem' }}>
               <span className="text-xs muted self-end">סט</span>
@@ -303,7 +318,11 @@ export function Workout() {
         );
       })}
 
-      <button className="btn btn-ghost w-full" onClick={() => setAdding(true)}><Plus size={18} /> הוסף תרגיל</button>
+      <div className="flex gap-2">
+        <button className="btn btn-ghost flex-1" onClick={() => setAdding(true)}><Plus size={18} /> הוסף תרגיל</button>
+        <button className="btn btn-ghost flex-1" onClick={() => setCardio(true)}>🏃 הוסף אירובי</button>
+      </div>
+      <CardioLogger open={cardio} onClose={() => setCardio(false)} />
       <button className="btn btn-primary w-full text-lg" onClick={() => finish()}>סיים אימון 🏁</button>
       <button className="btn btn-danger w-full" onClick={() => setConfirmEnd(true)}>בטל אימון</button>
 
@@ -346,7 +365,7 @@ export function Workout() {
       </Sheet>
 
       <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="לבטל את האימון?">
-        <p className="mb-4">{doneCount ? 'הסטים שסימנת לא יישמרו.' : 'עוד לא סימנת אף סט — אין מה לשמור.'}</p>
+        <p className="mb-4">{doneCount ? 'הסטים שסימנת לא יישמרו.' : 'עוד לא סימנת אף סט — אין מה לשמור.'} אירובי שרשמת נשמר בכל מקרה.</p>
         <div className="flex gap-2">
           <button className="btn btn-danger flex-1" onClick={() => { setConfirmEnd(false); discardWorkout(); }}>כן, בטל</button>
           <button className="btn btn-ghost flex-1" onClick={() => setConfirmEnd(false)}>המשך להתאמן</button>

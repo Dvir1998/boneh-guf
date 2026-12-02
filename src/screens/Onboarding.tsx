@@ -7,6 +7,7 @@ import { Chips, Fireflies, NumField, Title3D } from '../components/ui';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
+import { GoalFields } from '../components/GoalFields';
 
 export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair'];
 export const GYM_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable', 'kettlebell'];
@@ -74,6 +75,7 @@ export function Onboarding() {
               { v: 'beginner', l: 'מתחיל (פחות משנה)' }, { v: 'intermediate', l: 'בינוני (1–3 שנים)' }, { v: 'advanced', l: 'מתקדם' },
             ]} />
           </div>
+          <GoalFields p={p} set={set} />
         </div>
       ),
     },

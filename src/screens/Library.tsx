@@ -1,3 +1,4 @@
+import { ExerciseNote } from '../components/ExerciseNote';
 import { PlayCircle, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BodyMap } from '../components/BodyMap';
@@ -79,6 +80,7 @@ export function ExerciseView() {
           <button className={`chip ${fav ? 'chip-on' : ''}`} onClick={toggleFav} aria-pressed={fav}><Star size={16} className="inline -mt-0.5" /> {fav ? 'במועדפים' : 'הוסף למועדפים'}</button>
           {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
         </div>
+        <ExerciseNote key={ex.id} exerciseId={ex.id} />
         {ex.machine && (
           <section className="rounded-2xl bg-black/25 p-3">
             <div className="font-bold mb-2">📍 {MACHINES[ex.machine].he}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>

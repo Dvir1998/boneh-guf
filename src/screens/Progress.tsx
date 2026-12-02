@@ -1,4 +1,7 @@
-import { ChevronDown, Share2, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Share2, Trash2 } from 'lucide-react';
+import { EditSession } from '../components/EditSession';
+import { CardioHistory } from '../components/CardioLogger';
+import { WeekReportCard } from '../components/WeekCard';
 import { useMemo, useState } from 'react';
 import { LineChart } from '../components/LineChart';
 import { AchievementsTab } from '../components/AchievementsTab';
@@ -17,6 +20,7 @@ function Strength() {
   const { sessions, openExercise, removeSession } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const [del, setDel] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.start - a.start), [sessions]);
   const game = useGameData();
   const lv = game ? level(totalXP(game)) : { n: 1, title: 'מתחיל' };
@@ -42,16 +46,19 @@ function Strength() {
 
   if (!sessions.length) {
     return (
+      <div className="space-y-4"><WeekReportCard /><CardioHistory />
       <div className="card p-6 text-center">
         <div className="text-5xl mb-3">📈</div>
         <h1 className="text-xl font-extrabold mb-2">ההתקדמות שלך תופיע כאן</h1>
         <p className="muted">אחרי האימון הראשון תראה כאן גרפים של כוח, היסטוריה ושיאים.</p>
+      </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      <WeekReportCard />
       <section className="card p-4">
         <div className="section-title">אימונים בשבוע (8 שבועות)</div>
         <div className="flex items-end gap-2 h-24" dir="ltr">
@@ -111,8 +118,9 @@ function Strength() {
                     </div>
                   ))}
                   <div className="flex gap-2 mt-2">
-                    <button className="btn btn-ghost !min-h-0 !py-1.5 text-sm" onClick={() => shareCard(cardFor(s, [], lv))}><Share2 size={14} /> שתף</button>
-                    <button className="btn btn-danger !min-h-0 !py-1.5 text-sm" onClick={() => setDel(s.id)}><Trash2 size={14} /> מחק אימון</button>
+                    <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={() => setEditing(s.id)}><Pencil size={14} /> ערוך</button>
+                    <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={() => shareCard(cardFor(s, [], lv))}><Share2 size={14} /> שתף</button>
+                    <button className="btn btn-danger !min-h-[40px] !py-1.5 text-sm" onClick={() => setDel(s.id)}><Trash2 size={14} /> מחק אימון</button>
                   </div>
                 </div>
               )}
@@ -120,6 +128,10 @@ function Strength() {
           );
         })}
       </section>
+
+      <CardioHistory />
+
+      <EditSession session={sorted.find((x) => x.id === editing) ?? null} onClose={() => setEditing(null)} />
 
       <Sheet open={!!del} onClose={() => setDel(null)} title="למחוק את האימון?">
         <p className="mb-4">האימון יימחק מההיסטוריה ולא ניתן לשחזר אותו (אלא מגיבוי).</p>

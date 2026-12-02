@@ -5,7 +5,7 @@ import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
 import { Sheet } from '../components/ui';
 import { db, type MealId } from '../data/db';
-import { dayKey, GLASS_ML, movingAvg, portion, streak, suggestAdjust, waterTarget, weeklyRate } from '../engine/nutrition';
+import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate, weeksToTarget } from '../engine/nutrition';
 import { FOOD_BY_ID } from '../content/foods';
 import { ideaMacros, MEAL_IDEAS } from '../content/meals';
 import { addEntry, MEALS, mealNow, r0, r1, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
@@ -79,7 +79,13 @@ export function Nutrition() {
   const leftP = Math.max(0, t.p - total.p);
 
   const rate = weeklyRate(weights);
-  const sugg = suggestAdjust(rate);
+  const goal = profile.goal ?? 'bulk';
+  const [rLo, rHi] = rateRange(goal);
+  const sugg = suggestAdjust(rate, goal);
+  const tgtKg = profile.targetKg && profile.targetKg > 30 ? profile.targetKg : null;
+  const curKg = movingAvg(weights).slice(-1)[0]?.avg ?? profile.weightKg;
+  const eta = tgtKg ? weeksToTarget(curKg, tgtKg, rate) : null;
+  const sgn = (x: number) => `${x > 0 ? '+' : ''}${x}`;
   const showSugg = sugg && (!profile.lastCheckin || Date.now() - profile.lastCheckin > 6 * 864e5);
   const trend = movingAvg(weights).slice(-30).map((x) => ({ x: new Date(`${x.date}T12:00:00`).getTime(), y: x.avg }));
   const todayW = weights.find((x) => x.date === date);
@@ -195,7 +201,12 @@ export function Nutrition() {
         </div>
         <p className="text-xs muted">הכי מדויק: בבוקר, אחרי שירותים ולפני אוכל. המשקל קופץ מיום ליום — מסתכלים על ממוצע שבועי.</p>
         {trend.length > 1 && <LineChart points={trend} label="ממוצע 7 ימים (ק״ג)" />}
-        {rate !== null && <p className="text-sm">קצב שבועי: <b className="ltr">{rate > 0 ? '+' : ''}{rate}</b> ק״ג · היעד: <span className="ltr">+0.15–0.3</span></p>}
+        <p className="text-sm">מטרה: <b>{GOAL_HE[goal]}</b> · קצב רצוי <span className="ltr">{sgn(rLo)} עד {sgn(rHi)}</span> ק״ג בשבוע</p>
+        {rate !== null && <p className="text-sm">הקצב שלך: <b className="ltr">{sgn(rate)}</b> ק״ג בשבוע</p>}
+        {tgtKg && (
+          <p className="text-sm">🎯 משקל יעד <b className="ltr">{tgtKg}</b> ק״ג · {Math.abs(tgtKg - curKg) < 0.3 ? 'הגעת! 🎉 אפשר לעבור למטרת שמירה בהגדרות.'
+            : <>נשארו <b className="ltr">{Math.abs(+(tgtKg - curKg).toFixed(1))}</b> ק״ג{eta ? <> · בקצב הנוכחי בערך <b className="ltr">{eta}</b> שבועות</> : rate !== null ? ' · בקצב הנוכחי לא מתקרבים — ראה ההצעה למטה' : ''}</>}</p>
+        )}
         {showSugg && sugg && (
           <div className="rounded-2xl p-3 space-y-2" style={{ background: 'rgba(255,176,32,.12)', border: '2px solid #ffb020' }}>
             <p className="text-sm">{sugg.text}</p>
@@ -208,7 +219,7 @@ export function Nutrition() {
         )}
       </section>
 
-      <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor ועודף קלורי מתון לבניית שריר. הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
+      <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
       <AddFood open={adding !== null} onClose={() => setAdding(null)} date={date} meal={adding ?? mealNow()} />
 

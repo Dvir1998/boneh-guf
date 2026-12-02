@@ -1,6 +1,6 @@
 import { parseOff } from '../src/lib/off';
 import { describe, expect, it } from 'vitest';
-import { bmr, dayKey, movingAvg, portion, streak, suggestAdjust, targets, weeklyRate } from '../src/engine/nutrition';
+import { bmr, dayKey, movingAvg, portion, rateRange, streak, suggestAdjust, targets, weeksToTarget, weeklyRate } from '../src/engine/nutrition';
 
 const me = { sex: 'male' as const, age: 28, heightCm: 165, weightKg: 65, proteinPerKg: 2, kcalAdjust: 0 };
 const NOW = new Date('2026-12-15T20:00:00').getTime();
@@ -69,4 +69,38 @@ describe('Open Food Facts parsing', () => {
     expect(r?.complete).toBe(false);
   });
   it('product not found → null', () => expect(parseOff('1', { status: 0 })).toBeNull());
+});
+
+describe('goals', () => {
+  it('maintain = no surplus, cut = −400 kcal, bulk unchanged (default)', () => {
+    const bulk = targets(me).kcal;
+    expect(targets({ ...me, goal: 'bulk' }).kcal).toBe(bulk);
+    expect(targets({ ...me, goal: 'maintain' }).kcal).toBe(bulk - 300);
+    expect(targets({ ...me, goal: 'cut' }).kcal).toBe(bulk - 700);
+  });
+  it('cut keeps carbs non-negative and protein unchanged', () => {
+    const t = targets({ ...me, goal: 'cut' });
+    expect(t.p).toBe(130);
+    expect(t.c).toBeGreaterThanOrEqual(0);
+  });
+  it('rate ranges follow the goal', () => {
+    expect(rateRange('bulk')).toEqual([0.15, 0.3]);
+    expect(rateRange('maintain')[0]).toBeLessThan(0);
+    expect(rateRange('cut')[1]).toBeLessThan(0);
+  });
+  it('maintain: stable weight → no change; gaining → less food', () => {
+    expect(suggestAdjust(0, 'maintain')).toBeNull();
+    expect(suggestAdjust(0.4, 'maintain')?.delta).toBeLessThan(0);
+    expect(suggestAdjust(-0.4, 'maintain')?.delta).toBeGreaterThan(0);
+  });
+  it('cut: not losing → eat less; losing too fast → eat more; on pace → nothing', () => {
+    expect(suggestAdjust(0, 'cut')?.delta).toBeLessThan(0);
+    expect(suggestAdjust(-1.2, 'cut')?.delta).toBeGreaterThan(0);
+    expect(suggestAdjust(-0.4, 'cut')).toBeNull();
+  });
+  it('weeks to a target weight at the current pace', () => {
+    expect(weeksToTarget(65, 70, 0.25)).toBe(20);
+    expect(weeksToTarget(65, 70, -0.2)).toBeNull();
+    expect(weeksToTarget(65, 65, 0.2)).toBe(0);
+  });
 });

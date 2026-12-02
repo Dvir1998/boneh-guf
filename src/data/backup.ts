@@ -3,7 +3,7 @@ import type { Profile, Session } from '../engine/model';
 export const BACKUP_APP = 'boneh-guf';
 export const BACKUP_VERSION = 1;
 
-export const EXTRA_TABLES = ['food', 'myFoods', 'savedMeals', 'weights', 'creatine', 'measures', 'photos', 'water'] as const;
+export const EXTRA_TABLES = ['food', 'myFoods', 'savedMeals', 'weights', 'creatine', 'measures', 'photos', 'water', 'cardio'] as const;
 export type ExtraTable = (typeof EXTRA_TABLES)[number];
 
 export interface BackupData {

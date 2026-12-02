@@ -146,7 +146,7 @@ await page.waitForTimeout(300);
 await snap('settings', { axe: true });
 await step('backup', async () => {
   const dl = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
-  await page.getByRole('button', { name: /גבה עכשיו/ }).first().click({ timeout: 3000 });
+  await page.getByRole('button', { name: 'הורד קובץ', exact: true }).first().click({ timeout: 3000 });
   const d = await dl; log.backupFile = d ? d.suggestedFilename() : 'NO DOWNLOAD';
 });
 await snap('settings-after-backup');

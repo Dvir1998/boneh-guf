@@ -21,7 +21,7 @@ export function mealNow(): MealId {
 export function nutriProfile(p: Profile): NutriProfile {
   return {
     sex: p.sex ?? 'male', age: p.age || 28, heightCm: p.heightCm, weightKg: p.weightKg,
-    proteinPerKg: p.proteinPerKg ?? 2, kcalAdjust: p.kcalAdjust ?? 0,
+    proteinPerKg: p.proteinPerKg ?? 2, kcalAdjust: p.kcalAdjust ?? 0, goal: p.goal ?? 'bulk',
   };
 }
 

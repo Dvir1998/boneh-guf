@@ -1,3 +1,6 @@
+import { makeBackup } from '../lib/backupFile';
+import { CardioLogger, useCardio } from '../components/CardioLogger';
+import { WeekMini } from '../components/WeekCard';
 import { Download, Flame, Repeat, Settings, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap } from '../components/BodyMap';
@@ -21,7 +24,9 @@ function TodayNutrition() {
   const { profile, setTab } = useApp();
   const date = dayKey();
   const { total, creatine } = useDay(date);
+  const cardio = useCardio(date);
   if (!profile) return null;
+  const burned = cardio.reduce((a, c) => a + c.kcal, 0);
   const t = targetsFor(profile);
   return (
     <section className="card p-4">
@@ -35,6 +40,7 @@ function TodayNutrition() {
         <div><div className="flex justify-between"><span>💪 חלבון</span><span className="ltr muted">{r0(total.p)}/{t.p} ג׳</span></div>
           <div className="bar mt-1"><i style={{ width: `${Math.min(100, (total.p / t.p) * 100)}%`, background: 'linear-gradient(90deg,#10b981,#34d399)' }} /></div></div>
       </div>
+      {burned > 0 && <p className="text-xs muted mt-2">🏃 אירובי היום: בערך <span className="ltr">{burned}</span> קק״ל{(profile.goal ?? 'bulk') === 'bulk' ? ' — במסה כדאי להשלים חלק מזה באוכל' : ''}</p>}
       <button className={`chip w-full mt-3 ${creatine ? 'chip-on' : ''}`} onClick={() => toggleCreatine(date, profile.creatineG ?? 5)} aria-pressed={!!creatine}>
         {creatine ? '✓ קריאטין נלקח היום' : '💊 סמן שלקחתי קריאטין'}
       </button>
@@ -98,6 +104,7 @@ export function Today() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [swapFor, setSwapFor] = useState<number | null>(null);
   const [pickMuscles, setPickMuscles] = useState(false);
+  const [cardio, setCardio] = useState(false);
   const [only, setOnly] = useState<MuscleId[]>([]);
   const install = useInstall();
   const now = Date.now();
@@ -159,6 +166,7 @@ export function Today() {
       {active && <ActiveWorkoutCard />}
 
       <TodayNutrition />
+      <WeekMini />
 
       {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
 
@@ -200,8 +208,12 @@ export function Today() {
         <button className="btn btn-primary w-full text-lg" onClick={() => build()}>
           <Sparkles size={20} /> בנה לי אימון
         </button>
-        <button className="text-sm muted underline w-full min-h-[40px]" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
+        <div className="flex gap-2">
+          <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
+          <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setCardio(true)}>🏃 רק אירובי? רשום כאן</button>
+        </div>
       </section>
+      <CardioLogger open={cardio} onClose={() => setCardio(false)} />
 
       {plan && (
         <section className="card p-4 space-y-3 pop-in" aria-live="polite">
@@ -274,9 +286,13 @@ export function Today() {
       </section>
 
       {backupStale && sessions.length >= 3 && (
-        <button className="card w-full p-4 text-right !border-amber-400 border-2" onClick={() => setTab('settings')}>
-          <b>💾 הגיע הזמן לגבות</b><br /><span className="muted text-sm">כל הנתונים נשמרים רק בטלפון — גיבוי לוקח 5 שניות.</span>
-        </button>
+        <section className="card p-4 !border-amber-400 border-2 space-y-2">
+          <div><b>💾 עבר שבוע מהגיבוי האחרון</b><br /><span className="muted text-sm">כל הנתונים נשמרים רק בטלפון. לחיצה אחת — ושלח לדרייב או לוואטסאפ לעצמך.</span></div>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={async () => { try { if (await makeBackup(true)) setBackupStale(false); } catch { setTab('settings'); } }}>גבה עכשיו</button>
+            <button className="btn btn-ghost !min-h-[44px]" onClick={() => setTab('settings')}>הגדרות</button>
+          </div>
+        </section>
       )}
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">

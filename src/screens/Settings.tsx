@@ -1,14 +1,17 @@
-import { ArrowRight, Download, Upload } from 'lucide-react';
+import { ArrowRight, Download, Share2, Upload } from 'lucide-react';
+import { canShareFile, isPersisted, makeBackup } from '../lib/backupFile';
 import { useEffect, useRef, useState } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { Chips, NumField, Sheet } from '../components/ui';
 import { EQUIP_HE } from '../content/muscles';
 import type { Equip } from '../content/types';
-import { db, exportAll, getMeta, importAll, setMeta } from '../data/db';
+import { db, getMeta, importAll } from '../data/db';
 import type { Profile } from '../engine/model';
 import { fmtDate, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
 import { targetsFor } from '../lib/nutri';
+import { ReminderSettings } from '../components/ReminderSettings';
+import { GoalFields } from '../components/GoalFields';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
@@ -23,23 +26,21 @@ export function Settings() {
   const file = useRef<HTMLInputElement>(null);
   const install = useInstall();
 
-  useEffect(() => { getMeta<number>('lastBackup').then(setLastBackup); }, []);
+  const [persisted, setPersisted] = useState(false);
+  useEffect(() => { getMeta<number>('lastBackup').then(setLastBackup); isPersisted().then(setPersisted); }, []);
   if (!p) return null;
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   const toggle = (k: 'homeEquip' | 'gymEquip', q: Equip) => set(k, p[k].includes(q) ? p[k].filter((x) => x !== q) : [...p[k], q]);
   const dirty = JSON.stringify(p) !== JSON.stringify(profile);
 
-  const doExport = async () => {
-    const blob = new Blob([await exportAll()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `boneh-guf-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    await setMeta('lastBackup', Date.now());
-    setLastBackup(Date.now());
-    setMsg('✅ הגיבוי ירד לתיקיית ההורדות. שמור אותו גם בדרייב/וואטסאפ לעצמך.');
+  const doExport = async (share: boolean) => {
+    try {
+      const how = await makeBackup(share);
+      if (!how) return;
+      setLastBackup(Date.now());
+      setMsg(how === 'shared' ? '✅ הגיבוי נשלח. ודא שבחרת דרייב/וואטסאפ לעצמך.' : '✅ הגיבוי ירד לתיקיית ההורדות. העבר אותו גם לדרייב או לוואטסאפ לעצמך — אם הטלפון ילך לאיבוד, ההורדות הולכות איתו.');
+    } catch { setMsg('❌ הגיבוי לא הצליח. נסה "הורד קובץ".'); }
   };
   const doImport = async (f: File) => {
     const r = await importAll(await f.text());
@@ -67,7 +68,8 @@ export function Settings() {
       </section>
 
       <section className="card p-4 space-y-3">
-        <div className="section-title">🍽️ תזונה</div>
+        <div className="section-title">🍽️ מטרה ותזונה</div>
+        <GoalFields p={p} set={set} />
         <Chips value={p.sex ?? 'male'} onChange={(v) => set('sex', v)} options={[{ v: 'male', l: 'גבר' }, { v: 'female', l: 'אישה' }]} />
         <div>
           <div className="text-sm muted mb-1">חלבון לכל ק״ג משקל גוף</div>
@@ -109,6 +111,8 @@ export function Settings() {
         <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
       </section>
 
+      <ReminderSettings p={p} set={set} />
+
       <section className="card p-4 space-y-3">
         <div className="section-title">⏱ זמני מנוחה</div>
         <div className="grid grid-cols-2 gap-3">
@@ -123,12 +127,14 @@ export function Settings() {
         <div className="section-title">💾 גיבוי</div>
         <p className="text-sm muted">כל הנתונים נשמרים רק בטלפון. גבה פעם בשבוע כדי לא לאבד היסטוריה.
           {lastBackup ? <> גיבוי אחרון: <b>{fmtDate(lastBackup)}</b>.</> : <> עוד לא גיבית.</>}</p>
+        {canShareFile() && <button className="btn btn-primary w-full" onClick={() => doExport(true)}><Share2 size={18} /> שלח גיבוי לדרייב / וואטסאפ</button>}
         <div className="flex gap-2">
-          <button className="btn btn-primary flex-1" onClick={doExport}><Download size={18} /> גבה עכשיו</button>
+          <button className={`btn ${canShareFile() ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={() => doExport(false)}><Download size={18} /> הורד קובץ</button>
           <button className="btn btn-ghost flex-1" onClick={() => file.current?.click()}><Upload size={18} /> שחזר מקובץ</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ''; }} />
         </div>
         {msg && <p className="text-sm" role="status">{msg}</p>}
+        <p className="text-xs muted">{persisted ? '🔒 הדפדפן סימן את הנתונים כקבועים ולא ימחק אותם לבד כשחסר מקום.' : 'טיפ: התקנת האפליקציה למסך הבית מגינה על הנתונים ממחיקה אוטומטית של הדפדפן.'} גיבוי ענן אוטומטי לגמרי דורש חשבון ושרת — אין כאן, ולכן הגיבוי בלחיצה.</p>
       </section>
 
       {install.canInstall && <button className="btn btn-ghost w-full" onClick={install.prompt}>📲 התקן כאפליקציה בטלפון</button>}

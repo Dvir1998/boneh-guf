@@ -145,3 +145,28 @@ describe('Studio Na\'im gym profile', () => {
     expect(hard.weight).toBe(35);
   });
 });
+
+describe('balanced workouts (push / pull / legs)', () => {
+  const PUSH = ['chest', 'frontDelt', 'triceps'];
+  const PULL = ['lats', 'upperBack', 'rearDelt', 'biceps'];
+  const LEGS = ['quads', 'hamstrings', 'glutes', 'calves'];
+  const covers = (items: { exerciseId: string }[], group: string[]) =>
+    items.some((it) => EX_BY_ID[it.exerciseId].primary.some((m) => group.includes(m)));
+  it.each([
+    ['gym', 45], ['gym', 60], ['gym', 75], ['home', 45], ['home', 60],
+  ] as const)('a fresh %s workout of %i min hits push, pull and legs', (place, minutes) => {
+    const p = generateWorkout({ place, minutes, profile, sessions: [], now: NOW });
+    expect(covers(p.items, PUSH)).toBe(true);
+    expect(covers(p.items, PULL)).toBe(true);
+    expect(covers(p.items, LEGS)).toBe(true);
+  });
+  it('still leans wide: a back or side-delt muscle is in the focus', () => {
+    const p = generateWorkout({ place: 'gym', minutes: 60, profile, sessions: [], now: NOW });
+    expect(p.focus.some((f) => ['lats', 'upperBack', 'sideDelt'].includes(f.muscle))).toBe(true);
+  });
+  it('skips a group that is still recovering (legs trained yesterday)', () => {
+    const hist = [session(20, [['squat', 5], ['romanianDeadlift', 4]])];
+    const p = generateWorkout({ place: 'gym', minutes: 60, profile, sessions: hist, now: NOW });
+    expect(p.items.some((it) => EX_BY_ID[it.exerciseId].primary.includes('quads'))).toBe(false);
+  });
+});
