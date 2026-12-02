@@ -1,3 +1,17 @@
+import { MessageCircle, Phone } from 'lucide-react';
+
+type IconProps = { size?: number };
+const Instagram = ({ size = 22 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+);
+const Youtube = ({ size = 22 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8ZM10 15.2V8.8l5.2 3.2Z" /></svg>
+);
+const Linkedin = ({ size = 22 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.5h4V21H3Zm7 0h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.2c0-1.2 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4Z" /></svg>
+);
+import { useState, type ReactNode } from 'react';
+import { Sheet } from './ui';
 /** Credits strip: made by Dvir Biton (ExplAIn) in collaboration with the Studio Na'im network. */
 
 /** Studio Na'im's stretching-cat mark, traced to a vector (no background — takes the text colour). */
@@ -18,21 +32,67 @@ export function ExplainMark({ className = '' }: { className?: string }) {
   );
 }
 
+const PHONE = '972585777177';
+const WA_TEXT = 'היי דביר, הגעתי מאפליקציית בונה גוף 💪';
+const NAIM_URL = 'https://www.naim.org.il/';
+
+/** Dvir's links — the ones he gave (Instagram @dvir.ai is current). */
+const LINKS: { label: string; sub: string; href: string; Icon: (p: IconProps) => ReactNode; color: string }[] = [
+  { label: 'אינסטגרם', sub: '@dvir.ai', href: 'https://www.instagram.com/dvir.ai/', Icon: Instagram, color: '#e1306c' },
+  { label: 'ערוץ הוואטסאפ', sub: 'עדכוני AI בעברית', href: 'https://whatsapp.com/channel/0029VajI87m84Om3cCnfPX1P', Icon: MessageCircle, color: '#25d366' },
+  { label: 'קבוצת הוואטסאפ', sub: 'קהילת כלי AI', href: 'https://chat.whatsapp.com/GcxJ95c0yljAOEzBrCnum0', Icon: MessageCircle, color: '#25d366' },
+  { label: 'יוטיוב', sub: 'סרטונים והדרכות', href: 'https://youtube.com/@user-qr6xr4lg1j', Icon: Youtube, color: '#ff0033' },
+  { label: 'לינקדאין', sub: 'דביר ביטון', href: 'https://www.linkedin.com/in/dvir-biton-0a62b6240', Icon: Linkedin, color: '#0a66c2' },
+];
+
+/** "About the creator" — links and contact (WhatsApp + call). */
+function DvirSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="דביר ביטון · ExplAIn">
+      <div className="space-y-4 text-center">
+        <ExplainMark className="text-4xl" />
+        <p className="text-sm" style={{ color: 'var(--cream-muted)' }}>מרצה, מדריך ויועץ לבינה מלאכותית — לומדים AI בגובה האוזניים ובכיף.<br />בניתי את בונה גוף כאפליקציה חינמית לכל מי שרוצה להתאמן נכון.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <a className="btn btn-primary !min-h-[52px]" href={`https://wa.me/${PHONE}?text=${encodeURIComponent(WA_TEXT)}`} target="_blank" rel="noreferrer"><MessageCircle size={20} /> וואטסאפ</a>
+          <a className="btn btn-ghost !min-h-[52px]" href={`tel:+${PHONE}`}><Phone size={20} /> התקשר</a>
+        </div>
+        <ul className="space-y-2 text-right">
+          {LINKS.map(({ label, sub, href, Icon, color }) => (
+            <li key={href}>
+              <a className="card flex items-center gap-3 p-3 min-h-[56px]" href={href} target="_blank" rel="noreferrer">
+                <span className="w-10 h-10 rounded-xl grid place-items-center shrink-0" style={{ background: `${color}22`, color }}><Icon size={22} /></span>
+                <span className="flex-1"><b>{label}</b><br /><span className="text-xs muted ltr">{sub}</span></span>
+                <span className="muted" aria-hidden>←</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Sheet>
+  );
+}
+
 export function Credits() {
+  const [dvir, setDvir] = useState(false);
   return (
     <footer className="pt-6 pb-2 text-center select-none" aria-label="קרדיטים">
       <div className="flex items-center justify-center gap-4">
-        <span className="flex flex-col items-center"><ExplainMark className="text-2xl leading-none" /><span className="text-[11px] font-bold leading-none mt-1.5" style={{ color: 'var(--cream-muted)' }}>דביר ביטון</span></span>
+        <button className="flex flex-col items-center rounded-xl px-2 py-1 min-h-[44px]" onClick={() => setDvir(true)} aria-label="דביר ביטון — קישורים ויצירת קשר">
+          <ExplainMark className="text-2xl leading-none" />
+          <span className="text-[11px] font-bold leading-none mt-1.5" style={{ color: 'var(--cream-muted)' }}>דביר ביטון</span>
+        </button>
         <span className="text-lg" style={{ color: 'var(--cream)' }} aria-hidden>✕</span>
-        <span className="flex flex-col items-center" style={{ color: 'var(--cream)' }}>
+        <a className="flex flex-col items-center rounded-xl px-2 py-1 min-h-[44px]" style={{ color: 'var(--cream)' }} href={NAIM_URL} target="_blank" rel="noreferrer" aria-label="לאתר של רשת סטודיו נעים">
           <NaimCat className="h-9 w-auto" />
           <span className="text-[11px] font-bold leading-none mt-1 tracking-wide">סטודיו נעים</span>
-        </span>
+        </a>
       </div>
       <p className="text-xs mt-3 leading-relaxed" style={{ color: 'var(--cream-muted)' }}>
-        האפליקציה נוצרה ע״י <b style={{ color: 'var(--cream)' }}>דביר ביטון</b> – <span className="ltr">explain.ai</span><br />
-        בשיתוף פעולה עם <b style={{ color: 'var(--cream)' }}>רשת סטודיו נעים</b>
+        האפליקציה נוצרה ע״י <button className="font-bold underline underline-offset-2" style={{ color: 'var(--cream)' }} onClick={() => setDvir(true)}>דביר ביטון</button> – <span className="ltr">explain.ai</span><br />
+        בשיתוף פעולה עם <a className="font-bold underline underline-offset-2" style={{ color: 'var(--cream)' }} href={NAIM_URL} target="_blank" rel="noreferrer">רשת סטודיו נעים</a>
       </p>
+      <button className="btn btn-ghost !min-h-[44px] mt-3 text-sm" onClick={() => setDvir(true)}><MessageCircle size={16} /> צור קשר עם דביר</button>
+      <DvirSheet open={dvir} onClose={() => setDvir(false)} />
     </footer>
   );
 }
