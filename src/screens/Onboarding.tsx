@@ -9,7 +9,7 @@ import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
 import { GoalFields } from '../components/GoalFields';
 
-export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair'];
+export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'bands', 'kettlebell', 'dipBars', 'trx', 'abWheel', 'jumpRope'];
 export const GYM_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable', 'kettlebell'];
 
 export const DEFAULT_PROFILE: Profile = {
@@ -84,6 +84,7 @@ export function Onboarding() {
       body: (
         <div className="space-y-4">
           <h2 className="text-2xl font-extrabold">מה יש לך בבית? 🏠</h2>
+          <p className="muted text-sm">סמן כל מה שיש — כל פריט פותח תרגילים נוספים. אפשר לשנות אחר כך בהגדרות.</p>
           <Chips value={p.homeEquip} onChange={(q) => toggle('homeEquip', q)} options={HOME_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
           {p.homeEquip.includes('dumbbells') && (
             <div className="card p-4">
@@ -101,7 +102,8 @@ export function Onboarding() {
         <div className="space-y-4">
           <h2 className="text-2xl font-extrabold">איפה אתה מתאמן? 🏋️</h2>
           <Chips value={p.gymId ?? ''} onChange={(id) => setP(applyGym(p, id))} options={GYMS.map((g) => ({ v: g.id, l: g.he }))} />
-          {p.gymId === 'naim' && <p className="text-sm text-amber-300">בסטודיו נעים האימונים ייבנו רק מהמכשירים שיש שם.</p>}
+          {p.gymId === 'naim' && <p className="text-sm text-amber-300">בסטודיו נעים האימונים ייבנו רק מהמכשירים שבדקנו שיש שם (Matrix) — כולל תמונות של המכשירים.</p>}
+          {p.gymId === 'generic' && <p className="text-sm text-amber-300">בחדר כושר אחר מניחים שיש את כל המכונות הנפוצות. אין אצלך מכונה? בטל אותה בהגדרות ← חדר הכושר שלי, והיא לא תופיע באימונים.</p>}
           <p className="muted text-sm">ציוד כללי שיש לך במכון (בטל מה שאין):</p>
           <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
         </div>

@@ -22,5 +22,6 @@ export const MUSCLE_IDS = Object.keys(MUSCLES) as MuscleId[];
 
 export const EQUIP_HE: Record<string, string> = {
   dumbbells: 'משקולות יד', pullupBar: 'מוט מתח', bodyweight: 'משקל גוף', bench: 'ספסל',
-  chair: 'כיסא/שולחן', barbell: 'מוט', machine: 'מכונות', cable: 'כבלים', bands: 'גומיות', kettlebell: 'קטלבל',
+  chair: 'כיסא יציב / שולחן / ספה', barbell: 'מוט', machine: 'מכונות', cable: 'כבלים', bands: 'גומיות התנגדות', kettlebell: 'קטלבל',
+  jumpRope: 'חבל קפיצה', abWheel: 'גלגלת בטן', dipBars: 'מקבילים', trx: 'TRX / רצועות תלייה',
 };

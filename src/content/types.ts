@@ -4,7 +4,8 @@ export type MuscleId =
 
 export type Equip =
   | 'dumbbells' | 'pullupBar' | 'bodyweight' | 'bench' | 'chair'
-  | 'barbell' | 'machine' | 'cable' | 'bands' | 'kettlebell';
+  | 'barbell' | 'machine' | 'cable' | 'bands' | 'kettlebell'
+  | 'jumpRope' | 'abWheel' | 'dipBars' | 'trx';
 
 /** A specific gym station. Exercises that need one are only offered where that station exists. */
 export type MachineId =

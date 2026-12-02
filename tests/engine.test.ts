@@ -191,3 +191,14 @@ describe('gym preset sync', () => {
     expect(available('gym', { ...p, gymEquip: GYM_EQUIP }).map((x) => x.id)).toContain('declineCrunch');
   });
 });
+
+describe('progressions', () => {
+  it('never puts an exercise together with its easier/harder version', () => {
+    const p = { ...profile, homeEquip: ['dumbbells', 'bench', 'bodyweight', 'pullupBar', 'bands'] as Profile['homeEquip'] };
+    for (const exp of ['beginner', 'intermediate'] as const) for (let d = 0; d < 7; d++) {
+      const plan = generateWorkout({ place: 'home', minutes: 75, profile: { ...p, experience: exp }, sessions: [], now: NOW + d * DAY });
+      const ids = plan.items.map((i) => i.exerciseId);
+      for (const id of ids) { const h = EX_BY_ID[id].harder; if (h) expect(ids).not.toContain(h); }
+    }
+  });
+});

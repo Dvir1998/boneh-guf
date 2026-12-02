@@ -38,7 +38,7 @@ export const GYMS: GymPreset[] = [
       'legCurl', 'absCrunch', 'hipAbAd', 'assistedChinDip', 'smith', 'functionalTrainer', 'backExtension', 'preacherBench',
       'benchStation', 'inclineStation', 'squatRack', 'powerTower', 'abBench'],
   },
-  { id: 'generic', he: 'חדר כושר כללי (כל המכונות)', machines: null },
+  { id: 'generic', he: 'חדר כושר אחר', machines: Object.keys(MACHINES) as MachineId[], note: 'כל המכונות הנפוצות — אפשר לבטל בהגדרות מה שאין' },
 ];
 
 /** Extra photos of the gym floor (shown in settings). */

@@ -7,7 +7,8 @@ import { Sheet } from '../components/ui';
 import { db, type MealId } from '../data/db';
 import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate, weeksToTarget } from '../engine/nutrition';
 import { FOOD_BY_ID } from '../content/foods';
-import { ideaMacros, MEAL_IDEAS } from '../content/meals';
+import { IDEA_FOR, type IdeaMeal, type MealIdea } from '../content/meals';
+import { MealIdeas } from '../components/MealIdeas';
 import { addEntry, MEALS, mealNow, r0, r1, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { fmtDate, uid, useApp } from '../lib/store';
 
@@ -49,6 +50,7 @@ export function Nutrition() {
   const water = useLiveQuery(() => db.water.get(date), [date]);
   const waterDays = useLiveQuery(() => db.water.toArray(), []) ?? [];
   const [ideas, setIdeas] = useState(false);
+  const [ideaSlot, setIdeaSlot] = useState<IdeaMeal>(IDEA_FOR[mealNow()]);
   const [added, setAdded] = useState<string | null>(null);
   const { sessions } = useApp();
   if (!profile) return null;
@@ -66,15 +68,13 @@ export function Nutrition() {
   const wStreak = streak(waterDays.filter((x) => x.ml >= waterTarget(profile.weightKg, false)).map((x) => x.date));
   function todayKg() { return weights.find((x) => x.date === date)?.kg ?? profile!.weightKg; }
 
-  const addIdea = async (id: string) => {
-    const idea = MEAL_IDEAS.find((m) => m.id === id)!;
-    // eating it now → the current meal; logging another day → the meal it is meant for
-    const meal: MealId = isToday ? mealNow() : idea.when === 'breakfast' ? 'breakfast' : idea.when === 'snack' ? 'snacks' : 'lunch';
+  const addIdea = async (idea: MealIdea) => {
+    const meal: MealId = ideaSlot === 'snack' ? 'snacks' : ideaSlot;
     for (const [fid, g] of idea.items) {
       const f = FOOD_BY_ID[fid];
       await addEntry({ date, meal, name: f.he, grams: g, macros: portion(f.per100, g), foodId: fid });
     }
-    setAdded(id);
+    setAdded(idea.id);
   };
   const leftP = Math.max(0, t.p - total.p);
 
@@ -157,9 +157,9 @@ export function Nutrition() {
         );
       })}
 
-      <button className="card w-full p-4 text-right flex items-center gap-3" onClick={() => { setIdeas(true); setAdded(null); }}>
+      <button className="card w-full p-4 text-right flex items-center gap-3" onClick={() => { setIdeas(true); setAdded(null); setIdeaSlot(IDEA_FOR[mealNow()]); }}>
         <span className="text-3xl">💡</span>
-        <span className="flex-1"><b>רעיונות לארוחות עשירות בחלבון</b><br /><span className="text-sm muted">{leftP > 0 ? <>חסרים לך עוד <b className="ltr">{r0(leftP)}</b> ג׳ חלבון היום — בחר ארוחה והיא תתווסף בלחיצה</> : 'הגעת ליעד החלבון היום 💪'}</span></span>
+        <span className="flex-1"><b>רעיונות לארוחות — בבית ובחוץ</b><br /><span className="text-sm muted">{leftP > 0 ? <>חסרים לך עוד <b className="ltr">{r0(leftP)}</b> ג׳ חלבון היום — בחר ארוחה והיא תתווסף בלחיצה</> : 'הגעת ליעד החלבון היום 💪'}</span></span>
       </button>
 
       <section className="card p-4 flex items-center gap-3">
@@ -223,27 +223,8 @@ export function Nutrition() {
 
       <AddFood open={adding !== null} onClose={() => setAdding(null)} date={date} meal={adding ?? mealNow()} />
 
-      <Sheet open={ideas} onClose={() => setIdeas(false)} title="ארוחות עשירות בחלבון">
-        <p className="text-sm muted mb-3">כל הארוחות בנויות ממאגר המזון — אחרי ההוספה אפשר למחוק או לשנות פריט.</p>
-        <ul className="space-y-2">
-          {[...MEAL_IDEAS].map((m) => ({ m, mac: ideaMacros(m) }))
-            .sort((a, b) => Math.abs(a.mac.p - leftP) - Math.abs(b.mac.p - leftP))
-            .map(({ m, mac }) => (
-              <li key={m.id} className="rounded-2xl bg-black/25 p-3">
-                <div className="flex items-start gap-2">
-                  <span className="text-2xl">{m.icon}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold">{m.he}</div>
-                    <div className="text-xs muted">{m.items.map(([id, g]) => `${FOOD_BY_ID[id].he} ${g}ג׳`).join(' · ')}</div>
-                    <div className="text-sm mt-1">💪 <b className="ltr text-emerald-300">{r0(mac.p)}</b> ג׳ חלבון · <span className="ltr">{r0(mac.kcal)}</span> קק״ל</div>
-                  </div>
-                  <button className={`btn !min-h-0 !py-2 ${added === m.id ? 'btn-ghost' : 'btn-primary'}`} onClick={() => addIdea(m.id)} disabled={added === m.id} aria-label={`הוסף ${m.he}`}>
-                    {added === m.id ? '✓ נוסף' : <Plus size={18} />}
-                  </button>
-                </div>
-              </li>
-            ))}
-        </ul>
+      <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">
+        <MealIdeas slot={ideaSlot} onSlot={(v) => { setIdeaSlot(v); setAdded(null); }} onAdd={addIdea} added={added} leftP={leftP} />
       </Sheet>
 
       <Sheet open={saveMeal !== null} onClose={() => setSaveMeal(null)} title="שמור כארוחה קבועה">

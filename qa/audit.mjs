@@ -124,7 +124,7 @@ await page.waitForTimeout(400);
 await snap('nutrition', { axe: true });
 await step('add-food', async () => page.getByRole('button', { name: /^הוסף ל/ }).first().click());
 await snap('addfood-search');
-await step('search-cottage', async () => page.getByPlaceholder(/חפש מזון/).fill('קוטג'));
+await step('search-cottage', async () => { await page.getByRole('button', { name: '🔎 חיפוש' }).click(); await page.getByPlaceholder(/חפש מזון/).fill('קוטג'); });
 await snap('addfood-results');
 await step('pick-cottage', async () => page.locator('[role=dialog] li button').first().click());
 await snap('addfood-amount');

@@ -62,7 +62,7 @@ await nav('תזונה'); await page.waitForTimeout(300);
 await click('+ כוס מים'); await click('+ כוס מים'); await page.waitForTimeout(200);
 out.water = await page.getByText(/ליטר · רצף/).innerText();
 await page.getByRole('button', { name: /רעיונות לארוחות/ }).click(); await page.waitForTimeout(300); await shot('06-ideas');
-await page.getByRole('button', { name: /הוסף שייק חלבון/ }).click(); await page.waitForTimeout(400);
+await page.getByRole('button', { name: '🍎 נשנוש' }).click(); await page.getByRole('button', { name: /הוסף שייק חלבון/ }).click(); await page.waitForTimeout(400);
 out.ideaAdded = await page.getByText('✓ נוסף').count();
 await page.getByRole('button', { name: 'סגור' }).last().click(); await page.waitForTimeout(200); await shot('07-nutrition');
 // library video for a formerly-missing exercise

@@ -163,13 +163,17 @@ export function Today() {
         </div>
       </header>
 
+      <section className="card p-4">
+        <div className="section-title">השרירים שלך עכשיו</div>
+        <BodyMap mode="ready" ready={ready} size={120} />
+        <div className="flex justify-center gap-4 text-xs mt-2">
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
+          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
+        </div>
+      </section>
+
       {active && <ActiveWorkoutCard />}
-
-      <TodayNutrition />
-      <WeekMini />
-
-      {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
-
 
       {!profile.gymId && (
         <section className="card p-4 !border-amber-400 border-2 space-y-2">
@@ -181,13 +185,6 @@ export function Today() {
           </div>
         </section>
       )}
-
-      {install.canInstall && (
-        <button className="card w-full p-4 text-right flex items-center gap-3" onClick={install.prompt}>
-          <Download className="text-amber-400" /> <span><b>התקן את בונה גוף בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
-        </button>
-      )}
-
 
       {!active && (
         <>
@@ -258,15 +255,7 @@ export function Today() {
         </>
       )}
 
-      <section className="card p-4">
-        <div className="section-title">השרירים שלך עכשיו</div>
-        <BodyMap mode="ready" ready={ready} size={120} />
-        <div className="flex justify-center gap-4 text-xs mt-2">
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" /> מוכן</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" /> מתאושש</span>
-          <span><i className="inline-block w-2.5 h-2.5 rounded-full bg-red-400" /> עייף</span>
-        </div>
-      </section>
+      <TodayNutrition />
 
       <section className="card p-4">
         <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>
@@ -284,6 +273,16 @@ export function Today() {
           })}
         </div>
       </section>
+
+      <WeekMini />
+
+      {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
+
+      {install.canInstall && (
+        <button className="card w-full p-4 text-right flex items-center gap-3" onClick={install.prompt}>
+          <Download className="text-amber-400" /> <span><b>התקן את בונה גוף בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
+        </button>
+      )}
 
       {backupStale && sessions.length >= 3 && (
         <section className="card p-4 !border-amber-400 border-2 space-y-2">

@@ -228,8 +228,47 @@ EXERCISES.push(
     'שכבו בעמדת השיפוע, עיניים מתחת למוט|אחיזה מעט רחבה מהכתפיים, שכמות לאחור|הורידו לחזה העליון ודחפו למעלה', 'ישבן מתרומם|הקפצת המוט'),
   e('legPressCalf', 'הרמות עקבים בלחיצת רגליים', 'Calf Press On The Leg Press Machine', ['calves'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
     'שבו במכונה, כריות כפות הרגליים בתחתית הפלטה|ברכיים כמעט ישרות (לא נעולות)|דחפו עם הבהונות עד הסוף ורדו למתיחה', 'כיפוף ברכיים|טווח קצר'),
-  e('kbSwing', 'סווינג בקטלבל', 'One-Arm Kettlebell Swings', ['glutes', 'hamstrings'], ['abs'], ['kettlebell'], G, 'compound', 'weight', [12, 20],
+  e('kbSwing', 'סווינג בקטלבל', 'One-Arm Kettlebell Swings', ['glutes', 'hamstrings'], ['abs'], ['kettlebell'], B, 'compound', 'weight', [12, 20],
     'רגליים מעט רחבות, קטלבל בשתי ידיים|כיפוף מהירכיים (לא סקוואט) — הקטלבל עובר בין הרגליים|דחיפת אגן חדה קדימה, הקטלבל עולה לגובה החזה|נותנים לו ליפול חזרה לכיפוף הבא', 'משיכה עם הידיים במקום דחיפה מהאגן|גב מתעגל'),
+  // ───────── ציוד ביתי נוסף (ספסל, גומיות, קטלבל, גלגלת, מקבילים, TRX)
+  e('dbBenchPress', 'לחיצת חזה במשקולות על ספסל', 'Dumbbell Bench Press', ['chest'], ['triceps', 'frontDelt'], ['dumbbells', 'bench'], B, 'compound', 'weight', [6, 12],
+    'שכבו על הספסל, משקולות מעל החזה, כפות רגליים על הרצפה|שכמות מכווצות לאחור ולמטה|הורידו לאט לצד החזה, מרפקים ב-45° מהגוף|דחפו למעלה עד יישור כמעט מלא', 'מרפקים פתוחים ב-90° (עומס על הכתף)|הקפצה מהחזה|ישבן מתרומם מהספסל'),
+  e('dbFlyBench', 'פרפר במשקולות על ספסל', 'Dumbbell Flyes', ['chest'], ['frontDelt'], ['dumbbells', 'bench'], B, 'isolation', 'weight', [10, 15],
+    'שכבו על הספסל, משקולות מעל החזה, מרפקים כפופים מעט|פתחו לצדדים בקשת רחבה עד מתיחה בחזה|סגרו חזרה בקשת כאילו מחבקים עץ', 'יישור מרפקים מלא|ירידה עמוקה מדי עם משקל כבד|הפיכת התנועה ללחיצה'),
+  e('bandPullApart', 'פתיחת גומייה לצדדים', 'Band Pull Apart', ['rearDelt', 'upperBack'], [], ['bands'], H, 'isolation', 'reps', [15, 30],
+    'עמדו זקוף, גומייה בגובה הכתפיים בידיים ישרות|משכו את הגומייה לצדדים עד שהיא נוגעת בחזה|כווצו שכמות, חזרו לאט', 'הרמת כתפיים לאוזניים|כיפוף מרפקים חזק|קשת בגב התחתון'),
+  e('bandLateral', 'הרחקה לצדדים בגומייה', 'Band Lateral Raise', ['sideDelt'], [], ['bands'], H, 'isolation', 'reps', [12, 25],
+    'דרכו על הגומייה, קצה בכל יד|הרימו לצדדים עד גובה הכתפיים, מרפקים מעט כפופים|החזיקו שנייה למעלה ורדו לאט', 'תנופה עם הגוף|הרמה מעל הכתפיים|הרמת הכתפיים לאוזניים'),
+  e('bandShoulderPress', 'לחיצת כתפיים בגומייה', 'Band Shoulder Press', ['frontDelt', 'sideDelt'], ['triceps'], ['bands'], H, 'compound', 'reps', [10, 20],
+    'דרכו על הגומייה, ידיים בגובה הכתפיים|דחפו למעלה עד יישור|רדו לאט חזרה לכתפיים', 'קשת בגב התחתון|ירידה מהירה'),
+  e('bandFly', 'פרפר בגומייה בעמידה', 'Band Chest Fly', ['chest'], ['frontDelt'], ['bands'], H, 'isolation', 'reps', [12, 20],
+    'עגנו את הגומייה מאחוריכם בגובה החזה (דלת/עמוד)|ידיים פתוחות לצדדים, מרפקים מעט כפופים|סגרו קדימה עד שהידיים נפגשות|חזרו לאט', 'יישור מרפקים|גב מקושת|שחרור מהיר'),
+  e('bandOverheadTri', 'פשיטת מרפקים מעל הראש בגומייה', 'Band Overhead Triceps Extension', ['triceps'], [], ['bands'], H, 'isolation', 'reps', [12, 20],
+    'דרכו על הגומייה ואחזו בה מאחורי הראש|מרפקים מכוונים לתקרה|ישרו את הידיים למעלה|רדו לאט', 'מרפקים נפתחים לצדדים|תנועה בכתפיים במקום במרפק'),
+  e('bandGoodMorning', 'גוד מורנינג בגומייה', 'Band Good Morning', ['hamstrings', 'glutes'], [], ['bands'], H, 'compound', 'reps', [12, 20],
+    'דרכו על הגומייה, הלולאה מאחורי הצוואר על הכתפיים|ברכיים רכות, גב ישר|התכופפו מהירכיים עד מתיחה בירך האחורית|חזרו למעלה בדחיפת אגן', 'עיגול הגב|כיפוף ברכיים כמו סקוואט'),
+  e('bandAssistedPullup', 'מתח בעזרת גומייה', 'Band Assisted Pull-Up', ['lats'], ['biceps', 'upperBack'], ['pullupBar', 'bands'], H, 'compound', 'reps', [5, 12],
+    'קשרו גומייה עבה למוט והניחו בה ברך או כף רגל|תלו בידיים רחבות מעט מהכתפיים|משכו עד שהסנטר מעל המוט|רדו לאט עד יישור', 'קפיצה מלמטה|חצי טווח|נדנוד'),
+  e('kbGoblet', 'סקוואט גביע בקטלבל', 'Kettlebell Goblet Squat', ['quads', 'glutes'], ['abs'], ['kettlebell'], B, 'compound', 'weight', [8, 15],
+    'אחזו בקטלבל מול החזה בשתי ידיים|רגליים ברוחב כתפיים|רדו לאחור ולמטה, ברכיים בכיוון האצבעות|דחפו מהעקבים למעלה', 'עקבים מתרוממים|ברכיים קורסות פנימה|גב מתעגל'),
+  e('kbRow', 'חתירה ביד אחת בקטלבל', 'One-Arm Kettlebell Row', ['upperBack', 'lats'], ['biceps', 'rearDelt'], ['kettlebell'], B, 'compound', 'weight', [8, 15],
+    'יד ורגל אחת על ספסל/כיסא, גב ישר|משכו את הקטלבל לכיוון המותן|כווצו את השכמה|רדו לאט עד יישור', 'סיבוב הגוף|משיכה עם הזרוע בלבד|גב מתעגל'),
+  e('kbPress', 'לחיצת כתף ביד אחת בקטלבל', 'Kettlebell Overhead Press', ['frontDelt', 'sideDelt'], ['triceps', 'abs'], ['kettlebell'], B, 'compound', 'weight', [6, 12],
+    'קטלבל ליד הכתף, מרפק מתחת ליד|בטן וישבן מכווצים|דחפו למעלה עד יישור|רדו לאט לכתף', 'נטייה הצידה|קשת בגב'),
+  e('kbSingleLegRdl', 'דדליפט רגל אחת בקטלבל', 'Kettlebell Single-Leg Deadlift', ['hamstrings', 'glutes'], ['abs'], ['kettlebell'], B, 'compound', 'weight', [8, 12],
+    'עמדו על רגל אחת, קטלבל ביד הנגדית|התכופפו מהירך, רגל אחורית עולה בקו עם הגב|רדו עד מתיחה בירך האחורית|חזרו למעלה בכיווץ ישבן', 'עיגול הגב|סיבוב האגן החוצה|מהירות'),
+  e('kbOverheadTri', 'פשיטת מרפקים מעל הראש בקטלבל', 'Kettlebell Overhead Triceps Extension', ['triceps'], [], ['kettlebell'], B, 'isolation', 'weight', [10, 15],
+    'אחזו בקטלבל בשתי ידיים מעל הראש|הורידו מאחורי הראש בכיפוף מרפקים|ישרו חזרה למעלה', 'מרפקים נפתחים|קשת בגב'),
+  e('abRollout', 'גלגלת בטן', 'Ab Wheel Rollout', ['abs'], ['lats'], ['abWheel'], B, 'isolation', 'reps', [6, 15],
+    'על הברכיים, ידיים על הגלגלת מתחת לכתפיים|בטן מכווצת, אגן מעט מגולגל פנימה|גלגלו קדימה לאט ככל שהגב נשאר ישר|משכו חזרה בעזרת הבטן', 'גב תחתון נופל (קשת)|יציאה רחוקה מדי בהתחלה|משיכה עם הידיים'),
+  e('barDips', 'מקבילים (בבית)', 'Parallel Bar Dips', ['chest', 'triceps'], ['frontDelt'], ['dipBars'], H, 'compound', 'reps', [6, 15],
+    'עלו על המקבילים בידיים ישרות|גוף נוטה מעט קדימה לחזה, זקוף יותר ליד אחורית|רדו עד שהכתף מעט מתחת למרפק|דחפו למעלה עד יישור', 'ירידה עמוקה מדי (כאב בכתף)|כתפיים עולות לאוזניים|נדנוד'),
+  e('trxRow', 'חתירה ב-TRX', 'TRX Row', ['upperBack', 'lats'], ['biceps', 'rearDelt'], ['trx'], H, 'compound', 'reps', [8, 20],
+    'אחזו בידיות, הישענו לאחור בגוף ישר|משכו את החזה לידיות, מרפקים ליד הגוף|כווצו שכמות|רדו לאט', 'אגן שוקע|משיכה עם הידיים בלבד|ככל שהרגליים קדימה יותר — קשה יותר'),
+  e('trxPushup', 'שכיבות סמיכה ב-TRX', 'TRX Push-Up', ['chest'], ['triceps', 'frontDelt', 'abs'], ['trx'], H, 'compound', 'reps', [8, 20],
+    'ידיות בגובה הברכיים, ידיים ישרות בהישענות קדימה|גוף ישר מהראש לעקבים|רדו עד שהידיים ליד החזה|דחפו חזרה', 'אגן שוקע|ידיות נפתחות לצדדים'),
+  e('trxFallout', 'פולאאוט ב-TRX', 'TRX Fallout', ['abs'], ['lats'], ['trx'], H, 'isolation', 'reps', [8, 15],
+    'ידיים על הידיות, גוף ישר בהישענות קדימה|הרימו ידיים ישרות מעל הראש תוך נפילה קדימה|משכו חזרה בכיווץ בטן', 'גב מקושת|טווח גדול מדי בהתחלה'),
   e('cableKickback', 'בעיטה לאחור בכבל', 'One-Legged Cable Kickback', ['glutes'], [], ['cable'], G, 'isolation', 'weight', [12, 20],
     'רצועת קרסול על כבל נמוך, פנים אל המכונה|גו נוטה מעט קדימה, אחיזה במכונה|דחפו את הרגל לאחור בכיווץ ישבן|חזרו לאט', 'קשת בגב התחתון|תנופה'),
 );
@@ -283,6 +322,12 @@ const VIDEOS: Record<string, string> = {
   slidingLegCurl: '2phNwmuET64', bbRdl: '5jO4u1HFkTA', hipThrust: 'grVvryTVQi8', cableKickback: 'SqO-VUEak2M',
   calfRaise: 'hPA98_r-6e4', singleCalfRaise: '_rKgZMP1X5o', machineCalfRaise: 'SorIB5_zO9A',
   seatedCalfRaise: 'smyXy_dhXo8', legPressCalf: 'OMUvfMZOcSA',
+  // home equipment
+  dbBenchPress: 'mTaiQemkEpU', dbFlyBench: 'rk8YayRoTRQ', bandPullApart: 'SuvO4TBwSu4', bandLateral: '__0jIbOwnfI',
+  bandShoulderPress: '1sJNPsjqom8', bandFly: 'UpyX0O740Gg', bandOverheadTri: 'Ewqe_z1HKno', bandGoodMorning: 'eYyZ4rPrUUo',
+  bandAssistedPullup: '32WqAGWkMVM', kbGoblet: 'RNCx8VIOVx0', kbRow: 'j2OdaGOmHlM', kbPress: 'uzPQm5zgPXo',
+  kbSingleLegRdl: 's32cCgmRV3I', kbOverheadTri: 'kYwCoL-7YMQ', abRollout: 'MinlHnG7j4k', barDips: '85u_8mz5lBA',
+  trxRow: 'fW_jdwZT804', trxPushup: 'IPpEDpkCYUI', trxFallout: 'uNfOJCu41HQ',
 };
 
 for (const x of EXERCISES) {
@@ -290,6 +335,7 @@ for (const x of EXERCISES) {
   x.video = VIDEOS[x.id];
   if (x.id === 'assistedPullup') { x.assist = true; x.harder = 'pullup'; }
   if (x.id === 'assistedDip') { x.assist = true; x.harder = 'dips'; }
+  if (x.id === 'bandAssistedPullup') { x.assist = true; x.harder = 'pullup'; }
 }
 
 export const EX_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));

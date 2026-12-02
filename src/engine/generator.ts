@@ -8,7 +8,7 @@ import { MIN_PER_SET_SUPERSET, pairSupersets } from './superset';
 
 export const MIN_PER_SET = 3;
 /** Easier versions that only beginners should get by default. */
-const REGRESSIONS = ['pullupNegative'];
+const REGRESSIONS = ['pullupNegative', 'bandAssistedPullup'];
 
 export interface GenInput {
   place: Place;
@@ -131,7 +131,9 @@ export function generateWorkout(input: GenInput): Plan {
     const muscleSets = Math.min(per, left);
     const exCount = muscleSets >= 5 ? 2 : 1;
     const opts = pool
-      .filter((x) => x.primary.includes(m) && !used.has(x.id) && x.primary.every((p) => ready[p] >= 0.4))
+      .filter((x) => x.primary.includes(m) && !used.has(x.id) && x.primary.every((p) => ready[p] >= 0.4)
+        // never an exercise and its easier/harder version in the same workout
+        && !(x.harder && used.has(x.harder)) && ![...used].some((u) => EX_BY_ID[u]?.harder === x.id))
       .map((x, i) => ({
         x,
         s: (x.kind === 'compound' && MUSCLES[m].big ? 2 : 0) + (profile.favorites.includes(x.id) ? 1.5 : 0)
@@ -141,6 +143,7 @@ export function generateWorkout(input: GenInput): Plan {
           + ((i * 7 + new Date(now).getDate()) % 5) * 0.05,
       }))
       .sort((a, b) => b.s - a.s)
+      .filter(({ x }, i, arr) => !arr.slice(0, i).some(({ x: y }) => y.harder === x.id || x.harder === y.id))
       .slice(0, exCount);
     let remaining = muscleSets;
     opts.forEach(({ x }, i) => {
@@ -156,7 +159,8 @@ export function generateWorkout(input: GenInput): Plan {
   items.sort((a, b) => (EX_BY_ID[a.exerciseId].kind === 'compound' ? 0 : 1) - (EX_BY_ID[b.exerciseId].kind === 'compound' ? 0 : 1));
 
   return {
-    warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סטי החימום שמופיעים ליד התרגיל הכבד הראשון.' : undefined,
+    warmup: place === 'gym' ? 'חימום: 5 דקות אופניים, אליפטיקל או חתירה בקצב קל, ואז סטי החימום שמופיעים ליד התרגיל הכבד הראשון.'
+      : profile.homeEquip.includes('jumpRope') ? 'חימום: 3–5 דקות קפיצה בחבל בקצב נוח, ואז סט קל ראשון בתרגיל הראשון.' : undefined,
     focus: chosen.filter(({ m }) => items.some((it) => EX_BY_ID[it.exerciseId].primary.includes(m))).map(({ m, need }) => ({
       muscle: m,
       reason: `${need > 0 ? `חסרים ${Math.round(need)} סטים השבוע` : 'השלמת את היעד השבועי'} · מוכנות ${pct(ready[m])}`,

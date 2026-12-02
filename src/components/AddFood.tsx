@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CAT_HE, type FoodItem } from '../content/foods';
+import { CAT_HE, FOOD_BY_ID, type FoodCat, type FoodItem } from '../content/foods';
+import { IDEA_FOR } from '../content/meals';
+import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
 import { portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
@@ -9,7 +11,15 @@ import { lookupBarcode } from '../lib/off';
 import { uid } from '../lib/store';
 import { Chips, NumField, Sheet } from './ui';
 
-type Mode = 'search' | 'quick' | 'recent' | 'saved' | 'scan' | 'custom';
+type Mode = 'ideas' | 'search' | 'quick' | 'recent' | 'saved' | 'scan' | 'custom';
+
+/** Which food categories come first in the list for each meal (when nothing is typed). */
+const CAT_ORDER: Record<MealId, FoodCat[]> = {
+  breakfast: ['dairy', 'grains', 'fruit', 'drinks', 'protein', 'fats', 'veg', 'dishes', 'snacks', 'legumes'],
+  lunch: ['dishes', 'protein', 'grains', 'veg', 'legumes', 'fats', 'dairy', 'fruit', 'drinks', 'snacks'],
+  dinner: ['dishes', 'protein', 'dairy', 'grains', 'veg', 'legumes', 'fats', 'fruit', 'drinks', 'snacks'],
+  snacks: ['snacks', 'fruit', 'dairy', 'drinks', 'fats', 'grains', 'protein', 'veg', 'legumes', 'dishes'],
+};
 
 function MacroLine({ kcal, p, c, f }: { kcal: number; p: number; c: number; f: number }) {
   return (
@@ -158,7 +168,7 @@ function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved
 
 export function AddFood({ open, onClose, date, meal: initialMeal }: { open: boolean; onClose: () => void; date: string; meal: MealId }) {
   const [meal, setMeal] = useState<MealId>(initialMeal);
-  const [mode, setMode] = useState<Mode>('search');
+  const [mode, setMode] = useState<Mode>('ideas');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [draft, setDraft] = useState<Partial<FoodItem> | undefined>();
@@ -171,13 +181,14 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
   }, []) ?? [];
   const saved = useLiveQuery(() => db.savedMeals.toArray(), []) ?? [];
 
-  useEffect(() => { if (open) { setMeal(initialMeal); setMode('search'); setPicked(null); setQ(''); setBusy(''); } }, [open, initialMeal]);
+  useEffect(() => { if (open) { setMeal(initialMeal); setMode('ideas'); setPicked(null); setQ(''); setBusy(''); } }, [open, initialMeal]);
 
   const results = useMemo(() => {
     const s = q.trim();
-    const list = s ? foods.filter((x) => x.he.includes(s)) : foods;
-    return list.slice(0, 80);
-  }, [foods, q]);
+    if (s) return foods.filter((x) => x.he.includes(s)).slice(0, 80);
+    const order = CAT_ORDER[meal];
+    return [...foods].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat)).slice(0, 80);
+  }, [foods, q, meal]);
 
   const add = async (food: FoodItem, grams: number) => {
     await addEntry({ date, meal, name: food.he, grams, macros: portion(food.per100, grams), foodId: food.id });
@@ -212,7 +223,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
             ))}
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {([['search', '🔎 חיפוש'], ['quick', '⚡ מהיר'], ['recent', '🕘 אחרונים'], ['saved', '⭐ ארוחות שמורות'], ['scan', '📷 ברקוד'], ['custom', '✍️ ידני']] as [Mode, string][]).map(([m, l]) => (
+            {([['ideas', '🍽️ ארוחות'], ['search', '🔎 חיפוש'], ['quick', '⚡ מהיר'], ['recent', '🕘 אחרונים'], ['saved', '⭐ ארוחות שמורות'], ['scan', '📷 ברקוד'], ['custom', '✍️ ידני']] as [Mode, string][]).map(([m, l]) => (
               <button key={m} className={`chip shrink-0 !min-h-[40px] !py-1.5 text-sm ${mode === m ? 'chip-on' : ''}`} onClick={() => { setMode(m); setBusy(''); setDraft(undefined); }}>{l}</button>
             ))}
           </div>
@@ -236,6 +247,13 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
                 {!results.length && <li className="muted text-sm p-2">לא נמצא. נסה <button className="underline" onClick={() => setMode('scan')}>ברקוד</button> או <button className="underline" onClick={() => { setDraft({ he: q }); setMode('custom'); }}>הוסף ידנית</button>.</li>}
               </ul>
             </>
+          )}
+
+          {mode === 'ideas' && (
+            <MealIdeas slot={IDEA_FOR[meal]} onAdd={async (idea) => {
+              for (const [fid, g] of idea.items) { const f = FOOD_BY_ID[fid]; await addEntry({ date, meal, name: f.he, grams: g, macros: portion(f.per100, g), foodId: fid }); }
+              onClose();
+            }} />
           )}
 
           {mode === 'recent' && (
@@ -277,7 +295,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
           {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
           {mode === 'scan' && <Scanner onCode={onCode} />}
           {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} onSaved={(f) => { setBusy(''); setPicked(f); }} />}
-          {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && (
+          {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && mode !== 'ideas' && (
             <button className="btn btn-ghost w-full" onClick={() => setMode('scan')}><Camera size={18} /> סרוק ברקוד של מוצר</button>
           )}
         </div>

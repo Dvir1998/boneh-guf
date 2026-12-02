@@ -9,6 +9,7 @@ export const CARDIO: CardioKind[] = [
   { id: 'spin', he: 'אופני ספינינג', icon: '🔥', met: [5.5, 8, 10], hint: ['קל', 'בינוני', 'אינטרוולים'] },
   { id: 'stairs', he: 'מטפס מדרגות (ClimbMill)', icon: '🪜', met: [6, 8, 9.5], hint: ['קל', 'בינוני', 'מאומץ'] },
   { id: 'rower', he: 'חתירה', icon: '🚣', met: [4.8, 7, 8.5], hint: ['קל', 'בינוני', 'מאומץ'] },
+  { id: 'jumpRope', he: 'קפיצה בחבל', icon: '🪢', met: [8.8, 11.8, 12.3], hint: ['קצב רגוע', 'קצב בינוני', 'מהיר / כפולות'] },
   { id: 'walk', he: 'הליכה בחוץ', icon: '🌳', met: [3, 3.8, 5], hint: ['רגועה', 'מהירה', 'עלייה'] },
 ];
 export const CARDIO_BY_ID = Object.fromEntries(CARDIO.map((c) => [c.id, c])) as Record<string, CardioKind>;

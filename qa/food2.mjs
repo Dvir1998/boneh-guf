@@ -12,7 +12,7 @@ await click('המשך'); await click('המשך'); await click('יאללה, מת�
 await page.waitForTimeout(300);
 await page.getByRole('navigation').getByRole('button', { name: 'תזונה' }).click(); await page.waitForTimeout(300);
 await page.getByRole('button', { name: /הוסף/ }).first().click(); await page.waitForTimeout(300);
-await page.getByPlaceholder(/חפש מזון/).fill('פיתה חלבון');
+await page.getByRole('button', { name: '🔎 חיפוש' }).click(); await page.getByPlaceholder(/חפש מזון/).fill('פיתה חלבון');
 const out = {};
 out.results = await page.locator('li button .font-semibold').allInnerTexts();
 await page.getByRole('button', { name: /פיתה חלבון PRO 21/ }).click(); await page.waitForTimeout(200);

@@ -13,14 +13,27 @@ describe('food database', () => {
 });
 
 import { FOOD_BY_ID } from '../src/content/foods';
-import { ideaMacros, MEAL_IDEAS } from '../src/content/meals';
+import { ideaMacros, ideasFor, MEAL_IDEAS } from '../src/content/meals';
 
-describe('protein meal ideas', () => {
-  it.each(MEAL_IDEAS.map((m) => [m.he, m] as const))('%s uses real foods and is high in protein', (_, m) => {
+describe('meal ideas', () => {
+  it.each(MEAL_IDEAS.map((m) => [m.he, m] as const))('%s uses real foods with realistic weights', (_, m) => {
     for (const [id, g] of m.items) {
       expect(FOOD_BY_ID[id], id).toBeDefined();
       expect(g).toBeGreaterThan(0);
+      expect(g).toBeLessThanOrEqual(500);
     }
-    expect(ideaMacros(m).p).toBeGreaterThanOrEqual(20);
+    const k = ideaMacros(m).kcal;
+    expect(k, 'kcal').toBeGreaterThanOrEqual(m.when.includes('snack') ? 100 : 200);
+    expect(k, 'kcal').toBeLessThanOrEqual(1600);
   });
+  it.each(['breakfast', 'lunch', 'dinner', 'snack'] as const)('%s has a real choice (≥12 ideas, home and out)', (w) => {
+    const list = ideasFor(w);
+    expect(list.length).toBeGreaterThanOrEqual(12);
+    if (w !== 'snack') { expect(list.some((x) => x.out)).toBe(true); expect(list.some((x) => !x.out)).toBe(true); }
+  });
+  it('most ideas are protein-rich (≥20 g)', () => {
+    const rich = MEAL_IDEAS.filter((m) => ideaMacros(m).p >= 20).length;
+    expect(rich / MEAL_IDEAS.length).toBeGreaterThan(0.6);
+  });
+  it('ids are unique', () => expect(new Set(MEAL_IDEAS.map((m) => m.id)).size).toBe(MEAL_IDEAS.length));
 });

@@ -106,7 +106,7 @@ export function Settings() {
               </div>
             )}
           </>
-        ) : <p className="text-sm muted">כל סוגי המכונות זמינים.</p>}
+        ) : <button className="btn btn-ghost w-full" onClick={() => set('gymMachines', Object.keys(MACHINES) as MachineId[])}>סמן אילו מכונות יש במכון שלי</button>}
         <div className="text-sm muted">ציוד כללי:</div>
         <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
       </section>
