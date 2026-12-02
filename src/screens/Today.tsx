@@ -27,7 +27,7 @@ function TodayNutrition() {
     <section className="card p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="section-title !mb-0">🍽️ תזונה היום</div>
-        <button className="text-sm underline text-amber-300" onClick={() => setTab('nutrition')}>הוסף אוכל</button>
+        <button className="text-sm underline text-amber-300 min-h-[40px] px-2" onClick={() => setTab('nutrition')}>הוסף אוכל</button>
       </div>
       <div className="space-y-2 text-sm">
         <div><div className="flex justify-between"><span>קלוריות</span><span className="ltr muted">{r0(total.kcal)}/{t.kcal}</span></div>
@@ -200,7 +200,7 @@ export function Today() {
         <button className="btn btn-primary w-full text-lg" onClick={() => build()}>
           <Sparkles size={20} /> בנה לי אימון
         </button>
-        <button className="text-sm muted underline w-full" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
+        <button className="text-sm muted underline w-full min-h-[40px]" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
       </section>
 
       {plan && (

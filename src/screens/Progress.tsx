@@ -80,7 +80,7 @@ function Strength() {
           {lifts.slice(0, 10).map((l) => (
             <li key={l.id} className="flex justify-between">
               <button className="underline-offset-2 hover:underline text-right" onClick={() => openExercise(l.id)}>{EX_BY_ID[l.id]?.he}</button>
-              <span className="ltr font-bold text-amber-300">{EX_BY_ID[l.id]?.track === 'weight' ? `${Math.round(l.best)} ק״ג` : `${l.best} חזרות`}</span>
+              <span className="ltr font-bold text-amber-300">{EX_BY_ID[l.id]?.track === 'weight' ? (l.best > 0 ? `${Math.round(l.best)} ק״ג` : 'בלי משקל') : `${l.best} חזרות`}</span>
             </li>
           ))}
         </ul>

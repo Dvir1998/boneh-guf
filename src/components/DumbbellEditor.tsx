@@ -31,9 +31,9 @@ export function DumbbellEditor({ value, onChange }: { value: number[]; onChange:
         <div className="text-sm">
           <span className="muted">יש לך: </span>
           {sorted.map((w) => (
-            <span key={w} className="inline-flex items-center gap-1 ms-1 px-2 py-0.5 rounded-full bg-white/10">
+            <span key={w} className="inline-flex items-center gap-0.5 ms-1 mb-1 ps-2.5 rounded-full bg-white/10">
               <span className="ltr">{fmtKg(w)}</span>
-              <button type="button" onClick={() => toggle(w)} aria-label={`הסר ${w}`}><X size={12} /></button>
+              <button type="button" className="w-8 h-8 grid place-items-center rounded-full" onClick={() => toggle(w)} aria-label={`הסר ${fmtKg(w)} ק״ג`}><X size={14} /></button>
             </span>
           ))}
         </div>

@@ -35,7 +35,7 @@ await first.getByLabel('סמן סט 1 כבוצע').click(); await page.waitForTi
 out.timerText = await page.getByRole('timer').innerText();
 await shot('02-superset-hop');
 await click('דלג');
-await click('סיים'); await page.waitForTimeout(600); await shot('03-summary');
+await click('סיים'); await page.waitForTimeout(600); { const y = page.getByRole('button', { name: 'כן, סיים ושמור' }); if (await y.count()) { await y.click(); await page.waitForTimeout(600); } } await shot('03-summary');
 out.summaryLevel = await page.getByText(/רמה/).first().innerText().catch(() => '');
 out.shareBtn = await page.getByRole('button', { name: '📤 שתף' }).count();
 const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);

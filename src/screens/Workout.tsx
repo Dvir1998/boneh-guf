@@ -117,6 +117,7 @@ export function Workout() {
   const [query, setQuery] = useState('');
   const [summary, setSummary] = useState<FinishSummary | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
 
   const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
@@ -205,7 +206,9 @@ export function Workout() {
     speak('המאמן הקולי מופעל. בהצלחה!');
   };
 
-  const finish = async () => {
+  const finish = async (force = false) => {
+    if (!force && doneCount > 0 && doneCount < total) { setConfirmFinish(true); return; }
+    setConfirmFinish(false);
     const s = await finishWorkout();
     if (s && profile.voice) speak(doneCue(s.sets));
     if (s) setSummary(s); else setConfirmEnd(true);
@@ -216,14 +219,14 @@ export function Workout() {
       <header className="card p-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xl font-extrabold">{active.light ? 'יום קל' : 'אימון'} · {active.place === 'home' ? 'בית 🏠' : 'חדר כושר 🏋️'}</div>
+            <div className="text-xl font-extrabold">{active.light ? 'יום קל' : 'אימון'} · {active.place === 'home' ? 'בית 🏠' : `${profile.gymId === 'naim' ? 'סטודיו נעים' : 'חדר כושר'} 🏋️`}</div>
             <div className="muted text-sm"><span className="ltr">{doneCount}/{total}</span> סטים הושלמו</div>
           </div>
           <div className="flex gap-2">
             <button className={`btn !py-2 !px-3 ${profile.voice ? 'btn-primary' : 'btn-ghost'}`} onClick={toggleVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>
               {profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}
             </button>
-            <button className="btn btn-primary !py-2" onClick={finish}>סיים</button>
+            <button className="btn btn-primary !py-2" onClick={() => finish()}>סיים</button>
           </div>
         </div>
         <div className="bar mt-3"><i style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }} /></div>
@@ -301,7 +304,7 @@ export function Workout() {
       })}
 
       <button className="btn btn-ghost w-full" onClick={() => setAdding(true)}><Plus size={18} /> הוסף תרגיל</button>
-      <button className="btn btn-primary w-full text-lg" onClick={finish}>סיים אימון 🏁</button>
+      <button className="btn btn-primary w-full text-lg" onClick={() => finish()}>סיים אימון 🏁</button>
       <button className="btn btn-danger w-full" onClick={() => setConfirmEnd(true)}>בטל אימון</button>
 
       {rest && <RestTimer rest={rest} voice={!!profile.voice} onAdd={() => setRest({ ...rest, endAt: rest.endAt + 30_000 })} onSkip={() => setRest(null)} />}
@@ -332,6 +335,14 @@ export function Workout() {
             </li>
           ))}
         </ul>
+      </Sheet>
+
+      <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title="לסיים את האימון?">
+        <p className="mb-4">סימנת <span className="ltr font-bold">{doneCount}/{total}</span> סטים. רק הסטים שסימנת יישמרו — מה שלא סימנת לא ייספר.</p>
+        <div className="flex gap-2">
+          <button className="btn btn-primary flex-1" onClick={() => finish(true)}>כן, סיים ושמור</button>
+          <button className="btn btn-ghost flex-1" onClick={() => setConfirmFinish(false)}>המשך להתאמן</button>
+        </div>
       </Sheet>
 
       <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="לבטל את האימון?">

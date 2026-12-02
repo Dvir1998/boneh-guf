@@ -26,7 +26,7 @@ function Amount({ food, onAdd, onBack }: { food: FoodItem; onAdd: (grams: number
   const m = portion(food.per100, grams);
   return (
     <div className="space-y-4">
-      <button className="text-sm muted underline" onClick={onBack}>→ חזרה לרשימה</button>
+      <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={onBack}>→ חזרה לרשימה</button>
       <div>
         <div className="text-xl font-extrabold">{food.he}</div>
         <div className="text-xs muted">ל-100 גרם: <MacroLine {...food.per100} /></div>

@@ -122,6 +122,40 @@ export function Nutrition() {
         </p>
       </section>
 
+      {MEALS.map((m) => {
+        const list = entries.filter((e) => e.meal === m.id);
+        const kcal = list.reduce((a, e) => a + e.macros.kcal, 0);
+        const p = list.reduce((a, e) => a + e.macros.p, 0);
+        return (
+          <section key={m.id} className="card p-4">
+            <div className="flex items-center gap-2">
+              <div className="flex-1"><b>{m.icon} {m.he}</b> <span className="text-sm muted">· <span className="ltr">{r0(kcal)}</span> קק״ל · חלבון <span className="ltr">{r0(p)}</span></span></div>
+              {list.length > 0 && <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSaveMeal(m.id)} aria-label={`שמור את ${m.he} כארוחה קבועה`}><Star size={16} /></button>}
+              <button className="btn btn-primary !min-h-0 !p-2" onClick={() => setAdding(m.id)} aria-label={`הוסף ל${m.he}`}><Plus size={20} /></button>
+            </div>
+            {list.length > 0 && (
+              <ul className="mt-2 divide-y divide-white/10">
+                {list.map((e) => (
+                  <li key={e.id} className="flex items-center gap-2 py-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate">{e.name}</div>
+                      <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
+                    </div>
+                    <b className="ltr text-amber-300">{r0(e.macros.kcal)}</b>
+                    <button className="p-2 muted" onClick={() => db.food.delete(e.id)} aria-label={`מחק ${e.name}`}><Trash2 size={16} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+
+      <button className="card w-full p-4 text-right flex items-center gap-3" onClick={() => { setIdeas(true); setAdded(null); }}>
+        <span className="text-3xl">💡</span>
+        <span className="flex-1"><b>רעיונות לארוחות עשירות בחלבון</b><br /><span className="text-sm muted">{leftP > 0 ? <>חסרים לך עוד <b className="ltr">{r0(leftP)}</b> ג׳ חלבון היום — בחר ארוחה והיא תתווסף בלחיצה</> : 'הגעת ליעד החלבון היום 💪'}</span></span>
+      </button>
+
       <section className="card p-4 flex items-center gap-3">
         <button className={`w-14 h-14 shrink-0 rounded-2xl grid place-items-center text-2xl border-2 ${creatine ? 'bg-emerald-500 border-emerald-300' : 'border-white/30 bg-white/5'}`}
           onClick={() => toggleCreatine(date, creatineG)} aria-pressed={!!creatine} aria-label="סמן קריאטין">{creatine ? '✓' : '💊'}</button>
@@ -151,40 +185,6 @@ export function Nutrition() {
         </div>
         <p className="text-xs muted mt-2">{trainedOn ? 'יום אימון: היעד כולל עוד חצי ליטר.' : 'בערך 35 מ״ל לכל ק״ג משקל גוף.'} קריאטין עובד טוב יותר כשהגוף מספיק רטוב.</p>
       </section>
-
-      <button className="card w-full p-4 text-right flex items-center gap-3" onClick={() => { setIdeas(true); setAdded(null); }}>
-        <span className="text-3xl">💡</span>
-        <span className="flex-1"><b>רעיונות לארוחות עשירות בחלבון</b><br /><span className="text-sm muted">{leftP > 0 ? <>חסרים לך עוד <b className="ltr">{r0(leftP)}</b> ג׳ חלבון היום — בחר ארוחה והיא תתווסף בלחיצה</> : 'הגעת ליעד החלבון היום 💪'}</span></span>
-      </button>
-
-      {MEALS.map((m) => {
-        const list = entries.filter((e) => e.meal === m.id);
-        const kcal = list.reduce((a, e) => a + e.macros.kcal, 0);
-        const p = list.reduce((a, e) => a + e.macros.p, 0);
-        return (
-          <section key={m.id} className="card p-4">
-            <div className="flex items-center gap-2">
-              <div className="flex-1"><b>{m.icon} {m.he}</b> <span className="text-sm muted">· <span className="ltr">{r0(kcal)}</span> קק״ל · חלבון <span className="ltr">{r0(p)}</span></span></div>
-              {list.length > 0 && <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSaveMeal(m.id)} aria-label={`שמור את ${m.he} כארוחה קבועה`}><Star size={16} /></button>}
-              <button className="btn btn-primary !min-h-0 !p-2" onClick={() => setAdding(m.id)} aria-label={`הוסף ל${m.he}`}><Plus size={20} /></button>
-            </div>
-            {list.length > 0 && (
-              <ul className="mt-2 divide-y divide-white/10">
-                {list.map((e) => (
-                  <li key={e.id} className="flex items-center gap-2 py-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="truncate">{e.name}</div>
-                      <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
-                    </div>
-                    <b className="ltr text-amber-300">{r0(e.macros.kcal)}</b>
-                    <button className="p-2 muted" onClick={() => db.food.delete(e.id)} aria-label={`מחק ${e.name}`}><Trash2 size={16} /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        );
-      })}
 
       <section className="card p-4 space-y-3">
         <div className="section-title">⚖️ משקל גוף</div>

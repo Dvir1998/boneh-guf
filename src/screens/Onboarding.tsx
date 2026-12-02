@@ -99,7 +99,8 @@ export function Onboarding() {
         <div className="space-y-4">
           <h2 className="text-2xl font-extrabold">איפה אתה מתאמן? 🏋️</h2>
           <Chips value={p.gymId ?? ''} onChange={(id) => setP(applyGym(p, id))} options={GYMS.map((g) => ({ v: g.id, l: g.he }))} />
-          <p className="muted text-sm">בסטודיו נעים האימונים ייבנו רק מהמכשירים שיש שם. ציוד כללי (בטל מה שאין):</p>
+          {p.gymId === 'naim' && <p className="text-sm text-amber-300">בסטודיו נעים האימונים ייבנו רק מהמכשירים שיש שם.</p>}
+          <p className="muted text-sm">ציוד כללי שיש לך במכון (בטל מה שאין):</p>
           <Chips value={p.gymEquip} onChange={(q) => toggle('gymEquip', q)} options={GYM_EQUIP.map((q) => ({ v: q, l: EQUIP_HE[q] }))} />
         </div>
       ),
@@ -130,7 +131,7 @@ export function Onboarding() {
   return (
     <div className="relative min-h-screen max-w-lg mx-auto px-5 pt-10 pb-32">
       {step === 0 && <Fireflies />}
-      <div className="flex gap-1.5 mb-8" aria-label={`שלב ${step + 1} מתוך ${steps.length}`}>
+      <div className="flex gap-1.5 mb-8" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1} aria-label={`שלב ${step + 1} מתוך ${steps.length}`}>
         {steps.map((_, i) => <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: i <= step ? '#ffb020' : 'var(--track)' }} />)}
       </div>
       <div key={step} className="fade-in relative">{cur.body}</div>

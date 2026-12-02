@@ -31,7 +31,7 @@ const doneNow = await page.getByRole('button', { name: /בטל סט/ }).count();
 await page.getByRole('button', { name: /איך מבצעים/ }).first().click(); await page.waitForTimeout(600); await shot('10-exercise');
 await page.getByRole('button', { name: 'סגור' }).last().click();
 await page.getByRole('button', { name: 'סמן סט 3 כבוצע' }).first().click();
-await page.getByRole('button', { name: 'סיים אימון 🏁' }).click(); await page.waitForTimeout(500); await shot('11-summary');
+await page.getByRole('button', { name: 'סיים אימון 🏁' }).click(); await page.waitForTimeout(500); { const y = page.getByRole('button', { name: 'כן, סיים ושמור' }); if (await y.count()) { await y.click(); await page.waitForTimeout(600); } } await shot('11-summary');
 await click('מעולה! 💪');
 await page.getByRole('navigation').getByRole('button', { name: 'תרגילים' }).click(); await page.waitForTimeout(500); await shot('12-library');
 await page.getByRole('navigation').getByRole('button', { name: 'התקדמות' }).click(); await page.waitForTimeout(400); await shot('13-progress');
