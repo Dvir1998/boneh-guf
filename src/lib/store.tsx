@@ -1,3 +1,4 @@
+import { syncGymPreset } from './gym';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EX_BY_ID } from '../content/exercises';
 import type { Place } from '../content/types';
@@ -49,7 +50,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [exerciseOpen, openExercise] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const [p, s, a] = await Promise.all([data.getProfile(), data.listSessions(), data.getActive()]);
+    const [p0, s, a] = await Promise.all([data.getProfile(), data.listSessions(), data.getActive()]);
+    const synced = p0 ? syncGymPreset(p0) : null;
+    if (synced) await data.saveProfile(synced);
+    const p = synced ?? p0;
     setProfile(p);
     setSessions(s);
     setActive(a);

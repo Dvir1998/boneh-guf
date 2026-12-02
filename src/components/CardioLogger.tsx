@@ -7,6 +7,9 @@ import { dayKey } from '../engine/nutrition';
 import { uid, useApp } from '../lib/store';
 import { NumField, Sheet } from './ui';
 
+/** Photos of the cardio machines at Studio Na'im. */
+const NAIM_PHOTO: Record<string, string> = { treadmillWalk: 'treadmill', treadmillRun: 'treadmill', elliptical: 'elliptical', bike: 'bike', spin: 'spin', stairs: 'climbmill', rower: 'rower' };
+
 export const useCardio = (date: string) => useLiveQuery(() => db.cardio.where('date').equals(date).toArray(), [date]) ?? [];
 
 /** Log a cardio block: machine, minutes, effort. Saved per day, separate from strength sessions. */
@@ -32,6 +35,7 @@ export function CardioLogger({ open, onClose, date = dayKey() }: { open: boolean
             <button key={c.id} className={`chip !min-h-[44px] text-sm ${kind === c.id ? 'chip-on' : ''}`} aria-pressed={kind === c.id} onClick={() => setKind(c.id)}>{c.icon} {c.he}</button>
           ))}
         </div>
+        {profile.gymId === 'naim' && NAIM_PHOTO[kind] && <img src={`./gym/${NAIM_PHOTO[kind]}.webp`} alt={`${k.he} בסטודיו נעים`} className="w-full max-h-48 object-cover rounded-xl" loading="lazy" />}
         <NumField label="כמה דקות?" suffix="דק׳" step={5} value={minutes} onChange={setMinutes} />
         <div>
           <div className="text-sm muted mb-1">עצימות</div>

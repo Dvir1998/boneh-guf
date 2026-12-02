@@ -8,6 +8,7 @@ export type Equip =
 
 /** A specific gym station. Exercises that need one are only offered where that station exists. */
 export type MachineId =
+  | 'abBench'
   | 'chestPress' | 'shoulderPress' | 'pecFly' | 'latPulldown' | 'seatedRow' | 'bicepsCurl'
   | 'legPress' | 'legExtension' | 'legCurl' | 'absCrunch' | 'hipAbAd' | 'assistedChinDip'
   | 'smith' | 'functionalTrainer' | 'backExtension' | 'preacherBench' | 'benchStation'

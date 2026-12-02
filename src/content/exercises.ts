@@ -210,6 +210,8 @@ EXERCISES.push(
     'כוונו את המושב כך שהמרפק מול ציר המכונה|זרועות על הכרית, אחזו בידיות|כופפו עד כיווץ מלא|חזרו לאט כמעט עד יישור', 'ישבן מתרומם|ירידה מהירה בלי שליטה'),
   e('absMachine', 'כפיפות בטן במכונה', 'Ab Crunch Machine', ['abs'], [], ['machine'], G, 'isolation', 'weight', [10, 20],
     'כוונו את המושב ואחזו בידיות/בכריות|כופפו את הגו קדימה בעזרת הבטן, לא הידיים|חזרו לאט בלי לתת למשקל לנחות', 'משיכה עם הידיים|תנופה'),
+  e('declineCrunch', 'כפיפות בטן בספסל שיפוע שלילי', 'Decline Crunch', ['abs'], [], ['bench'], G, 'isolation', 'reps', [10, 20],
+    'נעלו את הרגליים מתחת לכריות בראש הספסל ושכבו לאחור|ידיים ליד הרקות או צלחת על החזה|גלגלו את הגב העליון למעלה בכיווץ בטן — לא עד הישיבה|רדו לאט עד שהשכמות כמעט נוגעות', 'משיכת הראש עם הידיים|עלייה מלאה בתנופה (זה כבר עבודה של מכופפי הירך)|נחיתה מהירה למטה'),
   e('hipAbduction', 'הרחקת ירכיים במכונה', 'Thigh Abductor', ['glutes'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
     'שבו עם גב צמוד, ברכיים בתוך הכריות החיצוניות|דחפו את הברכיים החוצה ככל שנוח|החזיקו שנייה וחזרו לאט', 'גוף מתנדנד קדימה ואחורה|טווח קצר עם משקל כבד'),
   e('assistedPullup', 'מתח בעזרה (מכונה)', 'Assisted Pull-up', ['lats'], ['biceps', 'upperBack'], ['machine'], G, 'compound', 'weight', [6, 12],
@@ -239,7 +241,7 @@ const MACHINE_OF: Record<string, Exercise['machine']> = {
   machineLateral: 'lateralMachine', latPulldown: 'latPulldown', closePulldown: 'latPulldown', cableRow: 'seatedRow',
   machineRow: 'chestSupportedRow', preacherCurl: 'preacherBench', machineBicepsCurl: 'bicepsCurl', legPress: 'legPress',
   legPressCalf: 'legPress', legExtension: 'legExtension', legCurl: 'legCurl', hackSquat: 'hackSquat', machineCalfRaise: 'calfMachine',
-  seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', hipAbduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
+  seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', declineCrunch: 'abBench', hipAbduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
   assistedDip: 'assistedChinDip', backExtension: 'backExtension', smithSquat: 'smith', smithIncline: 'smith',
   squat: 'squatRack', bbOhp: 'squatRack',
   facePull: 'functionalTrainer', cableLateral: 'functionalTrainer', cableFly: 'functionalTrainer', cableCurl: 'functionalTrainer',
@@ -275,7 +277,7 @@ const VIDEOS: Record<string, string> = {
   wristCurl: 'kEXbp67nJDc', reverseWristCurl: 'GVz_au4X24M', bbWristCurl: 'q3p0HDQU_zk',
   // core
   crunch: 'qZq9bNk1owk', lyingLegRaise: 'TE7R8Mkb9Bw', deadBug: 'bxn9FBrt4-A', hangingKneeRaise: 'O7iDA3ory-w',
-  hangingLegRaise: 'ByPKcOzBH1g', cableCrunch: 'kc0PRn372lo', absMachine: 'CNHS2OoUi30',
+  hangingLegRaise: 'ByPKcOzBH1g', cableCrunch: 'kc0PRn372lo', absMachine: 'CNHS2OoUi30', declineCrunch: 'xfNAzPwNRqw',
   // legs
   bulgarian: 'TEXl2b3__S4', hackSquat: 'Ga0RyX33RPM', dbRdl: 'wqMYwk_-P14', singleLegRdl: '6pEL3KxnlEo',
   slidingLegCurl: '2phNwmuET64', bbRdl: '5jO4u1HFkTA', hipThrust: 'grVvryTVQi8', cableKickback: 'SqO-VUEak2M',

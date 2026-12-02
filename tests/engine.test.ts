@@ -170,3 +170,24 @@ describe('balanced workouts (push / pull / legs)', () => {
     expect(p.items.some((it) => EX_BY_ID[it.exerciseId].primary.includes('quads'))).toBe(false);
   });
 });
+
+import { applyGym, syncGymPreset } from '../src/lib/gym';
+describe('gym preset sync', () => {
+  const naim = GYMS.find((g) => g.id === 'naim')!;
+  const old = { ...profile, gymId: 'naim', gymMachines: naim.machines!.filter((m) => m !== 'abBench') };
+  it('adds the ab bench once to an older Na\'im profile', () => {
+    const p = syncGymPreset(old)!;
+    expect(p.gymMachines).toContain('abBench');
+    expect(syncGymPreset(p)).toBeNull();
+  });
+  it('does not re-add a machine the user switched off', () => {
+    const p = syncGymPreset(old)!;
+    const off = { ...p, gymMachines: p.gymMachines!.filter((m) => m !== 'abBench') };
+    expect(syncGymPreset(off)).toBeNull();
+  });
+  it('a fresh Na\'im profile needs no sync; decline crunch is available there', () => {
+    const p = applyGym(profile, 'naim');
+    expect(syncGymPreset(p)).toBeNull();
+    expect(available('gym', { ...p, gymEquip: GYM_EQUIP }).map((x) => x.id)).toContain('declineCrunch');
+  });
+});

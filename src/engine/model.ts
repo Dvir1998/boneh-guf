@@ -24,6 +24,8 @@ export interface Profile {
   /** Which gym the user trains at; null/undefined machines = generic full gym. */
   gymId?: string;
   gymMachines?: MachineId[] | null;
+  /** Preset machines as of the last sync (to add newly added machines once). */
+  gymPresetSeen?: MachineId[];
   /** Pair exercises into supersets to save time. */
   supersets?: boolean;
   /** Hebrew voice coach during workouts. */

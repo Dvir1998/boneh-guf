@@ -57,6 +57,7 @@ export const IMAGES: Record<string, string> = {
  "reverseWristCurl": "Seated_Dumbbell_Palms-Down_Wrist_Curl",
  "bbWristCurl": "Palms-Up_Barbell_Wrist_Curl_Over_A_Bench",
  "crunch": "Crunches",
+ "declineCrunch": "Decline_Crunch",
  "lyingLegRaise": "Flat_Bench_Lying_Leg_Raise",
  "deadBug": "Dead_Bug",
  "hangingKneeRaise": "Hanging_Pike",
