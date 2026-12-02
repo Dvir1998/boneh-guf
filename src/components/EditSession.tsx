@@ -1,3 +1,4 @@
+import { isLoadable } from '../engine/progression';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
@@ -33,10 +34,14 @@ export function EditSession({ session, onClose }: { session: Session | null; onC
           return (
             <div key={ei} className="card p-3">
               <div className="font-bold mb-2">{ex.he}</div>
-              <div className="grid gap-2 items-center" style={{ gridTemplateColumns: ex.track === 'weight' ? '1.5rem 1fr 1fr 2.75rem' : '1.5rem 1fr 2.75rem' }}>
+              <div className="grid gap-2 items-center" style={{ gridTemplateColumns: ex.track === 'weight' || isLoadable(ex) ? '1.5rem 1fr 1fr 2.75rem' : '1.5rem 1fr 2.75rem' }}>
                 {e.sets.map((x, si) => (
                   <div key={si} className="contents">
                     <span className="ltr font-bold text-center">{si + 1}</span>
+                    {isLoadable(ex) && (
+                      <input className="field text-center !py-1" dir="ltr" type="number" inputMode="text" step={2.5} value={x.weight ?? ''} placeholder="גוף"
+                        aria-label={`${ex.he} סט ${si + 1} משקל נוסף`} onChange={(ev) => patch(ei, si, { weight: ev.target.value === '' ? undefined : Number(ev.target.value) })} />
+                    )}
                     {ex.track === 'weight' && (
                       <input className="field text-center !py-1" dir="ltr" type="number" inputMode="decimal" step={0.5} min={0} value={x.weight ?? ''}
                         aria-label={`${ex.he} סט ${si + 1} משקל`} onChange={(ev) => patch(ei, si, { weight: ev.target.value === '' ? undefined : Number(ev.target.value) })} />

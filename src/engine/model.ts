@@ -1,4 +1,5 @@
 import type { Equip, MachineId, Place } from '../content/types';
+export type { Place };
 import type { Goal } from './nutrition';
 
 export interface Profile {
@@ -38,6 +39,8 @@ export interface Profile {
   notes?: Record<string, string>;
   /** Weekdays (0=Sunday) the user plans to train — for the week view and reminders. */
   trainDays?: number[];
+  /** Equipment planned per training weekday; a day without an entry asks every time. */
+  dayPlace?: Partial<Record<number, Place>>;
   /** Reminder times "HH:MM". */
   remindAt?: { workout?: string; creatine?: string };
   /** Profile picture: small JPEG data URL, or "av:<id>" for a built-in avatar. */

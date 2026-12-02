@@ -123,7 +123,7 @@ export async function shareCard(c: ShareCard): Promise<'shared' | 'downloaded' |
 /** Builds the share card for a finished session. */
 export function cardFor(s: Session, prIds: string[], lv: { n: number; title: string }): ShareCard {
   const done = s.exercises.flatMap((e) => e.sets.filter((x) => x.done).map((x) => ({ ...x, ex: EX_BY_ID[e.exerciseId] })));
-  const volume = Math.round(done.reduce((a, x) => a + (x.weight ?? 0) * x.reps, 0));
+  const volume = Math.round(done.reduce((a, x) => a + Math.max(0, x.weight ?? 0) * x.reps, 0));
   const minutes = s.end ? Math.max(1, Math.round((s.end - s.start) / 60000)) : 0;
   const muscles = [...new Set(s.exercises.flatMap((e) => EX_BY_ID[e.exerciseId]?.primary ?? []))].slice(0, 5).map((m) => MUSCLES[m].he).join(' · ');
   return {

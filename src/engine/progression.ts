@@ -13,13 +13,34 @@ export interface ProgressCtx {
 
 const round = (x: number, step: number) => Math.round(x / step) * step;
 
-/** Epley estimated one-rep max. Bodyweight sets count reps only. */
-export function e1rm(s: SetLog): number {
-  return (s.weight ?? 0) > 0 ? (s.weight as number) * (1 + s.reps / 30) : s.reps;
+/** Reference body weight, used only to compare sets of the same bodyweight exercise with each other. */
+export const REF_BW = 75;
+
+/** Bodyweight exercises that can be loaded: + kg on a dip belt, or − kg of help on an assisted machine (Gravitron). */
+export const LOADABLE = new Set(['pullup', 'chinup', 'dips', 'barDips']);
+export const isLoadable = (ex?: Exercise | null) => !!ex && ex.track === 'reps' && LOADABLE.has(ex.id);
+
+/**
+ * Effective load of a set, for comparing sets of one exercise.
+ * Assisted machines log the help, so less help = more load. Bodyweight sets log extra kg
+ * (+ belt / − Gravitron) on top of the body.
+ */
+export function effLoad(s: SetLog, ex?: Exercise | null): number {
+  const w = s.weight ?? 0;
+  if (!ex) return w;
+  if (ex.assist && ex.track === 'weight') return Math.max(1, REF_BW - w);
+  if (ex.track === 'reps') return LOADABLE.has(ex.id) ? Math.max(1, REF_BW + w) : 0;
+  return w;
 }
 
-export function bestE1rm(sets: SetLog[]): number {
-  return sets.filter((s) => s.done).reduce((m, s) => Math.max(m, e1rm(s)), 0);
+/** Epley estimated one-rep max on the effective load. Plain bodyweight sets count reps only. */
+export function e1rm(s: SetLog, ex?: Exercise | null): number {
+  const L = effLoad(s, ex);
+  return L > 0 ? L * (1 + s.reps / 30) : s.reps;
+}
+
+export function bestE1rm(sets: SetLog[], ex?: Exercise | null): number {
+  return sets.filter((s) => s.done).reduce((m, s) => Math.max(m, e1rm(s, ex)), 0);
 }
 
 function usesOwnedDumbbells(ex: Exercise, ctx: ProgressCtx) {
@@ -80,12 +101,19 @@ export function nextTarget(ex: Exercise, history: SetLog[][], ctx: ProgressCtx):
   const allTop = last.every((s) => s.reps >= hi);
 
   // Performance dropped two sessions in a row → suggest an easier week.
-  const done = history.map((h) => bestE1rm(h)).filter((x) => x > 0);
+  const done = history.map((h) => bestE1rm(h, ex)).filter((x) => x > 0);
   const dropNote = done.length >= 3 && done[0] < done[1] && done[1] < done[2]
     ? 'הביצועים ירדו פעמיים ברצף — שקול שבוע קל (חצי סטים)' : undefined;
 
   if (ex.track === 'reps') {
     const addW = last[0].weight;
+    if (addW !== undefined && addW < 0) {
+      // Gravitron help: less help = harder.
+      if (allTop) return { weight: Math.min(0, addW + 5), reps: lo, note: addW + 5 >= 0 ? '💪 בלי עזרה הפעם!' : '💪 מורידים עזרה ב-5 ק״ג!' };
+      if (minReps < lo - 2) return { weight: addW - 5, reps: lo, note: 'היה קשה מדי — מוסיפים עזרה' };
+      return { weight: addW, reps: Math.min(hi, Math.max(lo, minReps + 1)), note: dropNote };
+    }
+    if (addW !== undefined && addW > 0 && allTop) return { weight: addW + 2.5, reps: lo, note: '💪 מוסיפים משקל לחגורה!' };
     if (allTop && ex.harder) return { weight: addW, reps: Math.min(minReps + 1, MAX_REPS), note: maxedNote(ex) };
     if (minReps >= MAX_REPS) return { weight: addW, reps: MAX_REPS, note: maxedNote(ex) };
     return { weight: addW, reps: Math.max(lo, minReps + 1), note: dropNote };

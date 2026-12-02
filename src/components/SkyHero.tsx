@@ -24,7 +24,7 @@ export function useHour() {
   return h;
 }
 
-export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H }: { hour: number; top?: ReactNode; children?: ReactNode; bleed?: string; height?: number }) {
+export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H, catLeft = false }: { hour: number; top?: ReactNode; children?: ReactNode; bleed?: string; height?: number; catLeft?: boolean }) {
   const [c1, c2] = skyColors(hour);
   const sun = sunPos(hour), moon = moonPos(hour), nf = starFactor(hour), pal = skyPalette(hour);
   const sunUp = sun.p > 0 && sun.p < 1, moonUp = moon.p > 0 && moon.p < 1;
@@ -57,7 +57,7 @@ export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H
       <div aria-hidden className="absolute rounded-[50%]" style={{ bottom: -56, left: -40, right: -40, height: 110, background: 'var(--bg)' }} />
 
       {/* Studio Na'im's cat stretching on the hill */}
-      <div className="absolute sky-floaty" style={{ bottom: 38, left: '50%', width: 210, marginLeft: -105, color: pal.cat, filter: `drop-shadow(0 10px 14px ${pal.catShadow})` }} aria-hidden>
+      <div className="absolute sky-floaty" style={{ bottom: 38, left: catLeft ? '24%' : '50%', width: catLeft ? 176 : 210, marginLeft: catLeft ? -88 : -105, color: pal.cat, filter: `drop-shadow(0 10px 14px ${pal.catShadow})` }} aria-hidden>
         <NaimCat className="w-full h-auto" />
       </div>
       </div>

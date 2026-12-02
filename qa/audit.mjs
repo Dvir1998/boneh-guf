@@ -154,7 +154,7 @@ await snap('settings-after-backup');
 
 // 8. Home workout path as a second day
 await step('back', async () => btn('חזרה').click());
-await step('home-place', async () => btn('🏠 בבית').click());
+await step('home-place', async () => btn('🏠 הציוד שלי בבית').click());
 await step('home-build', async () => btn('בנה לי אימון').click());
 await page.waitForTimeout(400);
 await snap('home-plan');

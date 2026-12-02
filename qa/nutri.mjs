@@ -38,7 +38,7 @@ await page.getByRole('button', { name: /^בוקר קבוע/ }).click(); await pa
 const text = await page.locator('main').innerText();
 await nav('היום'); await page.waitForTimeout(300); await shot('07-today');
 // backup roundtrip contains nutrition
-await page.getByRole('button', { name: 'הגדרות' }).click(); await page.waitForTimeout(200); await shot('08-settings');
+await page.getByRole('button', { name: 'הגדרות', exact: true }).click(); await page.waitForTimeout(200); await shot('08-settings');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'הורד קובץ', exact: true }).click()]);
 const path = await dl.path(); const fs = await import('node:fs'); const bk = JSON.parse(fs.readFileSync(path, 'utf8'));
 console.log(JSON.stringify({ hasCreatine: text.includes('נלקח היום'), foodRows: bk.extra.food.length, weights: bk.extra.weights.length, myFoods: bk.extra.myFoods.length, saved: bk.extra.savedMeals.length, errors }, null, 1));

@@ -1,3 +1,5 @@
+import { isLoadable } from '../engine/progression';
+import { fmtSet } from '../lib/setFormat';
 import { Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ExerciseNote } from '../components/ExerciseNote';
@@ -134,8 +136,8 @@ export function Workout() {
     setDoneTick((x) => x + 1);
     const earlier = active.exercises.filter((x, i) => x.exerciseId === ex.id && i !== ei).flatMap((x) => x.sets)
       .concat(active.exercises[ei].sets.filter((_, j) => j !== si));
-    if (isLivePR(historyFor(sessions, ex.id), earlier, set)) {
-      setPrToast({ key: Date.now(), he: ex.he, text: ex.track === 'weight' && set.weight ? `${fmtKg(set.weight)} ק״ג × ${set.reps}` : `${set.reps} חזרות` });
+    if (isLivePR(historyFor(sessions, ex.id), earlier, set, ex)) {
+      setPrToast({ key: Date.now(), he: ex.he, text: ex.track === 'reps' && !isLoadable(ex) ? `${set.reps} חזרות` : fmtSet(set, ex) });
       navigator.vibrate?.([60, 40, 60, 40, 160]);
       if (profile.voice) speak(`שיא אישי חדש ב${ex.he}!`);
     }
@@ -313,8 +315,8 @@ export function Workout() {
               </div>
             </div>
             <div className="text-sm space-y-0.5 mb-2">
-              {prev && <div className="muted">פעם שעברה: <span className="ltr">{prev.map((x) => (ex.track === 'weight' ? `${fmtKg(x.weight)}×${x.reps}` : `${x.reps}`)).join(', ')}</span></div>}
-              {e.target && <div>🎯 היעד: <b>{targetText(e.target, ex.track)}</b></div>}
+              {prev && <div className="muted">פעם שעברה: <span className="ltr">{prev.map((x) => fmtSet(x, ex)).join(', ')}</span></div>}
+              {e.target && <div>🎯 היעד: <b>{targetText(e.target, ex)}</b></div>}
               {e.target?.note && <div className="text-amber-300">{e.target.note}</div>}
             </div>
             {(() => {
@@ -329,14 +331,20 @@ export function Workout() {
             })()}
             <div className="mb-2"><ExerciseNote key={e.exerciseId} exerciseId={e.exerciseId} /></div>
 
-            <div className="grid gap-2" style={{ gridTemplateColumns: ex.track === 'weight' ? '2rem 1fr 1fr 3.25rem' : '2rem 1fr 3.25rem' }}>
+            <div className="grid gap-2" style={{ gridTemplateColumns: ex.track === 'weight' || isLoadable(ex) ? '2rem 1fr 1fr 3.25rem' : '2rem 1fr 3.25rem' }}>
               <span className="text-xs muted self-end">סט</span>
-              {ex.track === 'weight' && <span className="text-xs muted self-end">ק״ג</span>}
+              {ex.track === 'weight' && <span className="text-xs muted self-end">{ex.assist ? 'עזרה ק״ג' : 'ק״ג'}</span>}
+              {isLoadable(ex) && <span className="text-xs muted self-end">± ק״ג <span className="opacity-70">(+חגורה / −עזרה)</span></span>}
               <span className="text-xs muted self-end">חזרות</span>
               <span />
               {e.sets.map((s, si) => (
                 <div key={si} className="contents">
                   <span className="self-center font-bold text-center ltr">{si + 1}</span>
+                  {isLoadable(ex) && (
+                    <input className="field text-center text-lg font-bold !py-1" dir="ltr" inputMode="text" type="number" step={2.5} placeholder="גוף"
+                      aria-label={`משקל נוסף סט ${si + 1}`} value={s.weight ?? ''} disabled={s.done}
+                      onChange={(ev) => patchSet(ei, si, { weight: ev.target.value === '' ? undefined : Number(ev.target.value) })} />
+                  )}
                   {ex.track === 'weight' && (
                     <input className={`field text-center text-lg font-bold !py-1 ${missing === `${ei}-${si}` ? '!border-red-400' : ''}`} dir="ltr" inputMode="decimal" type="number" step={0.5} min={0} placeholder="ק״ג"
                       aria-label={`משקל סט ${si + 1}`} value={s.weight ?? ''} disabled={s.done}

@@ -32,6 +32,30 @@ export function ReminderSettings({ p, set }: { p: Profile; set: <K extends keyof
       <div className="section-title">📅 ימי אימון ותזכורות</div>
       <div className="text-sm muted">באילו ימים אתה מתכנן להתאמן?</div>
       <Chips value={days} onChange={toggleDay} label="ימי אימון" options={DAYS_HE.map((l, v) => ({ v, l }))} />
+      {days.length > 0 && (
+        <div className="rounded-2xl well p-3 space-y-2">
+          <div className="text-sm font-bold">עם איזה ציוד מתאמנים בכל יום?</div>
+          <div className="text-xs muted">ביום שקבעת, מסך הבית כבר לא ישאל. "כל פעם" = תבחר באותו יום.</div>
+          {days.map((d) => {
+            const v = p.dayPlace?.[d] ?? 'ask';
+            const pick = (x: 'home' | 'gym' | 'ask') => {
+              const next = { ...(p.dayPlace ?? {}) };
+              if (x === 'ask') delete next[d]; else next[d] = x;
+              set('dayPlace', next);
+            };
+            return (
+              <div key={d} className="flex items-center gap-2">
+                <span className="w-14 shrink-0 text-sm font-bold">יום {DAYS_HE[d]}</span>
+                <div className="flex flex-1 rounded-full p-1 bg-black/20" role="group" aria-label={`ציוד ביום ${DAYS_HE[d]}`}>
+                  {([['home', '🏠 בית'], ['gym', '🏋️ חדר כושר'], ['ask', 'כל פעם']] as const).map(([k, l]) => (
+                    <button key={k} className={`flex-1 rounded-full min-h-[36px] text-xs font-bold ${v === k ? 'chip-on' : ''}`} aria-pressed={v === k} onClick={() => pick(k)}>{l}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="text-sm muted">שעת אימון</span>
           <input className="field mt-1 ltr text-center" type="time" value={p.remindAt?.workout ?? '18:00'} onChange={(e) => setTime('workout', e.target.value)} /></label>

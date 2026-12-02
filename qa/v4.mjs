@@ -32,7 +32,7 @@ await page.waitForTimeout(600);
 await shot('03-today');
 out.order = await page.evaluate(() => [...document.querySelectorAll('main > div > header, main > div > section, main section .section-title')].map((e) => (e.querySelector?.('.section-title')?.textContent || e.textContent || '').trim().slice(0, 24)));
 out.sectionTitles = await page.locator('.section-title').allInnerTexts();
-await step('home-plan', async () => { await btn('🏠 בבית').click(); await btn('בנה לי אימון').click(); });
+await step('home-plan', async () => { await btn('🏠 הציוד שלי בבית').click(); await btn('בנה לי אימון').click(); });
 await page.waitForTimeout(300);
 out.homePlan = (await page.locator('section[aria-live]').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
 await shot('04-home-plan');
@@ -52,7 +52,7 @@ out.dinnerOut = (await page.locator('[role=dialog] li .font-bold').allInnerTexts
 await shot('06-ideas-dinner-out');
 await step('close', async () => page.getByRole('button', { name: 'סגור' }).last().click());
 
-await step('settings', async () => { await nav('היום'); await page.getByRole('button', { name: 'הגדרות' }).first().click(); });
+await step('settings', async () => { await nav('היום'); await page.getByRole('button', { name: 'הגדרות', exact: true }).first().click(); });
 await page.waitForTimeout(300);
 out.machineToggles = await page.locator('button.chip[aria-pressed]').filter({ hasText: /מכונת|פולי|האק/ }).count();
 await shot('07-settings');

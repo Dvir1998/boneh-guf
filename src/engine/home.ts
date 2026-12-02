@@ -68,3 +68,10 @@ export function homeStatus(o: {
     headline: g('אתה במסלול הנכון', 'את במסלול הנכון'),
     body: `הגוף מתאושש טוב ורמת העומס מצוינת.${streakTxt}${today}` };
 }
+
+/** The equipment planned for this weekday in Settings, if any (only for planned training days). */
+export function plannedPlace(p: { trainDays?: number[]; dayPlace?: Partial<Record<number, 'home' | 'gym'>> }, d: Date): 'home' | 'gym' | undefined {
+  const wd = d.getDay();
+  if (!p.trainDays?.includes(wd)) return undefined;
+  return p.dayPlace?.[wd];
+}

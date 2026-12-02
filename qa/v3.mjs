@@ -95,7 +95,7 @@ out.goalLine = await page.getByText(/מטרה:/).first().innerText().catch(() =>
 out.targetLine = await page.getByText(/משקל יעד/).first().innerText().catch(() => null);
 await shot('09-nutrition');
 
-await step('settings', async () => { await nav('היום'); await page.getByRole('button', { name: 'הגדרות' }).first().click(); });
+await step('settings', async () => { await nav('היום'); await page.getByRole('button', { name: 'הגדרות', exact: true }).first().click(); });
 await page.waitForTimeout(400);
 out.settingsTarget = await page.getByText(/יעד יומי/).first().innerText().catch(() => null);
 await step('days', async () => { for (const d of ['א׳', 'ג׳', 'ה׳']) await page.getByRole('group', { name: 'ימי אימון' }).getByRole('button', { name: d }).click(); });

@@ -22,7 +22,7 @@ await page.getByLabel('גיל').fill('28'); await click('המשך');
 await page.getByRole('button', { name: '5', exact: true }).click(); await click('המשך');
 await click('המשך'); await click('יאללה, מתחילים');
 await page.waitForTimeout(500);
-await click('🏠 בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400);
+await click('🏠 הציוד שלי בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400);
 await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400);
 await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'סמן סט 1 כבוצע' }).first().click(); await page.waitForTimeout(200);

@@ -1,3 +1,5 @@
+import { isLoadable } from '../engine/progression';
+import { fmtSet } from '../lib/setFormat';
 import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
@@ -94,11 +96,14 @@ export function ExerciseProgress({ sessions }: { sessions: Session[] }) {
   const cur = lifts.find((l) => l.id === pick) ?? lifts.find((l) => l.series.length > 1) ?? lifts[0];
   if (!cur) return null;
   const ex = EX_BY_ID[cur.id];
-  const metrics: Metric[] = ex?.track === 'weight' ? ['e1rm', 'weight', 'volume', 'reps'] : ['reps', 'volume'];
+  const help = !!ex?.assist && ex.track === 'weight';
+  const metrics: Metric[] = help ? ['e1rm', 'weight', 'reps'] : ex?.track === 'weight' ? ['e1rm', 'weight', 'volume', 'reps'] : isLoadable(ex) ? ['e1rm', 'reps'] : ['reps'];
+  const scoreOnly = help || isLoadable(ex);
+  const mLabel = (k: Metric, short: boolean) => (k === 'e1rm' && scoreOnly ? 'מדד כוח' : k === 'weight' && help ? (short ? 'עזרה' : 'עזרה מינימלית') : (short ? METRIC_SHORT : METRIC_HE)[k]);
   const mt = metrics.includes(metric) ? metric : metrics[0];
-  const pts = cur.series.map((p) => ({ x: p.t, y: p[mt] }));
-  const unit = mt === 'reps' ? '' : ' ק״ג';
-  const best = Math.max(...pts.map((p) => p.y));
+  const pts = cur.series.map((p) => ({ x: p.t, y: mt === 'e1rm' && scoreOnly ? Math.round(p.e1rm) : p[mt] }));
+  const unit = mt === 'reps' || (mt === 'e1rm' && scoreOnly) ? '' : ' ק״ג';
+  const best = mt === 'weight' && help ? Math.min(...pts.map((p) => p.y)) : Math.max(...pts.map((p) => p.y));
   return (
     <section className="card p-4 space-y-3" aria-label="התקדמות לפי תרגיל">
       <div className="section-title !mb-0">התקדמות לפי תרגיל</div>
@@ -116,11 +121,11 @@ export function ExerciseProgress({ sessions }: { sessions: Session[] }) {
       )}
       <div className="flex rounded-full p-1 well" role="group" aria-label="מדד">
         {metrics.map((k) => (
-          <button key={k} className={`flex-1 rounded-full min-h-[36px] text-xs font-bold ${mt === k ? 'chip-on' : ''}`} aria-pressed={mt === k} onClick={() => setMetric(k)}>{METRIC_SHORT[k]}</button>
+          <button key={k} className={`flex-1 rounded-full min-h-[36px] text-xs font-bold ${mt === k ? 'chip-on' : ''}`} aria-pressed={mt === k} onClick={() => setMetric(k)}>{mLabel(k, true)}</button>
         ))}
       </div>
       {pts.length > 1
-        ? <LineChart points={pts} label={METRIC_HE[mt]} prs={cur.series.map((p) => p.pr)} unit={unit} height={170} />
+        ? <LineChart points={pts} label={mLabel(mt, false)} prs={cur.series.map((p) => p.pr)} unit={unit} height={170} />
         : <p className="muted text-sm">צריך לפחות 2 אימונים בתרגיל הזה כדי להציג גרף.</p>}
       <div className="flex justify-between text-sm">
         <span>שיא: <b className="ltr">{n(best)}{unit}</b> · <span className="ltr">{cur.series.filter((p) => p.pr).length}</span> שיאים</span>
@@ -152,8 +157,8 @@ export function RecordsList({ sessions }: { sessions: Session[] }) {
                   <span className="text-xs muted">{fmtDate(p.at)} · <span className="ltr">{p.sessions}</span> אימונים</span>
                 </span>
                 <span className="text-left">
-                  <span className="font-black ltr block">{ex?.track === 'weight' && p.weight ? `${fmtKg(p.weight)}×${p.reps}` : `${p.reps}`}</span>
-                  {ex?.track === 'weight' && p.weight ? <span className="text-[11px] muted ltr block">1RM ~{Math.round(p.e1rm)}</span> : <span className="text-[11px] muted block">חזרות</span>}
+                  <span className="font-black ltr block">{fmtSet(p, ex)}</span>
+                  {ex?.track === 'weight' && !ex.assist && p.weight ? <span className="text-[11px] muted ltr block">1RM ~{Math.round(p.e1rm)}</span> : <span className="text-[11px] muted block">{(p.weight ?? 0) < 0 || ex?.assist ? 'עם עזרה' : (p.weight ?? 0) > 0 ? 'עם חגורה' : 'חזרות'}</span>}
                 </span>
                 {p.isNew && <span className="pr-pill">חדש!</span>}
               </button>

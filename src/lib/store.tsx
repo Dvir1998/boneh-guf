@@ -107,8 +107,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!exercises.length) return null;
       const session: Session = { ...active, exercises, end: Date.now() };
       const prs = exercises.flatMap((e) => {
-        const prev = historyFor(sessions, e.exerciseId).map(bestE1rm);
-        const now = bestE1rm(e.sets);
+        const exd = EX_BY_ID[e.exerciseId];
+        const prev = historyFor(sessions, e.exerciseId).map((h) => bestE1rm(h, exd));
+        const now = bestE1rm(e.sets, exd);
         return prev.length && now > Math.max(...prev) ? [{ exerciseId: e.exerciseId, value: now }] : [];
       });
       await data.saveSession(session);
@@ -117,7 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActive(null);
       track('workout-finish');
       const sets = exercises.reduce((a, e) => a + e.sets.length, 0);
-      const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.weight ?? 0) * x.reps, 0), 0);
+      const volume = exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + Math.max(0, x.weight ?? 0) * x.reps, 0), 0);
       return { session, sets, volume, prs, minutes: Math.max(1, Math.round((session.end! - session.start) / 60000)) };
     },
     async discardWorkout() {

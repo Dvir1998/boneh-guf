@@ -218,3 +218,32 @@ input { font: inherit; }
 .av-opt:active { transform: scale(.92); }
 .av-on { box-shadow: 0 0 0 3px #ff9a0a; }
 .avatar-btn { transition: transform .15s; } .avatar-btn:active { transform: scale(.93); }
+
+/* focus workout v2: clear log cards + the coach's stage */
+.log-card { border-radius: 24px; padding: 10px 10px 8px; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.16); display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.log-card:focus-within { border-color: #FFB347; background: rgba(255,179,71,.08); }
+.log-bad { border-color: #f87171 !important; }
+.log-input { width: 100%; text-align: center; font-size: 38px; font-weight: 900; line-height: 1.1; background: rgba(0,0,0,.22); border-radius: 14px; padding: 4px 0; outline: none; color: #fff; }
+.log-input::placeholder { color: rgba(255,255,255,.35); }
+.log-step { flex: 1; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.12); color: #fff; }
+.log-step:active { background: rgba(255,255,255,.25); transform: scale(.97); }
+.coach-stage { animation: fade-in .25s ease both; }
+@keyframes coach-enter { from { opacity: 0; transform: translateY(40px) scale(.88) } to { opacity: 1; transform: none } }
+.coach-enter { animation: coach-enter .45s cubic-bezier(.2, .9, .3, 1.15) both; }
+.coach-enter.c-idle { animation: coach-enter .45s cubic-bezier(.2, .9, .3, 1.15) both, c-idle 3.2s ease-in-out .45s infinite; }
+.coach-enter.c-cheer { animation: coach-enter .35s cubic-bezier(.2, .9, .3, 1.15) both, c-cheer 1.1s cubic-bezier(.3, .7, .4, 1) .35s 2; }
+.stage-glow { position: absolute; left: 0; right: 0; margin-inline: auto; bottom: 4%; width: min(78vw, 340px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,179,71,.32) 0%, rgba(255,179,71,.08) 45%, transparent 70%); animation: sky-glow 3.5s ease-in-out infinite; }
+.stage-bubble { border-radius: 18px; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+.pr-banner { font-weight: 900; font-size: 20px; color: #2a1500; padding: .45rem 1.2rem; border-radius: 999px; background: linear-gradient(180deg, #ffe9a8, #ffd45c 50%, #f5a623);
+  box-shadow: 0 0 0 4px rgba(255,212,92,.25), 0 10px 30px rgba(245,166,35,.45); animation: pop-in .5s cubic-bezier(.2,.9,.3,1.3) both; margin-bottom: 4px; }
+.stage-confetti { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: confetti 1.8s cubic-bezier(.3,.6,.5,1) both; }
+.next-card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+.next-card:active { background: rgba(255,255,255,.16); }
+.coach-face { animation: pop-in .4s ease both; }
+@media (prefers-reduced-motion: reduce) { .coach-enter, .stage-glow, .stage-confetti, .coach-stage { animation: none !important; } }
+
+/* home: welcome line beside the Na'im cat */
+.welcome-card { text-shadow: 0 1px 10px rgba(0,0,0,.18); }
+.welcome-brand { background: linear-gradient(90deg, #FF7A2F, #FFB347 55%, #FFD45C); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 1px rgba(80,30,0,.35)); }
+[data-theme='light'] .welcome-brand { background: linear-gradient(90deg, #C2410C, #E8590C 55%, #D97706); -webkit-background-clip: text; background-clip: text; filter: none; }

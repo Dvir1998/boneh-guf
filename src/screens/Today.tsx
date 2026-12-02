@@ -1,3 +1,4 @@
+import type { Exercise } from '../content/types';
 import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
 import { CardioLogger, useCardio } from '../components/CardioLogger';
@@ -28,12 +29,16 @@ import { targetsFor, useDay } from '../lib/nutri';
 import { dayKey } from '../engine/nutrition';
 import { SettingsButton, SkyHero, useHour } from '../components/SkyHero';
 import { ForYouCard, GoalRings, PathBar, StretchSheet } from '../components/HomeParts';
-import { homeStatus, heList } from '../engine/home';
+import { homeStatus, heList, plannedPlace } from '../engine/home';
 import { greeting, isNight } from '../lib/sky';
 import { regionOf, REGION_HE, type Region } from '../content/stretches';
 
-export function targetText(t: { weight?: number; reps: number }, track: 'weight' | 'reps') {
-  if (track === 'reps') return `${t.reps} חזרות${t.weight ? ` + ${fmtKg(t.weight)} ק״ג` : ''}`;
+export function targetText(t: { weight?: number; reps: number }, ex: Exercise) {
+  if (ex.track === 'reps') {
+    const w = t.weight ?? 0;
+    return `${t.reps} חזרות${w > 0 ? ` + ${fmtKg(w)} ק״ג בחגורה` : w < 0 ? ` (עזרה ${fmtKg(-w)} ק״ג)` : ''}`;
+  }
+  if (ex.assist) return t.weight !== undefined ? `עזרה ${fmtKg(t.weight)} ק״ג × ${t.reps}` : `${t.reps} חזרות`;
   return t.weight !== undefined ? `${fmtKg(t.weight)} ק״ג × ${t.reps}` : `${t.reps} חזרות`;
 }
 
@@ -99,9 +104,14 @@ export function Today() {
   useEffect(() => {
     getMeta<number>('lastBackup').then((t) => setBackupStale(!t || Date.now() - t > 7 * 864e5));
   }, []);
+  const planned = profile ? plannedPlace(profile, new Date()) : undefined;
+  const [changePlace, setChangePlace] = useState(false);
   useEffect(() => {
-    getMeta<{ place: Place; minutes: number }>('lastChoice').then((c) => { if (c) { setPlace(c.place); setMinutes(c.minutes); } });
-  }, []);
+    getMeta<{ place: Place; minutes: number }>('lastChoice').then((c) => {
+      if (c) setMinutes(c.minutes);
+      if (planned) setPlace(planned); else if (c) setPlace(c.place);
+    });
+  }, [planned]);
 
   // a plan that was already started shouldn't reappear after the workout ends
   useEffect(() => { if (active) setPlan(null); }, [active]);
@@ -152,7 +162,13 @@ export function Today() {
             <Flame size={15} className="text-orange-400" /> <span className="ltr">{streak}</span> ברצף</span>}
         </div>
         <SettingsButton night={night} onClick={() => setTab('settings')} />
-      </>} />
+      </>} catLeft>
+        <div className="absolute right-4 bottom-[70px] max-w-[50%] text-right welcome-card fade-in" style={{ color: night ? '#fff' : '#2B211D' }}>
+          <div className="text-[13px] font-semibold opacity-90">ברוכים הבאים</div>
+          <div className="text-[19px] font-extrabold leading-tight">לאפליקציית הבריאות</div>
+          <div className="text-[21px] font-black leading-tight welcome-brand">של סטודיו נעים</div>
+        </div>
+      </SkyHero>
 
       <header className="space-y-1.5 -mt-2 fade-in">
         <p className="muted">{greeting(hour)}, {profile.name}</p>
@@ -219,10 +235,21 @@ export function Today() {
       {!active && (
         <>
       <section className="card p-4 space-y-4">
-        <div>
-          <div className="section-title">איפה מתאמנים היום?</div>
-          <Chips value={place} onChange={(v) => { setPlace(v); setPlan(null); }} options={[{ v: 'home', l: '🏠 בבית' }, { v: 'gym', l: `🏋️ ${profile.gymId ? gymName(profile) : 'חדר כושר'}` }]} />
-        </div>
+        {planned && !changePlace
+          ? (
+            <div className="flex items-center gap-2 rounded-2xl well p-3">
+              <span className="text-2xl" aria-hidden>{place === 'home' ? '🏠' : '🏋️'}</span>
+              <span className="flex-1 text-sm">היום מתאמנים עם <b>{place === 'home' ? 'הציוד שלך בבית' : profile.gymId ? gymName(profile) : 'חדר כושר מלא'}</b><br /><span className="muted text-xs">לפי מה שקבעת בהגדרות</span></span>
+              <button className="text-sm underline min-h-[40px] px-1" onClick={() => setChangePlace(true)}>לשנות להיום</button>
+            </div>
+          ) : (
+            <div>
+              <div className="section-title !mb-1">עם מה מתאמנים היום?</div>
+              <p className="text-xs muted mb-2">אפשר להתאמן בכל מקום. הבחירה קובעת מאיזה ציוד נבנה האימון.</p>
+              <Chips value={place} onChange={(v) => { setPlace(v); setPlan(null); }} options={[{ v: 'home', l: '🏠 הציוד שלי בבית' }, { v: 'gym', l: `🏋️ ${profile.gymId ? gymName(profile) : 'חדר כושר מלא'}` }]} />
+              {!profile.trainDays?.length && <button className="text-xs muted underline mt-2 min-h-[32px]" onClick={() => setTab('settings')}>מתאמן בימים קבועים? קבע בהגדרות ולא נשאל כל פעם</button>}
+            </div>
+          )}
         <div>
           <div className="section-title">כמה זמן יש לך?</div>
           <Chips value={minutes} onChange={(v) => { setMinutes(v); setPlan(null); }} options={[15, 20, 30, 45, 60, 75].map((m) => ({ v: m, l: <span className="ltr">{m}′</span> }))} />
@@ -270,7 +297,7 @@ export function Today() {
                   </button>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold truncate">{ex.he}</div>
-                    <div className="text-sm muted"><span className="ltr">{it.sets}</span> סטים · {targetText(it.target, ex.track)}</div>
+                    <div className="text-sm muted"><span className="ltr">{it.sets}</span> סטים · {targetText(it.target, ex)}</div>
                   </div>
                   <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSwapFor(i)} aria-label={`החלף את ${ex.he}`}><Repeat size={18} /></button>
                 </li>

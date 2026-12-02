@@ -15,23 +15,26 @@ await click('בנה לי אימון'); await page.waitForTimeout(300);
 await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(900);
 const out = {};
 out.focus = await page.getByRole('region', { name: 'מצב אימון ממוקד' }).count();
-out.coachSrc = await page.locator('.coach-img').getAttribute('src');
+out.coachFace = await page.locator('.coach-face').getAttribute('src');
 out.bubble = await page.locator('.coach-bubble').innerText();
 await page.screenshot({ path: 'shots/focus-start.png' });
 // set a weight if empty, bump reps, tick
-const w = page.getByRole('spinbutton', { name: 'ק״ג' });
-if (await w.count()) { if (!(await w.inputValue())) await w.fill('20'); await click('הוסף ק״ג'); out.weightAfterUp = await w.inputValue(); }
+const w = page.getByRole('textbox', { name: /משקל|עזרה/ });
+if (await w.count()) { if (!(await w.inputValue())) { await w.fill('20'); await w.blur(); } await click('הוסף משקל'); out.weightAfterUp = await w.inputValue(); }
 await click('הוסף חזרות');
+out.reps = await page.getByRole('textbox', { name: 'חזרות' }).inputValue();
+await page.screenshot({ path: 'shots/focus-filled.png' });
 await click(/סמן סט 1 של/); await page.waitForTimeout(500);
 out.cheerSrc = await page.locator('.coach-img').getAttribute('src');
 out.sparks = await page.locator('.spark').count();
 await page.screenshot({ path: 'shots/focus-cheer.png' });
-await page.waitForTimeout(2300);
+await page.waitForTimeout(2600);
 out.restTimer = await page.getByRole('timer').getAttribute('aria-label');
 out.restSrc = await page.locator('.coach-img').getAttribute('src');
 await page.screenshot({ path: 'shots/focus-rest.png' });
-await click('+30″'); await click('דלג'); await page.waitForTimeout(300);
-out.afterSkip = await page.getByRole('timer').getAttribute('aria-label');
+await click('+30″'); await click('דלג'); await page.waitForTimeout(400);
+out.afterSkipTimer = await page.getByRole('timer').count();
+out.backToSet = await page.getByRole('button', { name: /סמן סט 2 של/ }).count();
 await click('תצוגת רשימה'); await page.waitForTimeout(400);
 out.listView = await page.getByRole('button', { name: 'מצב פוקוס עם המאמן' }).count();
 out.listSetDone = await page.getByRole('button', { name: 'בטל סט 1' }).count();

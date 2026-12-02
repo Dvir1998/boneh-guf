@@ -91,3 +91,16 @@ describe('theme', () => {
     expect(resolveTheme('light', at(23))).toBe('light');
   });
 });
+
+import { plannedPlace } from '../src/engine/home';
+describe('equipment planned per weekday', () => {
+  const tue = new Date(2026, 11, 1); // Tuesday
+  it('uses the day set in Settings', () => {
+    expect(plannedPlace({ trainDays: [0, 2], dayPlace: { 0: 'home', 2: 'gym' } }, tue)).toBe('gym');
+  });
+  it('asks when the day has no plan, or is not a training day', () => {
+    expect(plannedPlace({ trainDays: [2] }, tue)).toBeUndefined();
+    expect(plannedPlace({ trainDays: [0], dayPlace: { 2: 'gym' } }, tue)).toBeUndefined();
+    expect(plannedPlace({}, tue)).toBeUndefined();
+  });
+});

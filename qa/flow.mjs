@@ -18,7 +18,7 @@ await shot('03-home-equip'); await click('המשך');
 await click('המשך'); await shot('05-known');
 await click('יאללה, מתחילים');
 await page.waitForTimeout(500); await shot('06-today');
-await click('🏠 בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400); await shot('07-plan');
+await click('🏠 הציוד שלי בבית'); await click('בנה לי אימון'); await page.waitForTimeout(400); await shot('07-plan');
 await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(400); await page.getByRole('button', { name: 'תצוגת רשימה' }).click(); await page.waitForTimeout(300); await shot('08-workout');
 // log two sets
 await page.getByRole('button', { name: 'סמן סט 1 כבוצע' }).first().click();
@@ -35,6 +35,6 @@ await page.getByRole('button', { name: 'סיים אימון 🏁' }).click(); aw
 await click('מעולה! 💪');
 await page.getByRole('navigation').getByRole('button', { name: 'תרגילים' }).click(); await page.waitForTimeout(500); await shot('12-library');
 await page.getByRole('navigation').getByRole('button', { name: 'התקדמות' }).click(); await page.waitForTimeout(400); await shot('13-progress');
-await page.getByRole('navigation').getByRole('button', { name: 'היום' }).click(); await page.getByRole('button', { name: 'הגדרות' }).click(); await page.waitForTimeout(300); await shot('14-settings');
+await page.getByRole('navigation').getByRole('button', { name: 'היום' }).click(); await page.getByRole('button', { name: 'הגדרות', exact: true }).click(); await page.waitForTimeout(300); await shot('14-settings');
 console.log(JSON.stringify({ tag, restoredBanner: banner, doneAfterReload: doneNow, errors }, null, 1));
 await browser.close();

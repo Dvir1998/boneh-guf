@@ -1,5 +1,5 @@
 import { EX_BY_ID } from '../content/exercises';
-import type { MuscleId } from '../content/types';
+import type { Exercise, MuscleId } from '../content/types';
 import { DAY, type Session, type SetLog } from './model';
 import { e1rm } from './progression';
 import { forEachSet } from './recovery';
@@ -15,14 +15,16 @@ const done = (sets: SetLog[]) => sets.filter((s) => s.done);
 /** One point per session that included the exercise, oldest first. `pr` marks a new best 1RM estimate. */
 export function exerciseSeries(sessions: Session[], id: string): Point[] {
   let best = 0;
+  const ex = EX_BY_ID[id];
+  const help = !!ex?.assist && ex.track === 'weight';
   return [...sessions].sort((a, b) => a.start - b.start).flatMap((s) => {
     const sets = done(s.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets));
     if (!sets.length) return [];
     const p = {
       t: s.start,
-      e1rm: Math.max(...sets.map(e1rm)),
-      weight: Math.max(...sets.map((x) => x.weight ?? 0)),
-      volume: sets.reduce((a, x) => a + (x.weight ?? 0) * x.reps, 0),
+      e1rm: Math.max(...sets.map((x) => e1rm(x, ex))),
+      weight: help ? Math.min(...sets.map((x) => x.weight ?? 0)) : Math.max(...sets.map((x) => x.weight ?? 0)),
+      volume: help ? 0 : sets.reduce((a, x) => a + Math.max(0, x.weight ?? 0) * x.reps, 0),
       reps: Math.max(...sets.map((x) => x.reps)),
     };
     const pr = best > 0 && p.e1rm > best + 1e-9;
@@ -39,10 +41,11 @@ export function personalRecords(sessions: Session[], now = Date.now()): PR[] {
   return ids.flatMap((id) => {
     const series = exerciseSeries(sessions, id);
     if (!series.length) return [];
+    const ex = EX_BY_ID[id];
     let bestSet: SetLog | null = null, at = 0, bestV = -1;
     for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
       for (const x of done(s.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets))) {
-        if (e1rm(x) > bestV + 1e-9) { bestV = e1rm(x); bestSet = x; at = s.start; }
+        if (e1rm(x, ex) > bestV + 1e-9) { bestV = e1rm(x, ex); bestSet = x; at = s.start; }
       }
     }
     const isNew = now - at < 7 * DAY && series.some((p) => p.pr && p.t === at);
@@ -51,11 +54,12 @@ export function personalRecords(sessions: Session[], now = Date.now()): PR[] {
 }
 
 /** Is this set a new all-time best for the exercise (beats history and earlier sets today)? Needs some history. */
-export function isLivePR(history: SetLog[][], todaySoFar: SetLog[], set: SetLog): boolean {
+export function isLivePR(history: SetLog[][], todaySoFar: SetLog[], set: SetLog, ex?: Exercise | null): boolean {
   const prev = history.flat().filter((s) => s.done);
   if (!prev.length || !set.reps) return false;
-  const best = Math.max(...prev.map(e1rm), ...todaySoFar.filter((s) => s.done).map(e1rm));
-  return e1rm(set) > best + 1e-9;
+  const v = (x: SetLog) => e1rm(x, ex);
+  const best = Math.max(...prev.map(v), ...todaySoFar.filter((s) => s.done).map(v));
+  return v(set) > best + 1e-9;
 }
 
 export interface WeekStats { workouts: number; sets: number; volume: number; minutes: number }
@@ -67,7 +71,7 @@ export function weekStats(sessions: Session[], now: number, weeksAgo = 0): WeekS
   return {
     workouts: w.length,
     sets: w.reduce((a, s) => a + s.exercises.reduce((b, e) => b + done(e.sets).length, 0), 0),
-    volume: Math.round(w.reduce((a, s) => a + s.exercises.reduce((b, e) => b + done(e.sets).reduce((c, x) => c + (x.weight ?? 0) * x.reps, 0), 0), 0)),
+    volume: Math.round(w.reduce((a, s) => a + s.exercises.reduce((b, e) => b + done(e.sets).reduce((c, x) => c + Math.max(0, x.weight ?? 0) * x.reps, 0), 0), 0)),
     minutes: w.reduce((a, s) => a + (s.end ? Math.round((s.end - s.start) / 60000) : 0), 0),
   };
 }

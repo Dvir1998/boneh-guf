@@ -1,3 +1,4 @@
+import { fmtSet } from '../lib/setFormat';
 import { ChevronDown, Pencil, Share2, Trash2 } from 'lucide-react';
 import { EditSession } from '../components/EditSession';
 import { CardioHistory } from '../components/CardioLogger';
@@ -65,7 +66,7 @@ function Strength() {
                   {s.exercises.map((e, i) => (
                     <div key={i} className="flex justify-between gap-2">
                       <span>{EX_BY_ID[e.exerciseId]?.he}</span>
-                      <span className="ltr muted">{e.sets.map((x) => (x.weight ? `${fmtKg(x.weight)}×${x.reps}` : x.reps)).join(', ')}</span>
+                      <span className="ltr muted">{e.sets.map((x) => fmtSet(x, EX_BY_ID[e.exerciseId])).join(', ')}</span>
                     </div>
                   ))}
                   <div className="flex gap-2 mt-2">

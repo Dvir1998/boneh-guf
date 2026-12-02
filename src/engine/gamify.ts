@@ -30,7 +30,7 @@ export function countPRs(sessions: Session[]): number {
     for (const e of s.exercises) {
       const done = e.sets.filter((x) => x.done);
       if (!done.length || !EX_BY_ID[e.exerciseId]) continue;
-      const v = bestE1rm(done);
+      const v = bestE1rm(done, EX_BY_ID[e.exerciseId]);
       if (best[e.exerciseId] !== undefined && v > best[e.exerciseId]) prs++;
       best[e.exerciseId] = Math.max(best[e.exerciseId] ?? 0, v);
     }

@@ -7,7 +7,8 @@ import { EXERCISES, EX_BY_ID } from '../content/exercises';
 import { EQUIP_HE, MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId } from '../content/types';
 import { historyFor } from '../engine/generator';
-import { bestE1rm } from '../engine/progression';
+import { bestE1rm, isLoadable } from '../engine/progression';
+import { fmtSet } from '../lib/setFormat';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 import { LineChart } from '../components/LineChart';
 import { Video } from '../components/Video';
@@ -68,7 +69,8 @@ export function ExerciseView() {
   const fav = profile.favorites.includes(ex.id);
   const toggleFav = () => saveProfile({ ...profile, favorites: fav ? profile.favorites.filter((x) => x !== ex.id) : [...profile.favorites, ex.id] });
   const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.en} proper form`)}`;
-  const points = hist.map((h, i) => ({ x: dates[i], y: bestE1rm(h) })).reverse();
+  const plainReps = ex.track === 'reps' && !isLoadable(ex);
+  const points = hist.map((h, i) => ({ x: dates[i], y: plainReps ? Math.max(0, ...h.filter((s) => s.done).map((s) => s.reps)) : Math.round(bestE1rm(h, ex)) })).reverse();
   const harder = ex.harder ? EX_BY_ID[ex.harder] : null;
 
   return (
@@ -115,11 +117,11 @@ export function ExerciseView() {
           <div className="section-title">ההיסטוריה שלך</div>
           {hist.length === 0 ? <p className="muted text-sm">עוד לא ביצעת את התרגיל הזה.</p> : (
             <>
-              {points.length > 1 && <LineChart points={points} label={ex.track === 'weight' ? 'כוח משוער (1RM)' : 'חזרות מקסימום'} />}
+              {points.length > 1 && <LineChart points={points} label={plainReps ? 'חזרות מקסימום' : ex.track === 'weight' && !ex.assist ? 'כוח משוער (1RM)' : 'מדד כוח (פחות עזרה / יותר משקל = גבוה יותר)'} />}
               <ul className="text-sm space-y-1 mt-2">
                 {hist.slice(0, 6).map((h, i) => (
                   <li key={i} className="flex justify-between"><span className="muted">{fmtDate(dates[i])}</span>
-                    <span className="ltr">{h.map((x) => (ex.track === 'weight' ? `${fmtKg(x.weight)}×${x.reps}` : x.reps)).join(', ')}</span></li>
+                    <span className="ltr">{h.map((x) => fmtSet(x, ex)).join(', ')}</span></li>
                 ))}
               </ul>
             </>

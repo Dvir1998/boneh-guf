@@ -1,11 +1,14 @@
-import { Check, ChevronDown, ChevronUp, Home, List, PlayCircle, Volume2, VolumeX } from 'lucide-react';
+import { Check, Home, List, Minus, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
+import type { Exercise } from '../content/types';
 import { MUSCLES } from '../content/muscles';
 import { historyFor } from '../engine/generator';
 import type { Profile, Session, SetLog } from '../engine/model';
-import { coachOf, line, poseSrc, type Pose } from '../lib/coach';
+import { isLoadable } from '../engine/progression';
+import { COACHES, coachOf, line, poseSrc, type Pose } from '../lib/coach';
 import { useRestCountdown, type Rest } from '../lib/restClock';
+import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
 import { ExImage } from './ui';
 
@@ -36,19 +39,24 @@ interface Props {
   missing: boolean;
 }
 
-/** Weight step: the next/previous dumbbell you own at home; otherwise 2.5 kg (1 kg under 10 kg). */
-function stepWeight(w: number | undefined, dir: 1 | -1, owned: number[] | null): number {
+/** Weight step: the next/previous dumbbell you own at home; otherwise 2.5 kg (1 kg under 10 kg). Signed loads may cross 0. */
+export function stepWeight(w: number | undefined, dir: 1 | -1, owned: number[] | null, signed = false): number {
   const cur = w ?? 0;
   if (owned?.length) {
     const s = [...owned].sort((a, b) => a - b);
     const nx = dir > 0 ? s.find((x) => x > cur) : [...s].reverse().find((x) => x < cur);
     return nx ?? cur;
   }
-  const st = cur < 10 ? 1 : 2.5;
-  return Math.max(0, Math.round((cur + dir * st) / st) * st);
+  const st = signed ? 2.5 : Math.abs(cur) < 10 ? 1 : 2.5;
+  const v = Math.round((cur + dir * st) / st) * st;
+  return signed ? v : Math.max(0, v);
 }
 
-const TICKS = 26;
+/** What the weight field means for this exercise. */
+function loadKind(ex: Exercise): 'kg' | 'help' | 'signed' | null {
+  if (ex.track === 'weight') return ex.assist ? 'help' : 'kg';
+  return isLoadable(ex) ? 'signed' : null;
+}
 
 export function FocusWorkout(p: Props) {
   const { active, profile, sessions, step, rest } = p;
@@ -59,19 +67,18 @@ export function FocusWorkout(p: Props) {
   const [elapsed, setElapsed] = useState(() => Date.now() - active.start);
   useEffect(() => { const t = setInterval(() => setElapsed(Date.now() - active.start), 1000); return () => clearInterval(t); }, [active.start]);
 
-  // short celebration after each ticked set
+  // the coach's big moment after each ticked set
   const [cheer, setCheer] = useState(false);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     setCheer(true);
-    const t = setTimeout(() => setCheer(false), 2200);
+    const t = setTimeout(() => setCheer(false), 2400);
     return () => clearTimeout(t);
   }, [p.doneTick]);
 
   const total = active.exercises.reduce((a, e) => a + e.sets.length, 0);
   const done = active.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
-  const pct = total ? Math.round((done / total) * 100) : 0;
   const mm = Math.floor(elapsed / 60000), ss = Math.floor((elapsed % 60000) / 1000);
 
   const cur = step ? active.exercises[step.ei] : null;
@@ -80,45 +87,43 @@ export function FocusWorkout(p: Props) {
   const prev = useMemo(() => (ex ? historyFor(sessions, ex.id)[0] : undefined), [ex, sessions]);
   const isLast = !!(cur && step && step.si === cur.sets.length - 1);
   const owned = active.place === 'home' && ex?.equip.includes('dumbbells') ? profile.dumbbells : null;
+  const exNo = step ? step.ei + 1 : active.exercises.length;
 
-  // what the coach does and says
-  let pose: Pose = 'encourage', mood = 'c-idle', say = '';
+  // The stage takes over the screen while celebrating, resting, or when everything is done.
+  const stage = !step || cheer || resting;
   const seed = done + (step?.ei ?? 0);
-  if (!step) { pose = 'celebrate'; mood = 'c-cheer'; say = 'סיימת הכל! 🔥 לחץ סיים.'; }
+  let pose: Pose = 'encourage', mood = 'c-idle', say = '';
+  if (!step) { pose = 'celebrate'; mood = 'c-cheer'; say = 'סיימת הכל! 🔥'; }
   else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line(p.pr ? 'pr' : 'done', seed); }
   else if (resting && rest) {
     const long = rest.sec >= 90 && left < rest.sec * 0.7;
-    pose = long ? 'water' : 'rest'; mood = 'c-idle';
-    say = rest.next ? `${rest.hop ? '⚡ עבור ל' : 'הבא: '}${rest.next}` : line(long ? 'long' : 'rest', seed);
-  } else if (isLast) { pose = 'count'; mood = 'c-rep'; say = line('last', seed); }
-  else if (step.si === 0) { pose = 'encourage'; mood = 'c-rep'; say = line('start', seed); }
-  else { pose = 'count'; mood = 'c-rep'; say = line('rep', seed); }
+    pose = long ? 'water' : 'rest';
+    say = rest.hop && rest.next ? `⚡ עוברים ל${rest.next}` : line(long ? 'long' : 'rest', seed);
+  } else if (isLast) say = line('last', seed);
+  else if (step.si === 0) say = line('start', seed);
+  else say = line('rep', seed);
 
-  // gauge: during rest = time remaining; otherwise a full arc showing the target
-  const frac = resting && rest ? left / rest.sec : 1;
-  const lit = Math.round(frac * TICKS);
-  const ticks = Array.from({ length: TICKS }, (_, i) => {
-    const a = Math.PI - (i / (TICKS - 1)) * Math.PI; // left → right over the top
-    const r1 = 100, r2 = i % 5 === 0 ? 82 : 88;
-    return { x1: 110 + r1 * Math.cos(a), y1: 108 - r1 * Math.sin(a), x2: 110 + r2 * Math.cos(a), y2: 108 - r2 * Math.sin(a), on: i < lit };
-  });
+  const targetTxt = ex && cur ? (cur.target ? fmtSet(cur.target, ex) : `${ex.repRange[0]}–${ex.repRange[1]}`) : '';
 
   return (
     <div className="focus-root fixed inset-0 z-40 flex flex-col text-[#F6F1E4]" style={{ background: 'radial-gradient(120% 80% at 50% 0%, #1F2A52 0%, #0E1430 55%, #080C22 100%)' }} role="region" aria-label="מצב אימון ממוקד">
       {/* top bar */}
-      <div className="px-4 pt-3 space-y-2" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+      <div className="px-4 space-y-2" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex gap-2">
             <button className="focus-btn" onClick={p.onHome} aria-label="חזרה למסך הבית (האימון נשאר פתוח)"><Home size={20} /></button>
             <button className="focus-btn" onClick={p.onList} aria-label="תצוגת רשימה"><List size={20} /></button>
           </div>
-          <div className="text-sm font-semibold ltr tabular-nums opacity-90">{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')} · {pct}%</div>
+          <div className="text-center leading-tight">
+            <div className="text-[13px] opacity-75">תרגיל <span className="ltr">{exNo}/{active.exercises.length}</span></div>
+            <div className="text-sm font-bold ltr tabular-nums">{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</div>
+          </div>
           <div className="flex gap-2">
             <button className="focus-btn" onClick={p.onVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>{profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
             <button className="focus-btn !w-auto px-4 font-bold" style={{ background: 'linear-gradient(180deg,#ffd9b4,#ffb347 45%,#ff9a0a)', color: '#2a1500' }} onClick={p.onFinish}>סיים</button>
           </div>
         </div>
-        <div className="flex gap-1" dir="rtl" aria-hidden>
+        <div className="flex gap-1" dir="rtl" aria-label={`${done} מתוך ${total} סטים`} role="img">
           {active.exercises.map((e, i) => {
             const f = e.sets.filter((x) => x.done).length / Math.max(1, e.sets.length);
             return <span key={i} className="h-1.5 flex-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.14)' }}>
@@ -127,110 +132,167 @@ export function FocusWorkout(p: Props) {
         </div>
       </div>
 
-      {/* stage: exercise demo + coach */}
-      <div className="relative flex-1 min-h-0">
-        {ex && (
-          <div className="absolute inset-x-4 top-3 bottom-24 rounded-[28px] overflow-hidden focus-media">
+      {stage
+        ? <CoachStage {...p} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
+        : ex && set && step && cur && (
+        <div className="flex-1 min-h-0 flex flex-col px-4 pt-3 gap-3" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+          {/* exercise demo, with the coach as a small chip */}
+          <div className="relative flex-1 min-h-[150px] rounded-[28px] overflow-hidden focus-media">
             <ExImage img={ex.img} alt={ex.he} animate cover className="w-full h-full" />
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(14,20,48,0) 45%, rgba(14,20,48,.85) 100%)' }} />
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(14,20,48,0) 50%, rgba(14,20,48,.8) 100%)' }} />
             <button className="absolute top-3 right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5" style={{ background: 'rgba(14,20,48,.75)', color: '#fff' }} onClick={() => p.onHow(ex.id)}>
               <PlayCircle size={18} /> {ex.video ? 'סרטון ואיך עושים' : 'איך עושים'}
             </button>
+            <div className="absolute bottom-3 right-3 left-3 flex items-center gap-2" role="status" aria-live="polite">
+              <img src={`./coach/face-${coach}.webp`} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
+              <span key={say} className="coach-bubble bubble-in !text-[13px] !py-1.5">{say}</span>
+            </div>
           </div>
-        )}
-        {!ex && (
-          <div className="absolute inset-0 grid place-items-center text-center px-6">
-            <div><div className="text-3xl font-black mb-2">כל הסטים בוצעו!</div><p className="opacity-80">לחץ "סיים" כדי לשמור את האימון.</p></div>
-          </div>
-        )}
 
-        {/* the coach, with a speech bubble by the head */}
-        <div className="absolute left-1 bottom-0 pointer-events-none" style={{ height: 'min(40vh, 290px)' }}>
-          <img key={pose} src={poseSrc(coach, pose)} alt="" aria-hidden className={`h-full w-auto coach-img ${mood}`} />
-          {mood === 'c-cheer' && Array.from({ length: 10 }, (_, i) => <i key={i} aria-hidden className={`spark sp${i}`} />)}
-          <div className="coach-bubble absolute top-[6%] left-[78%] w-max max-w-[52vw]" role="status" aria-live="polite">
-            <span key={say} className="bubble-in inline-block">{say}</span>
+          <div className="text-center">
+            <div className="text-[26px] font-extrabold leading-tight">{ex.he}</div>
+            <div className="text-sm opacity-80">
+              סט <span className="ltr">{step.si + 1}</span> מתוך <span className="ltr">{cur.sets.length}</span> · יעד <b className="ltr">{targetTxt}</b>
+            </div>
+            <div className="text-xs opacity-60 mt-0.5">
+              {ex.primary.map((m) => MUSCLES[m].he).join(' · ')}
+              {prev && <> · פעם שעברה <span className="ltr">{prev.map((x) => fmtSet(x, ex)).join(', ')}</span></>}
+            </div>
           </div>
+
+          <LogCards ex={ex} set={set} owned={owned} missing={p.missing} onPatch={(patch) => p.onPatch(step.ei, step.si, patch)} />
+          {p.missing && <p className="text-center text-sm -mt-1" style={{ color: '#fca5a5' }} role="alert">{ex.assist ? 'כתוב כמה ק״ג עזרה היו במכונה' : 'כתוב כמה ק״ג הרמת כדי שנוכל לחשב את הפעם הבאה'}</p>}
+          {cur.target?.note && <p className="text-center text-sm -mt-1" style={{ color: '#FFB070' }}>{cur.target.note}</p>}
+
+          <button className="focus-done w-full shrink-0" onClick={() => p.onDone(step.ei, step.si)} aria-label={`סמן סט ${step.si + 1} של ${ex.he} כבוצע`}>
+            <span className="w-12 h-12 rounded-full grid place-items-center" style={{ background: '#0E1430' }}><Check size={28} strokeWidth={3} color="#3FCB8E" /></span>
+            <span className="text-lg font-extrabold">סיימתי את הסט</span>
+          </button>
         </div>
-      </div>
-
-      {/* controls */}
-      <div className="px-4 pb-3 space-y-3" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
-        {ex && set && step && (
-          <>
-            <div className="text-center">
-              <div className="text-2xl font-extrabold leading-tight">{ex.he}</div>
-              <div className="text-sm opacity-80">
-                סט <span className="ltr">{step.si + 1}</span> מתוך <span className="ltr">{cur!.sets.length}</span> · {ex.primary.map((m) => MUSCLES[m].he).join(' · ')}
-                {prev && <> · פעם שעברה <span className="ltr">{prev.map((x) => (ex.track === 'weight' ? `${fmtKg(x.weight)}×${x.reps}` : `${x.reps}`)).join(', ')}</span></>}
-              </div>
-            </div>
-
-            {p.askRir !== null && p.askRir !== step.ei && (
-              <div className="rounded-2xl p-2.5 text-center" style={{ background: 'rgba(255,255,255,.08)' }}>
-                <div className="text-sm mb-1.5">{EX_BY_ID[active.exercises[p.askRir].exerciseId].he}: כמה חזרות עוד היו לך בסט האחרון?</div>
-                <div className="flex gap-2">
-                  {([[1, '0–1'], [2, '2–3'], [4, '4+']] as const).map(([v, l]) => (
-                    <button key={v} className="focus-chip flex-1" onClick={() => p.onRir(p.askRir!, v)}><span className="ltr">{l}</span></button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-              <Stepper label="חזרות" value={set.reps} onUp={() => p.onPatch(step.ei, step.si, { reps: (set.reps || 0) + 1 })} onDown={() => p.onPatch(step.ei, step.si, { reps: Math.max(0, (set.reps || 0) - 1) })} />
-              <div className="w-[200px] flex flex-col items-center" role="timer" aria-label={resting ? `מנוחה, נשארו ${left} שניות` : 'מוכן לסט'}>
-                <div className="relative w-full h-[112px]">
-                  <svg viewBox="0 0 220 115" className="w-full h-full" aria-hidden>
-                    {ticks.map((t, i) => <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} strokeWidth="5" strokeLinecap="round"
-                      stroke={t.on ? (resting ? '#8CC4F5' : '#FFB347') : 'rgba(255,255,255,.14)'} style={{ transition: 'stroke .3s' }} />)}
-                  </svg>
-                  <div className="absolute inset-x-0 bottom-0 text-center">
-                    {resting
-                      ? <div className="text-[32px] font-black ltr tabular-nums leading-none">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
-                      : <><div className="text-[12px] opacity-70">היעד</div>
-                          <div className="text-xl font-black ltr leading-tight">{cur!.target ? (ex.track === 'weight' && cur!.target.weight !== undefined ? `${fmtKg(cur!.target.weight)}×${cur!.target.reps}` : `${cur!.target.reps}`) : `${ex.repRange[0]}–${ex.repRange[1]}`}</div></>}
-                  </div>
-                </div>
-                <div className="flex justify-center gap-2 mt-1.5 h-[34px]">
-                  {resting && <>
-                    <button className="focus-chip !min-h-[34px] !px-3 text-sm" onClick={p.onAddRest}>+30″</button>
-                    <button className="focus-chip !min-h-[34px] !px-3 text-sm" onClick={p.onSkipRest}>דלג</button>
-                  </>}
-                </div>
-              </div>
-              {ex.track === 'weight'
-                ? <Stepper label="ק״ג" value={set.weight} invalid={p.missing}
-                    onUp={() => p.onPatch(step.ei, step.si, { weight: stepWeight(set.weight, 1, owned) })}
-                    onDown={() => p.onPatch(step.ei, step.si, { weight: stepWeight(set.weight, -1, owned) })}
-                    onSet={(v) => p.onPatch(step.ei, step.si, { weight: v })} />
-                : <div className="text-center text-xs opacity-70">משקל גוף</div>}
-            </div>
-            {p.missing && <p className="text-center text-sm" style={{ color: '#fca5a5' }} role="alert">כתוב כמה ק״ג הרמת כדי שנוכל לחשב את הפעם הבאה</p>}
-            {cur!.target?.note && <p className="text-center text-sm" style={{ color: '#FFB070' }}>{cur!.target.note}</p>}
-
-            <button className="focus-done w-full" onClick={() => p.onDone(step.ei, step.si)} aria-label={`סמן סט ${step.si + 1} של ${ex.he} כבוצע`}>
-              <span className="w-12 h-12 rounded-full grid place-items-center" style={{ background: '#0E1430' }}><Check size={28} strokeWidth={3} color="#3FCB8E" /></span>
-              <span className="text-lg font-extrabold">סיימתי את הסט</span>
-            </button>
-          </>
-        )}
-        {!step && <button className="focus-done w-full justify-center text-lg font-extrabold" onClick={p.onFinish}>סיים ושמור אימון 🏁</button>}
-      </div>
+      )}
     </div>
   );
 }
 
-function Stepper({ label, value, onUp, onDown, onSet, invalid }: { label: string; value: number | undefined; onUp: () => void; onDown: () => void; onSet?: (v: number | undefined) => void; invalid?: boolean }) {
+/* ---------- logging: two clear cards you fill in ---------- */
+
+function LogCards({ ex, set, owned, missing, onPatch }: { ex: Exercise; set: SetLog; owned: number[] | null; missing: boolean; onPatch: (p: Partial<SetLog>) => void }) {
+  const kind = loadKind(ex);
+  const signed = kind === 'signed';
+  const w = set.weight;
+  const wLabel = kind === 'help' ? 'עזרה במכונה (ק״ג)' : signed ? 'משקל נוסף (ק״ג)' : 'משקל (ק״ג)';
+  const wHint = kind === 'help' ? 'פחות עזרה = יותר חזק' : signed ? (w && w < 0 ? 'מינוס = עזרה בגרביטרון' : w && w > 0 ? 'פלוס = חגורת משקל' : '+ חגורה · − גרביטרון') : owned?.length ? 'לפי המשקולות שלך' : '';
   return (
-    <div className="flex flex-col items-center gap-0.5">
-      <button className="focus-step" onClick={onUp} aria-label={`הוסף ${label}`}><ChevronUp size={26} /></button>
-      {onSet
-        ? <input className={`w-[78px] text-center text-[30px] font-black bg-transparent ltr tabular-nums rounded-xl outline-none ${invalid ? 'ring-2 ring-red-400' : ''}`} inputMode="decimal" type="number" step={0.5} min={0}
-            value={value ?? ''} placeholder="—" aria-label={label} onChange={(e) => onSet(e.target.value === '' ? undefined : Number(e.target.value))} />
-        : <div className="text-[30px] font-black ltr tabular-nums" aria-label={`${label}: ${value ?? 0}`}>{value ?? 0}</div>}
-      <div className="text-xs opacity-70 -mt-1">{label}</div>
-      <button className="focus-step" onClick={onDown} aria-label={`הורד ${label}`}><ChevronDown size={26} /></button>
+    <div className={`grid gap-3 shrink-0 ${kind ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {kind && (
+        <LogCard label={wLabel} hint={wHint} unitLabel="משקל" invalid={missing}
+          value={w} signed={signed} placeholder={signed ? 'גוף' : '—'}
+          onUp={() => onPatch({ weight: stepWeight(w, 1, owned, signed) })}
+          onDown={() => onPatch({ weight: stepWeight(w, -1, owned, signed) })}
+          onSet={(v) => onPatch({ weight: v })} />
+      )}
+      <LogCard label="חזרות" hint={kind ? '' : 'משקל גוף'} unitLabel="חזרות" value={set.reps || undefined} placeholder="0" integer
+        onUp={() => onPatch({ reps: (set.reps || 0) + 1 })}
+        onDown={() => onPatch({ reps: Math.max(0, (set.reps || 0) - 1) })}
+        onSet={(v) => onPatch({ reps: Math.max(0, Math.round(v ?? 0)) })} />
+    </div>
+  );
+}
+
+function LogCard({ label, hint, unitLabel, value, onUp, onDown, onSet, invalid, signed, placeholder, integer }: {
+  label: string; hint: string; unitLabel: string; value: number | undefined; onUp: () => void; onDown: () => void;
+  onSet: (v: number | undefined) => void; invalid?: boolean; signed?: boolean; placeholder: string; integer?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const shown = value === undefined ? '' : signed && value > 0 ? `+${fmtKg(value)}` : signed && value < 0 ? `−${fmtKg(-value)}` : fmtKg(value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (s: string) => {
+    setDraft(null);
+    const t = s.replace(/[−–]/g, '-').replace('+', '').trim();
+    if (t === '' || t === '-') return onSet(undefined);
+    const n = Number(t);
+    if (!Number.isNaN(n)) onSet(signed ? n : Math.abs(n));
+  };
+  return (
+    <div className={`log-card ${invalid ? 'log-bad' : ''}`}>
+      <button className="flex items-center justify-center gap-1.5 text-[13px] font-bold opacity-85 w-full" onClick={() => ref.current?.focus()} tabIndex={-1} aria-hidden>
+        {label} <Pencil size={13} />
+      </button>
+      <input ref={ref} className="log-input ltr tabular-nums" inputMode={integer ? 'numeric' : signed ? 'text' : 'decimal'}
+        value={draft ?? shown} placeholder={placeholder} aria-label={label}
+        onFocus={(e) => { setDraft(shown); requestAnimationFrame(() => e.target.select()); }}
+        onChange={(e) => setDraft(e.target.value)} onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+      <div className="flex gap-2" dir="ltr">
+        <button className="log-step" onClick={onDown} aria-label={`הורד ${unitLabel}`}><Minus size={22} strokeWidth={3} /></button>
+        <button className="log-step" onClick={onUp} aria-label={`הוסף ${unitLabel}`}><Plus size={22} strokeWidth={3} /></button>
+      </div>
+      <div className="text-[11px] opacity-60 text-center min-h-[14px] mt-1">{hint}</div>
+    </div>
+  );
+}
+
+/* ---------- the coach's stage: celebration, rest, done ---------- */
+
+function CoachStage(p: Props & { onContinue: () => void; coach: ReturnType<typeof coachOf>; pose: Pose; mood: string; say: string; left: number; resting: boolean; ex: Exercise | null; cur: Session['exercises'][number] | null; targetTxt: string }) {
+  const { rest, left, resting, step, ex, cur } = p;
+  const R = 58, C = 2 * Math.PI * R;
+  const frac = resting && rest ? left / rest.sec : 0;
+  const cheering = p.mood === 'c-cheer';
+  return (
+    <div className="flex-1 min-h-0 flex flex-col items-center px-4 pt-2 coach-stage" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+      {p.pr && cheering && <div className="pr-banner" role="status">🏆 שיא אישי חדש!</div>}
+      <div className="relative flex-1 min-h-0 w-full flex justify-center pt-12">
+        <div className="stage-glow" aria-hidden />
+        <img key={p.pose} src={poseSrc(p.coach, p.pose)} alt="" aria-hidden className={`relative h-full w-auto max-w-full object-contain coach-img coach-enter ${p.mood}`} />
+        {cheering && Array.from({ length: 10 }, (_, i) => <i key={i} aria-hidden className={`spark sp${i}`} />)}
+        {cheering && p.pr && Array.from({ length: 14 }, (_, i) => <i key={`c${i}`} aria-hidden className="stage-confetti" style={{ left: `${6 + i * 6.5}%`, animationDelay: `${(i % 5) * 0.12}s`, background: ['#FFD45C', '#3FCB8E', '#FF7A2F', '#8CC4F5', '#F6C9B4'][i % 5] }} />)}
+        <div className="absolute top-1 inset-x-0 flex justify-center pointer-events-none" role="status" aria-live="polite">
+          <span key={p.say} className="coach-bubble bubble-in !text-base !px-4 !py-2 stage-bubble">{p.say}</span>
+        </div>
+      </div>
+
+      {resting && rest && (
+        <div className="flex items-center gap-4 mt-2" role="timer" aria-label={`מנוחה, נשארו ${left} שניות`}>
+          <button className="focus-chip" onClick={p.onAddRest}>+30″</button>
+          <div className="relative w-[136px] h-[136px]">
+            <svg viewBox="0 0 136 136" className="w-full h-full -rotate-90" aria-hidden>
+              <circle cx="68" cy="68" r={R} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="10" />
+              <circle cx="68" cy="68" r={R} fill="none" stroke="#8CC4F5" strokeWidth="10" strokeLinecap="round"
+                strokeDasharray={C} strokeDashoffset={C * (1 - frac)} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+            </svg>
+            <div className="absolute inset-0 grid place-items-center text-center">
+              <div><div className="text-[11px] opacity-70">מנוחה</div>
+                <div className="text-[34px] font-black ltr tabular-nums leading-none">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div></div>
+            </div>
+          </div>
+          <button className="focus-chip" onClick={p.onSkipRest}>דלג</button>
+        </div>
+      )}
+
+      {p.askRir !== null && step && (
+        <div className="w-full rounded-2xl p-2.5 text-center mt-3" style={{ background: 'rgba(255,255,255,.08)' }}>
+          <div className="text-sm mb-1.5">{EX_BY_ID[p.active.exercises[p.askRir].exerciseId].he}: כמה חזרות עוד היו לך בסט האחרון?</div>
+          <div className="flex gap-2">
+            {([[1, '0–1'], [2, '2–3'], [4, '4+']] as const).map(([v, l]) => (
+              <button key={v} className="focus-chip flex-1" onClick={() => p.onRir(p.askRir!, v)}><span className="ltr">{l}</span></button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step && ex && cur && (
+        <button className="w-full mt-3 rounded-3xl p-2.5 flex items-center gap-3 text-right next-card" onClick={p.onContinue} aria-label={`הסט הבא: ${ex.he}${resting ? ', דלג על המנוחה' : ''}`}>
+          <span className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-white"><ExImage img={ex.img} alt="" cover className="w-full h-full" /></span>
+          <span className="flex-1 min-w-0">
+            <span className="text-xs opacity-70 block">הבא</span>
+            <span className="font-extrabold block truncate">{ex.he}</span>
+            <span className="text-xs opacity-80">סט <span className="ltr">{step.si + 1}/{cur.sets.length}</span> · יעד <span className="ltr">{p.targetTxt}</span></span>
+          </span>
+          <span className="text-sm font-bold opacity-90 shrink-0">להתחיל ←</span>
+        </button>
+      )}
+      {!step && <button className="focus-done w-full justify-center text-lg font-extrabold mt-3" onClick={p.onFinish}>סיים ושמור אימון 🏁</button>}
     </div>
   );
 }
