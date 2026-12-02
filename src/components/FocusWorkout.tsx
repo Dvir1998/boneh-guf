@@ -1,6 +1,7 @@
 import { Check, Home, List, Minus, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
+import { gymPhotoFor } from '../content/gyms';
 import type { Exercise } from '../content/types';
 import { MUSCLES } from '../content/muscles';
 import { historyFor } from '../engine/generator';
@@ -88,6 +89,11 @@ export function FocusWorkout(p: Props) {
   const isLast = !!(cur && step && step.si === cur.sets.length - 1);
   const owned = active.place === 'home' && ex?.equip.includes('dumbbells') ? profile.dumbbells : null;
   const exNo = step ? step.ei + 1 : active.exercises.length;
+  const gymPh = active.place === 'gym' ? gymPhotoFor(ex, profile.gymId) : null;
+  // First set of an exercise: show the machine at the studio first, so you can find it. Later sets: the movement.
+  const [mediaPick, setMediaPick] = useState<{ key: string; v: 'machine' | 'move' } | null>(null);
+  const mediaKey = step ? `${step.ei}-${step.si}` : '';
+  const media: 'machine' | 'move' = gymPh ? (mediaPick?.key === mediaKey ? mediaPick.v : step?.si === 0 ? 'machine' : 'move') : 'move';
 
   // The stage takes over the screen while celebrating, resting, or when everything is done.
   const stage = !step || cheer || resting;
@@ -133,13 +139,26 @@ export function FocusWorkout(p: Props) {
       </div>
 
       {stage
-        ? <CoachStage {...p} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
+        ? <CoachStage {...p} nextPhoto={gymPh} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
         : ex && set && step && cur && (
         <div className="flex-1 min-h-0 flex flex-col px-4 pt-3 gap-3" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
           {/* exercise demo, with the coach as a small chip */}
           <div className="relative flex-1 min-h-[150px] rounded-[28px] overflow-hidden focus-media">
-            <ExImage img={ex.img} alt={ex.he} animate cover className="w-full h-full" />
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(14,20,48,0) 50%, rgba(14,20,48,.8) 100%)' }} />
+            {media === 'machine' && gymPh
+              ? <img src={gymPh.src} alt={`${gymPh.he} בסטודיו נעים`} className={`w-full h-full ${gymPh.sign ? 'object-contain bg-[#14182e]' : 'object-cover'}`} />
+              : <ExImage img={ex.img} alt={ex.he} animate cover className="w-full h-full" />}
+            <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(14,20,48,0) 50%, rgba(14,20,48,.8) 100%)' }} />
+            {gymPh && (
+              <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
+                <div className="flex rounded-full p-1" style={{ background: 'rgba(14,20,48,.78)' }} role="group" aria-label="מה להציג">
+                  {([['machine', '📍 המכשיר'], ['move', '🎬 התנועה']] as const).map(([k, l]) => (
+                    <button key={k} className="rounded-full px-3 min-h-[34px] text-[13px] font-bold" style={media === k ? { background: '#FFB347', color: '#2a1500' } : { color: '#fff' }} aria-pressed={media === k}
+                      onClick={() => setMediaPick({ key: mediaKey, v: k })}>{l}</button>
+                  ))}
+                </div>
+                {media === 'machine' && <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: 'rgba(14,20,48,.78)', color: '#fff' }}>{gymPh.sign ? 'חפש את השלט הזה על המכשיר' : 'ככה הוא נראה בסטודיו נעים'}</span>}
+              </div>
+            )}
             <button className="absolute top-3 right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5" style={{ background: 'rgba(14,20,48,.75)', color: '#fff' }} onClick={() => p.onHow(ex.id)}>
               <PlayCircle size={18} /> {ex.video ? 'סרטון ואיך עושים' : 'איך עושים'}
             </button>
@@ -234,7 +253,7 @@ function LogCard({ label, hint, unitLabel, value, onUp, onDown, onSet, invalid, 
 
 /* ---------- the coach's stage: celebration, rest, done ---------- */
 
-function CoachStage(p: Props & { onContinue: () => void; coach: ReturnType<typeof coachOf>; pose: Pose; mood: string; say: string; left: number; resting: boolean; ex: Exercise | null; cur: Session['exercises'][number] | null; targetTxt: string }) {
+function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onContinue: () => void; coach: ReturnType<typeof coachOf>; pose: Pose; mood: string; say: string; left: number; resting: boolean; ex: Exercise | null; cur: Session['exercises'][number] | null; targetTxt: string }) {
   const { rest, left, resting, step, ex, cur } = p;
   const R = 58, C = 2 * Math.PI * R;
   const frac = resting && rest ? left / rest.sec : 0;
@@ -283,9 +302,11 @@ function CoachStage(p: Props & { onContinue: () => void; coach: ReturnType<typeo
 
       {step && ex && cur && (
         <button className="w-full mt-3 rounded-3xl p-2.5 flex items-center gap-3 text-right next-card" onClick={p.onContinue} aria-label={`הסט הבא: ${ex.he}${resting ? ', דלג על המנוחה' : ''}`}>
-          <span className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-white"><ExImage img={ex.img} alt="" cover className="w-full h-full" /></span>
+          <span className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-white">
+            {p.nextPhoto && !p.nextPhoto.sign ? <img src={p.nextPhoto.src} alt="" className="w-full h-full object-cover" /> : <ExImage img={ex.img} alt="" cover className="w-full h-full" />}
+          </span>
           <span className="flex-1 min-w-0">
-            <span className="text-xs opacity-70 block">הבא</span>
+            <span className="text-xs opacity-70 block">הבא{p.nextPhoto && step.si === 0 ? ` · 📍 ${p.nextPhoto.he}` : ''}</span>
             <span className="font-extrabold block truncate">{ex.he}</span>
             <span className="text-xs opacity-80">סט <span className="ltr">{step.si + 1}/{cur.sets.length}</span> · יעד <span className="ltr">{p.targetTxt}</span></span>
           </span>

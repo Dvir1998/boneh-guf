@@ -44,3 +44,21 @@ describe('progress stats', () => {
     expect(g.chest).toBe(2);
   });
 });
+
+import { gymPhotoFor, MACHINES } from '../src/content/gyms';
+import { existsSync } from 'fs';
+describe("Studio Na'im machine photos", () => {
+  it('every Na\'im machine exercise has a real photo or its name sign, and the file exists', () => {
+    const naim = EXERCISES.filter((e) => e.machine && (MACHINES[e.machine].photo || MACHINES[e.machine].sign));
+    expect(naim.length).toBeGreaterThan(15);
+    for (const e of naim) {
+      const ph = gymPhotoFor(e, 'naim')!;
+      expect(existsSync(`public/${ph.src.slice(2)}`)).toBe(true);
+    }
+  });
+  it('only for Studio Na\'im', () => {
+    const e = EXERCISES.find((x) => x.machine)!;
+    expect(gymPhotoFor(e, 'generic')).toBeNull();
+    expect(gymPhotoFor(e, undefined)).toBeNull();
+  });
+});

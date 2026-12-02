@@ -12,7 +12,7 @@ import { fmtSet } from '../lib/setFormat';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 import { LineChart } from '../components/LineChart';
 import { Video } from '../components/Video';
-import { MACHINES } from '../content/gyms';
+import { MACHINES, gymPhotoFor } from '../content/gyms';
 import { gymName } from '../lib/gym';
 
 export function Library() {
@@ -86,8 +86,9 @@ export function ExerciseView() {
         {ex.machine && (
           <section className="rounded-2xl bg-black/25 p-3">
             <div className="font-bold mb-2">📍 {MACHINES[ex.machine].he}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>
-            {MACHINES[ex.machine].photo && profile.gymId === 'naim'
-              ? <img src={`./gym/${MACHINES[ex.machine].photo}.webp`} alt={`${MACHINES[ex.machine].he} בסטודיו נעים`} className="w-full rounded-xl" loading="lazy" />
+            {gymPhotoFor(ex, profile.gymId)
+              ? <figure><img src={gymPhotoFor(ex, profile.gymId)!.src} alt={`${MACHINES[ex.machine].he} בסטודיו נעים`} className="w-full rounded-xl" loading="lazy" />
+                  {gymPhotoFor(ex, profile.gymId)!.sign && <figcaption className="text-xs muted mt-1">חפש את השלט הזה על המכשיר באולם</figcaption>}</figure>
               : <p className="text-sm muted">{ex.assist ? 'במכונה הזו משקל גבוה יותר = יותר עזרה = קל יותר.' : 'כוונו את המושב והכריות לפי הגוף שלכם לפני הסט הראשון.'}</p>}
           </section>
         )}
