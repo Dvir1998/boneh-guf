@@ -11,6 +11,7 @@ import { fmtDate, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
 import { targetsFor } from '../lib/nutri';
 import { ReminderSettings } from '../components/ReminderSettings';
+import { Credits } from '../components/Credits';
 import { GoalFields } from '../components/GoalFields';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
@@ -141,7 +142,8 @@ export function Settings() {
 
       <section className="card p-4 space-y-2">
         <div className="section-title">אודות</div>
-        <p className="text-sm muted">בונה גוף · גרסה 2 (אימונים + תזונה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <Credits />
+        <p className="text-sm muted">בונה גוף · גרסה 3 (אימונים, תזונה ואירובי). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
 

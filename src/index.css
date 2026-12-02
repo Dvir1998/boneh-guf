@@ -5,11 +5,13 @@
 /* Cinema theme — the design language of "לומדים בכיף" */
 :root {
   --bg: #0a1230; --bg2: #13235a; --card: rgba(16, 27, 69, 0.88); --card-solid: #101b45;
-  --border: rgba(255, 196, 77, 0.28); --text: #f6f1e4; --muted: #aab5d8;
+  --border: rgba(246, 201, 180, 0.30); --text: #f6f1e4; --muted: #aab5d8;
   --primary: #ffb020; --primary-ink: #2a1500; --accent: #a78bfa;
   --success: #34d399; --danger: #f87171; --warn: #fbbf24; --radius: 22px;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.38); --track: rgba(255, 255, 255, 0.1);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  /* cream-orange touch (from the Studio Na'im mark) */
+  --cream: #f6c9b4; --cream-muted: #d9b6a8; --cream-soft: rgba(246, 201, 180, 0.14);
 }
 
 html, body, #root { min-height: 100%; }
@@ -17,7 +19,8 @@ body {
   margin: 0; font-family: 'Rubik', Arial, sans-serif; color: var(--text);
   background:
     radial-gradient(900px 520px at 85% -10%, rgba(255, 176, 32, 0.16), transparent 60%),
-    radial-gradient(800px 500px at -10% 105%, rgba(167, 139, 250, 0.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 105%, rgba(246, 201, 180, 0.13), transparent 60%),
+    radial-gradient(700px 420px at 110% 60%, rgba(167, 139, 250, 0.10), transparent 60%),
     linear-gradient(180deg, #0a1230, #0b1638 60%, #0a1230);
   background-attachment: fixed;
   -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none;
@@ -31,24 +34,24 @@ input { font: inherit; }
   .muted { color: var(--muted); }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .8rem 1.3rem; font-weight: 800; min-height: 48px; border: 2px solid transparent; transition: transform .12s ease, filter .12s ease, box-shadow .12s ease; }
   .btn:disabled { opacity: .45; }
-  .btn-primary { background: linear-gradient(180deg, #ffd25a, #ff9a0a); color: #2a1500; box-shadow: 0 5px 0 #b86400, 0 12px 22px rgba(0, 0, 0, .35); }
+  .btn-primary { background: linear-gradient(180deg, #ffd9b4, #ffb347 45%, #ff9a0a); color: #2a1500; box-shadow: 0 5px 0 #b86400, 0 12px 22px rgba(0, 0, 0, .35); }
   .btn-primary:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #b86400; }
   .btn-ghost { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .35); }
   .btn-ghost:active { background: rgba(255, 255, 255, .12); }
   .btn-danger { background: rgba(248, 113, 113, .15); border-color: rgba(248, 113, 113, .6); color: #fecaca; }
   .chip { border: 2px solid var(--border); border-radius: 999px; padding: .5rem 1rem; background: var(--card-solid); font-weight: 600; min-height: 44px; transition: all .12s ease; }
-  .chip-on { background: linear-gradient(180deg, #ffd25a, #ff9a0a); color: #2a1500; border-color: #ffb020; }
+  .chip-on { background: linear-gradient(180deg, #ffd9b4, #ffb347 50%, #ff9a0a); color: #2a1500; border-color: #f6c9b4; }
   .field { width: 100%; background: rgba(0, 0, 0, .25); border: 2px solid var(--border); border-radius: 14px; padding: .7rem .9rem; color: var(--text); min-height: 48px; }
   .field:focus { outline: none; border-color: var(--primary); }
   .bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
-  .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff9a0a, #ffd25a); }
-  .section-title { font-weight: 800; font-size: 1.05rem; margin-bottom: .6rem; }
+  .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff9a0a, #ffc38a 70%, #f6c9b4); }
+  .section-title { font-weight: 800; font-size: 1.05rem; margin-bottom: .6rem; color: #fbe0d2; }
 }
 
 /* 3D gold title */
 .t3d { position: relative; display: inline-block; isolation: isolate; font-weight: 900; line-height: 1.05; letter-spacing: -.01em; }
 .t3d::before { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: #13235a; -webkit-text-stroke: .2em #13235a; text-shadow: 0 .09em 0 #0a1433, 0 .16em .25em rgba(0, 0, 0, .55); }
-.t3d > span { background: linear-gradient(180deg, #fff3c2 0%, #ffd34d 45%, #ff9f0a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 100% 200%; animation: t3d-shine 4s ease-in-out infinite; }
+.t3d > span { background: linear-gradient(180deg, #fff4ea 0%, #f9d2bd 35%, #ffc04d 65%, #ff9f0a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 100% 200%; animation: t3d-shine 4s ease-in-out infinite; }
 @keyframes t3d-shine { 0%, 100% { background-position: 0 0 } 50% { background-position: 0 35% } }
 
 /* Decoration — only on Today / celebration screens */

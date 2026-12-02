@@ -33,7 +33,7 @@ export default function App() {
             return (
               <li key={t}>
                 <button className="w-full flex flex-col items-center gap-0.5 py-2.5 relative" onClick={() => setTab(t)} aria-current={on ? 'page' : undefined}
-                  style={{ color: on ? '#ffc44d' : 'var(--muted)' }}>
+                  style={{ color: on ? 'var(--cream)' : 'var(--muted)' }}>
                   <I size={24} strokeWidth={on ? 2.6 : 2} />
                   <span className="text-[11px] font-semibold">{l}</span>
                   {t === 'workout' && active && <span className="absolute top-1.5 right-[30%] w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" aria-label="אימון פעיל" />}

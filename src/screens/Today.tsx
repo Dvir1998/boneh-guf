@@ -1,4 +1,5 @@
 import { makeBackup } from '../lib/backupFile';
+import { Credits } from '../components/Credits';
 import { CardioLogger, useCardio } from '../components/CardioLogger';
 import { WeekMini } from '../components/WeekCard';
 import { Download, Flame, Repeat, Settings, Sparkles } from 'lucide-react';
@@ -293,6 +294,8 @@ export function Today() {
           </div>
         </section>
       )}
+
+      <Credits />
 
       <Sheet open={swapFor !== null} onClose={() => setSwapFor(null)} title="החלף תרגיל">
         {swapFor !== null && plan && (
