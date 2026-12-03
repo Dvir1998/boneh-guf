@@ -65,7 +65,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const FAMILY: Partial<Record<MuscleId, 'push' | 'pull' | 'legs'>> = {
   chest: 'push', frontDelt: 'push', triceps: 'push',
   lats: 'pull', upperBack: 'pull', rearDelt: 'pull', biceps: 'pull',
-  quads: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs',
+  quads: 'legs', hamstrings: 'legs', glutes: 'legs', adductors: 'legs', calves: 'legs',
 };
 
 type Scored = { m: MuscleId; need: number; score: number };

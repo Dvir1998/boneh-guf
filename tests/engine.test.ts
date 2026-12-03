@@ -128,6 +128,8 @@ describe('Studio Na\'im gym profile', () => {
     expect(ids).not.toContain('hackSquat');
     expect(ids).not.toContain('machineLateral');
     expect(ids).toContain('hipAbduction');
+    expect(ids).toContain('hipAdduction');
+    expect(ids).toContain('cableAdduction');
     expect(ids).toContain('assistedPullup');
   });
   it.each(MUSCLE_IDS)('%s has at least 2 options at Na\'im', (m) => {

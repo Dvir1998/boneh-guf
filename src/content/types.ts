@@ -1,6 +1,6 @@
 export type MuscleId =
   | 'chest' | 'frontDelt' | 'sideDelt' | 'rearDelt' | 'lats' | 'upperBack'
-  | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'quads' | 'hamstrings' | 'glutes' | 'calves';
+  | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'quads' | 'hamstrings' | 'glutes' | 'adductors' | 'calves';
 
 export type Equip =
   | 'dumbbells' | 'pullupBar' | 'bodyweight' | 'bench' | 'chair'

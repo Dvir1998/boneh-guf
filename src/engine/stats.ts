@@ -90,7 +90,7 @@ export type Group = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core';
 export const GROUP_HE: Record<Group, string> = { chest: 'חזה', back: 'גב', shoulders: 'כתפיים', arms: 'ידיים', legs: 'רגליים', core: 'בטן' };
 export const GROUP_OF: Record<MuscleId, Group> = {
   chest: 'chest', lats: 'back', upperBack: 'back', frontDelt: 'shoulders', sideDelt: 'shoulders', rearDelt: 'shoulders',
-  biceps: 'arms', triceps: 'arms', forearms: 'arms', quads: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', abs: 'core',
+  biceps: 'arms', triceps: 'arms', forearms: 'arms', quads: 'legs', hamstrings: 'legs', glutes: 'legs', adductors: 'legs', calves: 'legs', abs: 'core',
 };
 
 /** Hard sets per muscle group (primary 1, secondary 0.5) in the 7-day window ending `weeksAgo` weeks ago. */

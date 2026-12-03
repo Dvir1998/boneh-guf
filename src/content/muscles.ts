@@ -15,6 +15,7 @@ export const MUSCLES: Record<MuscleId, MuscleInfo> = {
   quads: { he: 'ארבע־ראשי', big: true, weekly: [10, 14], priority: 1 },
   hamstrings: { he: 'ירך אחורית', big: true, weekly: [8, 12], priority: 0.9 },
   glutes: { he: 'ישבן', big: true, weekly: [8, 12], priority: 0.9 },
+  adductors: { he: 'מקרבי ירך', big: false, weekly: [4, 8], priority: 0.5 },
   calves: { he: 'תאומים', big: false, weekly: [6, 8], priority: 0.6 },
 };
 

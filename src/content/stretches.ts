@@ -4,7 +4,7 @@ export type Region = 'legs' | 'upper' | 'arms';
 export const REGION_HE: Record<Region, string> = { legs: 'רגליים', upper: 'חזה, גב וכתפיים', arms: 'ידיים' };
 
 export const regionOf = (m: MuscleId): Region =>
-  (['quads', 'hamstrings', 'glutes', 'calves'] as MuscleId[]).includes(m) ? 'legs'
+  (['quads', 'hamstrings', 'glutes', 'adductors', 'calves'] as MuscleId[]).includes(m) ? 'legs'
     : (['biceps', 'triceps', 'forearms'] as MuscleId[]).includes(m) ? 'arms' : 'upper';
 
 /** Gentle static stretches after training or on rest days. 30–45 s each side, no bouncing, no pain. */
@@ -14,6 +14,7 @@ export const STRETCHES: Record<Region, { he: string; how: string; sec: number }[
     { he: 'ירך אחורית בישיבה', how: 'רגל אחת ישרה קדימה, גב ישר, מתכופף מהירך לכיוון כף הרגל.', sec: 40 },
     { he: 'ישבן — "ארבע"', how: 'בשכיבה, קרסול על הברך הנגדית, מושך את הירך אל החזה.', sec: 40 },
     { he: 'תאומים על קיר', how: 'ידיים על הקיר, רגל אחורית ישרה, עקב צמוד לרצפה.', sec: 30 },
+    { he: 'מקרבי ירך — פרפר', how: 'בישיבה, כפות רגליים צמודות, ברכיים נופלות לצדדים, מרפקים לוחצים בעדינות.', sec: 40 },
     { he: 'מכופף ירך בכריעה', how: 'ברך אחת על הרצפה, מעביר משקל קדימה עד מתיחה בקדמת הירך.', sec: 40 },
   ],
   upper: [

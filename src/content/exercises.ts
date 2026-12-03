@@ -202,6 +202,14 @@ export const EXERCISES: Exercise[] = [
     'שבו, ברכיים תחת הכרית|רדו עד מתיחה|עלו והחזיקו', 'טווח קצר|תנופה'),
 ];
 
+// ───────── מקרבי ירך (גם בבית)
+EXERCISES.push(
+  e('bandAdduction', 'קירוב ירך עם גומייה', 'Band Hip Adductions', ['adductors'], [], ['bands'], H, 'isolation', 'reps', [12, 20],
+    'קשרו גומייה לרגל של שולחן או ספה ועמדו עם הצד אליה|הכניסו את הקרסול הקרוב לגומייה ועמדו זקוף, יד על כיסא|משכו את הרגל אל מעבר לרגל העומדת|חזרו לאט, החליפו צד', 'גומייה חלשה מדי — צריך להרגיש מאמץ ב-12 האחרונות|גוף נוטה הצידה'),
+  e('sideLyingAdduction', 'הקרבת רגל בשכיבה על הצד', 'Side-Lying Hip Adduction', ['adductors'], [], ['bodyweight'], B, 'isolation', 'reps', [12, 25],
+    'שכבו על הצד, הרגל העליונה כפופה וכף הרגל שלה על הרצפה לפני הברך|הרגל התחתונה ישרה|הרימו את הרגל התחתונה כמה סנטימטרים, החזיקו שנייה|הורידו לאט, החליפו צד', 'סיבוב האגן אחורה|תנופה במקום הרמה מבוקרת'),
+);
+
 // ───────── תוספות לפי המכשירים בסטודיו נעים
 EXERCISES.push(
   e('pecDeckFly', 'פרפר במכונה (פק דק)', 'Butterfly', ['chest'], ['frontDelt'], ['machine'], G, 'isolation', 'weight', [10, 15],
@@ -214,6 +222,10 @@ EXERCISES.push(
     'נעלו את הרגליים מתחת לכריות בראש הספסל ושכבו לאחור|ידיים ליד הרקות או צלחת על החזה|גלגלו את הגב העליון למעלה בכיווץ בטן — לא עד הישיבה|רדו לאט עד שהשכמות כמעט נוגעות', 'משיכת הראש עם הידיים|עלייה מלאה בתנופה (זה כבר עבודה של מכופפי הירך)|נחיתה מהירה למטה'),
   e('hipAbduction', 'הרחקת ירכיים במכונה', 'Thigh Abductor', ['glutes'], [], ['machine'], G, 'isolation', 'weight', [12, 20],
     'שבו עם גב צמוד, ברכיים בתוך הכריות החיצוניות|דחפו את הברכיים החוצה ככל שנוח|החזיקו שנייה וחזרו לאט', 'גוף מתנדנד קדימה ואחורה|טווח קצר עם משקל כבד'),
+  e('hipAdduction', 'קירוב ירכיים במכונה', 'Thigh Adductor', ['adductors'], ['glutes'], ['machine'], G, 'isolation', 'weight', [12, 20],
+    'במכונת המקרב/מרחיק: כוונו את הכריות לצד הפנימי של הברכיים|שבו עם גב צמוד ופתחו את הרגליים עד מתיחה נוחה|קרבו את הברכיים זו לזו בכוח הירך הפנימית, החזיקו שנייה|פתחו לאט — בלי לתת למשקולות לנחות', 'פתיחה רחבה מדי בהתחלה — מותח את המפשעה|תנופה וקפיצה של המשקולות|גוף מתנדנד קדימה'),
+  e('cableAdduction', 'קירוב ירך בכבל', 'Cable Hip Adduction', ['adductors'], [], ['cable'], G, 'isolation', 'weight', [12, 20],
+    'חברו רצועת קרסול לגלגלת נמוכה ועמדו עם הצד אל המכונה|הרגל הקרובה למכונה ברצועה, אחזו במכונה לשיווי משקל|משכו את הרגל לאורך הגוף אל מעבר לרגל העומדת|חזרו לאט, החליפו צד', 'הטיית הגוף הצידה במקום תנועה מהירך|משקל כבד מדי עם טווח קצר'),
   e('assistedPullup', 'מתח בעזרה (מכונה)', 'Assisted Pull-up', ['lats'], ['biceps', 'upperBack'], ['machine'], G, 'compound', 'weight', [6, 12],
     'שימו לב: כאן משקל גבוה = יותר עזרה = קל יותר|עלו על המדרגות, אחזו בידיות ברוחב מעט רחב מהכתפיים, ברכיים על הכרית|רדו עד יישור ידיים, ואז משכו את המרפקים כלפי מטה עד שהסנטר מעל הידיות|רדו לאט', 'ירידה מהירה|כתפיים עולות לאוזניים'),
   e('assistedDip', 'מקבילים בעזרה (מכונה)', 'Assisted Dip', ['triceps', 'chest'], ['frontDelt'], ['machine'], G, 'compound', 'weight', [8, 12],
@@ -280,12 +292,12 @@ const MACHINE_OF: Record<string, Exercise['machine']> = {
   machineLateral: 'lateralMachine', latPulldown: 'latPulldown', closePulldown: 'latPulldown', cableRow: 'seatedRow',
   machineRow: 'chestSupportedRow', preacherCurl: 'preacherBench', machineBicepsCurl: 'bicepsCurl', legPress: 'legPress',
   legPressCalf: 'legPress', legExtension: 'legExtension', legCurl: 'legCurl', hackSquat: 'hackSquat', machineCalfRaise: 'calfMachine',
-  seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', declineCrunch: 'abBench', hipAbduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
+  seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', declineCrunch: 'abBench', hipAbduction: 'hipAbAd', hipAdduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
   assistedDip: 'assistedChinDip', backExtension: 'backExtension', smithSquat: 'smith', smithIncline: 'smith',
   squat: 'squatRack', bbOhp: 'squatRack',
   facePull: 'functionalTrainer', cableLateral: 'functionalTrainer', cableFly: 'functionalTrainer', cableCurl: 'functionalTrainer',
   pushdown: 'functionalTrainer', cableOverheadExt: 'functionalTrainer', cableCrunch: 'functionalTrainer',
-  straightArmPulldown: 'functionalTrainer', cableKickback: 'functionalTrainer',
+  straightArmPulldown: 'functionalTrainer', cableKickback: 'functionalTrainer', cableAdduction: 'functionalTrainer',
 };
 
 /** Short demo videos (YouTube ids) — mostly PureGym's 15-second tutorial series. */
@@ -293,7 +305,8 @@ const VIDEOS: Record<string, string> = {
   machineChestPress: 'sqNwDkUU_Ps', machineShoulderPress: 'GcY6TZxfS0k', legPress: 'p5dCqF7wWUw', assistedPullup: 'wFj808u2HWU',
   assistedDip: 'wFj808u2HWU', legCurl: 'SjqyLjxSlCY', reversePecDeck: '5OI1CFf1oc8', pecDeckFly: 'dtwZQcV48vI',
   legExtension: 'o90ocSBDJis', latPulldown: 'JGeRYIZdojU', closePulldown: 'JGeRYIZdojU', cableRow: 'lJoozxC0Rns',
-  hipAbduction: 'G_8LItOiZ0Q', smithSquat: 'iAcRGCsG_PY', backExtension: 'XrC0riyc2XI', pushdown: 'OxFilTRMbb0',
+  hipAbduction: 'G_8LItOiZ0Q', hipAdduction: 'CjAVezAggkI', cableAdduction: 'SIQrpq6YnT8', bandAdduction: 'WMtrDM8HsX0',
+  sideLyingAdduction: 'lhwT35sshrI', smithSquat: 'iAcRGCsG_PY', backExtension: 'XrC0riyc2XI', pushdown: 'OxFilTRMbb0',
   kbSwing: '6A0yJetx7hg', facePull: '0Po47vvj9g4', squat: 'rrJIyZGlK8c', lateralRaise: 'XPPfnSEATJA',
   dbBentRow: '6gvmcqr226U', inclineDbPress: 'oZVCBM9f8Eo', stepUp: 'DxUNi119Qzs', dbFloorPress: 'T0Y3OBF1bNI',
   gluteBridge: 'cruqsnAyU6A', dbHipThrust: 'cruqsnAyU6A', dbLunge: 'xrPteyQLGAo', dbUprightRow: 'Rd5AsxOGqss', gobletSquat: 'zBV3ceGyAxw',

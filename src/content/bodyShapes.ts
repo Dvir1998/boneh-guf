@@ -40,6 +40,8 @@ export const FRONT: MusclePath[] = [
   // quadriceps: vastus lateralis + rectus femoris, vastus medialis
   { m: 'quads', d: 'M70,216 C62,234 60,262 63,290 C65,304 69,314 77,321 C81,300 85,270 87,238 C85,226 79,218 70,216 Z' },
   { m: 'quads', d: 'M89,240 C89,264 87,292 84,316 C90,321 96,317 97,307 C99,285 98,258 96,238 C94,233 91,234 89,240 Z' },
+  // adductors: inner thigh, between the quads and the centre line
+  { m: 'adductors', d: 'M90,216 C94,218 97,223 98,229 L98,251 C96,247 93,242 89,237 C88,229 88,222 90,216 Z' },
   // lower leg from the front: tibialis + the inner head of the calf
   { m: 'calves', d: 'M69,341 C64,356 64,375 68,392 C70,397 75,398 77,394 C78,378 78,358 76,342 C74,338 71,338 69,341 Z' },
   { m: 'calves', d: 'M79,343 C84,352 87,368 86,388 C85,394 81,395 80,391 C79,376 79,358 79,343 Z' },
