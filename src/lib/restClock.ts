@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { tenLeftCue } from '../engine/cues';
-import { speak } from './voice';
+import { sayClips, type Clip } from './voice';
 
-export interface Rest { endAt: number; sec: number; next?: string; hop?: boolean; endCue?: string }
+export interface Rest { endAt: number; sec: number; next?: string; hop?: boolean; endClips?: Clip[] }
 
 export function beep() {
   try {
@@ -37,12 +36,13 @@ export function useRestCountdown(rest: Rest | null, voice: boolean) {
     if (!rest) return;
     if (left === 10 && !warned.current) {
       warned.current = true;
-      if (voice) speak(tenLeftCue);
+      if (voice) sayClips(['ten']);
     }
+    if (voice && rest.sec >= 20 && (left === 3 || left === 2 || left === 1)) sayClips([`c${left}` as Clip]);
     if (left === 0 && !fired.current) {
       fired.current = true;
       navigator.vibrate?.([200, 100, 200]);
-      if (voice && rest.endCue) speak(rest.endCue); else beep();
+      if (voice && rest.endClips?.length) sayClips(rest.endClips); else beep();
     }
   }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   return left;

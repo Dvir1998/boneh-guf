@@ -19,7 +19,7 @@ await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(900);
 out.toggle = await page.getByRole('group', { name: 'מה להציג' }).count();
 out.machineImg = await page.locator('img[alt$="בסטודיו נעים"]').getAttribute('src').catch(() => null);
 await page.screenshot({ path: 'shots/mp-set1.png' });
-await click('🎬 התנועה'); await page.waitForTimeout(300);
+if (out.toggle) { await click('🎬 התנועה'); await page.waitForTimeout(300); }
 out.afterToggle = await page.locator('img[alt$="בסטודיו נעים"]').count();
 const kg = page.getByRole('textbox', { name: /משקל|עזרה/ }); if (await kg.count() && !(await kg.inputValue())) { await kg.fill('20'); await kg.blur(); }
 await page.getByRole('button', { name: /^סמן סט 1 של/ }).click(); await page.waitForTimeout(2700);

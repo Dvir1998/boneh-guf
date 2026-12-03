@@ -9,7 +9,6 @@ import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
 import { alternatives, available, historyFor, targetFor } from '../engine/generator';
 import { warmupSets } from '../engine/warmup';
-import { doneCue, goCue, lastSetCue, restCue, setCue, supersetCue } from '../engine/cues';
 import { useRestCountdown, type Rest } from '../lib/restClock';
 import { isLivePR } from '../engine/stats';
 import { FocusWorkout } from '../components/FocusWorkout';
@@ -18,7 +17,8 @@ import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type
 import { level, totalXP } from '../engine/gamify';
 import { useGameData } from '../lib/game';
 import { cardFor, shareCard } from '../lib/share';
-import { speak, voicesReady } from '../lib/voice';
+import { doneClip, restClip, sayClips, setVoiceCoach, type Clip } from '../lib/voice';
+import { coachOf } from '../lib/coach';
 import { fmtKg, useApp, type FinishSummary } from '../lib/store';
 import { targetText } from './Today';
 
@@ -94,6 +94,7 @@ export function Workout() {
   const [doneTick, setDoneTick] = useState(0);
   const [askRir, setAskRir] = useState<number | null>(null);
   const [prToast, setPrToast] = useState<{ key: number; he: string; text: string } | null>(null);
+  useEffect(() => { setVoiceCoach(coachOf(profile)); }, [profile]);
   useEffect(() => { if (!prToast) return; const t = setTimeout(() => setPrToast(null), 3400); return () => clearTimeout(t); }, [prToast]);
 
   const pool = useMemo(() => (active && profile ? available(active.place, profile) : []), [active, profile]);
@@ -139,25 +140,26 @@ export function Workout() {
     if (isLivePR(historyFor(sessions, ex.id), earlier, set, ex)) {
       setPrToast({ key: Date.now(), he: ex.he, text: ex.track === 'reps' && !isLoadable(ex) ? `${set.reps} חזרות` : fmtSet(set, ex) });
       navigator.vibrate?.([60, 40, 60, 40, 160]);
-      if (profile.voice) speak(`שיא אישי חדש ב${ex.he}!`);
     }
     if (ns.exercises[ei].sets.every((x) => x.done)) setAskRir(ei);
     const to = nextStep(ns, ei);
     setFocus(to);
     const hop = isSupersetHop(ns, ei, to);
     const sec = hop ? SUPERSET_GAP_SEC : active.restSec ?? (ex.kind === 'compound' ? profile.restSec.compound : profile.restSec.isolation);
+    const pr = isLivePR(historyFor(sessions, ex.id), earlier, set, ex);
+    const doneNow = doneCount + 1;
+    const lead: Clip = pr ? 'pr' : doneNow * 2 >= total && (doneNow - 1) * 2 < total ? 'halfway' : doneClip(doneNow);
     if (!to) {
       setRest(null);
-      if (profile.voice) speak('סיימת את כל הסטים! לחץ סיים.');
+      if (profile.voice) sayClips(['allDone']);
       return;
     }
     const nx = ns.exercises[to.ei];
     const nxEx = EX_BY_ID[nx.exerciseId];
-    const nxSet = nx.sets[to.si];
     const isLast = to.si === nx.sets.length - 1;
-    const endCue = `${goCue(nxEx.he)} ${setCue(nxEx.he, to.si + 1, { weight: nxSet.weight, reps: nxSet.reps }, nxEx.track)}${isLast ? ` ${lastSetCue}` : ''}`;
-    setRest({ endAt: Date.now() + sec * 1000, sec, next: nxEx.he, hop, endCue });
-    if (profile.voice) speak(hop ? supersetCue(nxEx.he) : restCue(sec, nxEx.he));
+    const endClips: Clip[] = isLast ? ['last'] : to.ei !== ei ? ['nextEx'] : ['restEnd'];
+    setRest({ endAt: Date.now() + sec * 1000, sec, next: nxEx.he, hop, endClips });
+    if (profile.voice) sayClips(hop ? ['superset'] : [lead, restClip(sec)]);
   };
   const addSet = (ei: number) => {
     const e = active.exercises[ei];
@@ -193,16 +195,15 @@ export function Workout() {
     const on = !profile.voice;
     saveProfile({ ...profile, voice: on });
     if (!on) { setVoiceNote(null); return; }
-    const hasHe = await voicesReady();
-    setVoiceNote(hasHe ? null : 'לא נמצא קול עברי בטלפון. באנדרואיד: הגדרות ← ניהול כללי ← המרת טקסט לדיבור ← מנוע Google ← התקן נתוני קול ← עברית.');
-    speak('המאמן הקולי מופעל. בהצלחה!');
+    setVoiceNote(null);
+    sayClips(['on']);
   };
 
   const finish = async (force = false) => {
     if (!force && doneCount > 0 && doneCount < total) { setConfirmFinish(true); return; }
     setConfirmFinish(false);
     const s = await finishWorkout();
-    if (s && profile.voice) speak(doneCue(s.sets));
+    if (s && profile.voice) sayClips(['finish']);
     if (s) setSummary(s); else setConfirmEnd(true);
   };
 
