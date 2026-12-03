@@ -7,7 +7,7 @@ import { MUSCLES } from '../content/muscles';
 import { historyFor } from '../engine/generator';
 import type { Profile, Session, SetLog } from '../engine/model';
 import { isLoadable } from '../engine/progression';
-import { COACHES, coachOf, line, poseSrc, type Pose } from '../lib/coach';
+import { COACHES, coachOf, faceSrc, line, poseSrc, type Pose } from '../lib/coach';
 import { useRestCountdown, type Rest } from '../lib/restClock';
 import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
@@ -100,14 +100,14 @@ export function FocusWorkout(p: Props) {
   const seed = done + (step?.ei ?? 0);
   let pose: Pose = 'encourage', mood = 'c-idle', say = '';
   if (!step) { pose = 'celebrate'; mood = 'c-cheer'; say = 'סיימת הכל! 🔥'; }
-  else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line(p.pr ? 'pr' : 'done', seed); }
+  else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line(p.pr ? 'pr' : 'done', seed, coach); }
   else if (resting && rest) {
     const long = rest.sec >= 90 && left < rest.sec * 0.7;
     pose = long ? 'water' : 'rest';
-    say = rest.hop && rest.next ? `⚡ עוברים ל${rest.next}` : line(long ? 'long' : 'rest', seed);
-  } else if (isLast) say = line('last', seed);
-  else if (step.si === 0) say = line('start', seed);
-  else say = line('rep', seed);
+    say = rest.hop && rest.next ? `⚡ עוברים ל${rest.next}` : line(long ? 'long' : 'rest', seed, coach);
+  } else if (isLast) say = line('last', seed, coach);
+  else if (step.si === 0) say = line('start', seed, coach);
+  else say = line('rep', seed, coach);
 
   const targetTxt = ex && cur ? (cur.target ? fmtSet(cur.target, ex) : `${ex.repRange[0]}–${ex.repRange[1]}`) : '';
 
@@ -163,7 +163,7 @@ export function FocusWorkout(p: Props) {
               <PlayCircle size={18} /> {ex.video ? 'סרטון ואיך עושים' : 'איך עושים'}
             </button>
             <div className="absolute bottom-3 right-3 left-3 flex items-center gap-2" role="status" aria-live="polite">
-              <img src={`./coach/face-${coach}.webp`} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
+              <img src={faceSrc(coach)} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
               <span key={say} className="coach-bubble bubble-in !text-[13px] !py-1.5">{say}</span>
             </div>
           </div>

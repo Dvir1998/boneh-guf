@@ -19,7 +19,8 @@ import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
 import { applyGym } from '../lib/gym';
 import { THEME_LABEL, useTheme, type ThemeMode } from '../lib/theme';
-import { COACHES, coachOf, poseSrc, type CoachId } from '../lib/coach';
+import { COACH_IDS, COACHES, coachOf, poseSrc } from '../lib/coach';
+import { previewVoice } from '../lib/voice';
 
 export function Settings() {
   const { profile, saveProfile, setTab, reload } = useApp();
@@ -86,17 +87,18 @@ export function Settings() {
         <p className="text-xs muted">{theme.mode === 'auto' ? 'בהיר ביום, כהה מהשקיעה עד הזריחה. השמיים במסך הבית תמיד זזים עם השעה.' : 'נשמר בטלפון הזה בלבד.'}</p>
         <div className="text-sm muted">המאמן/ת באימון</div>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="בחירת מאמן">
-          {(Object.keys(COACHES) as CoachId[]).map((c) => {
+          {COACH_IDS.map((c) => {
             const on = coachOf(p) === c;
             return (
-              <button key={c} type="button" aria-pressed={on} onClick={() => set('coach', c)}
-                className={`rounded-2xl p-2 flex items-center gap-2 border-2 ${on ? 'border-amber-400 bg-amber-400/15' : 'border-transparent well'}`}>
-                <img src={poseSrc(c, 'encourage')} alt="" className="h-20 w-auto" loading="lazy" />
-                <span className="font-extrabold">{COACHES[c].he}</span>
+              <button key={c} type="button" aria-pressed={on} onClick={() => { set('coach', c); previewVoice(c); }}
+                className={`rounded-2xl p-2 flex items-center gap-2 border-2 text-right ${on ? 'border-amber-400 bg-amber-400/15' : 'border-transparent well'}`}>
+                <img src={poseSrc(c, 'encourage')} alt="" className="h-20 w-auto shrink-0" loading="lazy" />
+                <span className="min-w-0"><span className="font-extrabold block">{COACHES[c].he}</span><span className="text-xs muted block">{COACHES[c].kind}</span></span>
               </button>
             );
           })}
         </div>
+        <p className="text-xs muted" aria-live="polite">{COACHES[coachOf(p)].blurb} לחיצה על מאמן משמיעה את הקול שלו.</p>
       </section>
 
       <section className="card p-4 space-y-3">
@@ -174,7 +176,7 @@ export function Settings() {
       <section className="card p-4 space-y-2">
         <div className="section-title">אודות</div>
         <Credits />
-        <p className="text-sm muted">בונה גוף · גרסה 6.1 (קול אנושי לאלון ולנועה, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">בונה גוף · גרסה 7 (7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <p className="text-xs muted">סטטיסטיקה אנונימית (GoatCounter): נספרים רק ביקורים ופעולות כלליות כמו "התחיל אימון". בלי שם, בלי נתוני אימון, בלי עוגיות.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>

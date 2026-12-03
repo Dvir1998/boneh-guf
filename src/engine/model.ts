@@ -46,7 +46,7 @@ export interface Profile {
   /** Profile picture: small JPEG data URL, or "av:<id>" for a built-in avatar. */
   avatar?: string;
   /** Animated coach shown during workouts. Default follows sex. */
-  coach?: 'alon' | 'noa';
+  coach?: import('../content/coaches').CoachId;
   /** Workout screen layout: big focus mode (default) or the classic list. */
   workoutView?: 'focus' | 'list';
 }

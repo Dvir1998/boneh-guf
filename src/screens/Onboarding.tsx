@@ -7,7 +7,8 @@ import { useApp } from '../lib/store';
 import { Chips, NumField, Title3D } from '../components/ui';
 import { SkyHero, useHour } from '../components/SkyHero';
 import { Avatar, AvatarPicker } from '../components/Avatar';
-import { COACHES, poseSrc, type CoachId } from '../lib/coach';
+import { COACH_IDS, COACHES, faceSrc, poseSrc, type CoachId } from '../lib/coach';
+import { previewVoice } from '../lib/voice';
 import { ImagePlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
@@ -41,7 +42,7 @@ function StepHead({ title, tip, coach }: { title: ReactNode; tip: ReactNode; coa
     <div className="space-y-3">
       <h2 className="text-2xl font-extrabold">{title}</h2>
       <div className="flex items-end gap-2">
-        <img src={`./coach/face-${coach}.webp`} alt="" className="w-11 h-11 rounded-full shrink-0 object-cover" style={{ boxShadow: '0 0 0 2px var(--cream)' }} />
+        <img src={faceSrc(coach)} alt="" className="w-11 h-11 rounded-full shrink-0 object-cover" style={{ boxShadow: '0 0 0 2px var(--cream)' }} />
         <p className="text-sm rounded-2xl rounded-br-md px-3 py-2 well flex-1">{tip}</p>
       </div>
     </div>
@@ -79,14 +80,15 @@ export function Onboarding() {
           <div className="text-right mt-5">
             <div className="muted text-sm mb-2">מי יאמן אותך?</div>
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="בחירת מאמן">
-              {(Object.keys(COACHES) as CoachId[]).map((c) => (
-                <button key={c} type="button" aria-pressed={p.coach === c} onClick={() => set('coach', c)}
+              {COACH_IDS.map((c) => (
+                <button key={c} type="button" aria-pressed={p.coach === c} onClick={() => { set('coach', c); previewVoice(c); }}
                   className={`rounded-2xl p-2 flex items-center gap-2 border-2 ${p.coach === c ? 'border-amber-400 bg-amber-400/15' : 'border-transparent well'}`}>
-                  <img src={`./coach/face-${c}.webp`} alt="" className="w-12 h-12 rounded-full object-cover" />
-                  <span className="text-right"><b className="block">{COACHES[c].he}</b><span className="text-xs muted">{c === 'alon' ? 'מאמן' : 'מאמנת'}</span></span>
+                  <img src={faceSrc(c)} alt="" className="w-12 h-12 rounded-full object-cover shrink-0" />
+                  <span className="text-right min-w-0"><b className="block">{COACHES[c].he}</b><span className="text-xs muted">{COACHES[c].kind}</span></span>
                 </button>
               ))}
             </div>
+            {p.coach && <p className="text-xs muted mt-2" aria-live="polite">{COACHES[p.coach].blurb} 🔊</p>}
           </div>
           <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 well min-h-[44px]" onClick={() => setAvatarOpen(true)}>
             {p.avatar ? <Avatar profile={p} size={32} /> : <ImagePlus size={18} />}

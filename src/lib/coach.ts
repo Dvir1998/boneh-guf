@@ -1,32 +1,30 @@
+import { COACHES as ROSTER, type Clip, type CoachId } from '../content/coaches';
 import type { Profile } from '../engine/model';
 
-export type CoachId = 'alon' | 'noa';
+export type { CoachId };
 export type Pose = 'encourage' | 'count' | 'rest' | 'celebrate' | 'water' | 'stretch';
 
-export const COACHES: Record<CoachId, { he: string; file: 'man' | 'woman'; poses: Pose[] }> = {
-  alon: { he: 'אלון', file: 'man', poses: ['encourage', 'count', 'rest', 'celebrate', 'water', 'stretch'] },
-  noa: { he: 'נועה', file: 'woman', poses: ['encourage', 'count', 'rest', 'celebrate', 'water', 'stretch'] },
-};
-
-const FALLBACK: Record<Pose, Pose> = { encourage: 'encourage', count: 'count', rest: 'rest', celebrate: 'encourage', water: 'rest', stretch: 'stretch' };
+export const COACHES = ROSTER;
+export const COACH_IDS = Object.keys(ROSTER) as CoachId[];
 
 export const coachOf = (p: Pick<Profile, 'coach' | 'sex'> | null | undefined): CoachId =>
-  p?.coach ?? (p?.sex === 'female' ? 'noa' : 'alon');
+  p?.coach && ROSTER[p.coach] ? p.coach : p?.sex === 'female' ? 'noa' : 'alon';
 
-export function poseSrc(c: CoachId, pose: Pose): string {
-  const k = COACHES[c];
-  const use = k.poses.includes(pose) ? pose : FALLBACK[pose];
-  return `./coach/${k.file}-${use}.webp`;
-}
+export const poseSrc = (c: CoachId, pose: Pose): string => `./coach/${ROSTER[c].file}-${pose}.webp`;
+export const faceSrc = (c: CoachId): string => `./coach/face-${c}.webp`;
 
-/** What the coach says, by moment. Short — it sits in a speech bubble over the video. */
-export const LINES: Record<'start' | 'rep' | 'rest' | 'long' | 'done' | 'pr' | 'last', string[]> = {
-  start: ['יאללה, מתחילים חזק!', 'תנועה נקייה, בלי למהר.', 'נשימה עמוקה — ונכנסים.'],
-  rep: ['שליטה בירידה!', 'עוד אחת, אתה שם!', 'גב יציב, נשימה החוצה למעלה.'],
-  rest: ['מנוחה. תשתה קצת.', 'נושמים. הסט הבא יהיה טוב.', 'תנער את הידיים, תתאפס.'],
-  long: ['מנוחה ארוכה — לוגם מים.', 'זה הזמן לשתות.'],
-  done: ['סט מעולה! 🔥', 'יפה מאוד!', 'ככה עושים את זה!'],
-  pr: ['שיא אישי! 🏆', 'וואו, זה שיא חדש!'],
-  last: ['סט אחרון — הכל בפנים!', 'אחרון! תן את המקסימום.'],
+/** What the coach says on screen, by moment — the same words as the recorded voice. */
+const MOMENTS: Record<'start' | 'rep' | 'rest' | 'long' | 'done' | 'pr' | 'last', Clip[]> = {
+  start: ['go', 'start1', 'start2'],
+  rep: ['rep1', 'rep2'],
+  rest: ['restA', 'restC'],
+  long: ['restB'],
+  done: ['done1', 'done2', 'done3', 'done4'],
+  pr: ['pr'],
+  last: ['last'],
 };
-export const line = (k: keyof typeof LINES, seed = 0) => LINES[k][Math.abs(seed) % LINES[k].length];
+export type Moment = keyof typeof MOMENTS;
+export const line = (k: Moment, seed = 0, c: CoachId = 'alon') => {
+  const keys = MOMENTS[k];
+  return ROSTER[c].script[keys[Math.abs(seed) % keys.length]];
+};
