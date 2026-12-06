@@ -13,7 +13,7 @@ await click('המשך'); await click('המשך'); await click('יאללה, מת�
 await page.waitForTimeout(300); await click('סטודיו נעים');
 await nav('תזונה'); await page.waitForTimeout(600);
 const out = {};
-await click('הוסף אוכל'); await page.waitForTimeout(500);
+await page.getByRole('button', { name: 'הוסף לבוקר' }).click(); await page.waitForTimeout(500);
 out.addOpen = await page.getByRole('dialog').count();
 // add first meal idea
 const addIdea = page.getByRole('dialog').getByRole('button', { name: /הוסף/ }).first();

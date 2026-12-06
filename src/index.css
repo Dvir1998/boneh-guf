@@ -210,9 +210,10 @@ input { font: inherit; }
 .day-on { background: var(--card); border-color: var(--border) !important; box-shadow: var(--shadow); }
 .day-today { outline: 2px dashed var(--cream); outline-offset: 1px; }
 .day-on .day-today, .day-on > span:nth-child(2) { background: var(--text); color: var(--bg); outline: none; }
-.nutri-fab { position: fixed; left: 18px; bottom: calc(86px + var(--safe-b)); z-index: 35; width: 60px; height: 60px; border-radius: 999px; display: grid; place-items: center;
-  background: linear-gradient(180deg, #ffd9b4, #ffb347 45%, #ff9a0a); color: #2a1500; box-shadow: 0 5px 0 #b86400, 0 14px 28px rgba(0, 0, 0, .3); transition: transform .12s; }
-.nutri-fab:active { transform: translateY(4px); box-shadow: 0 1px 0 #b86400; }
+.add-pill { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; padding: 0 .9rem 0 .8rem; border-radius: 999px; font-weight: 800; font-size: 14px;
+  color: #9a4f00; background: rgba(255, 154, 10, .14); border: 1.5px solid rgba(255, 154, 10, .35); transition: transform .12s, background .12s; flex-shrink: 0; }
+.add-pill:active { transform: scale(.95); background: rgba(255, 154, 10, .24); }
+[data-theme='dark'] .add-pill, :root:not([data-theme='light']) .add-pill { color: #ffc46b; }
 .quick-opt:active { transform: scale(.96); } .quick-opt { transition: transform .12s; }
 .av-opt { transition: transform .15s; box-shadow: 0 0 0 2px var(--border); }
 .av-opt:active { transform: scale(.92); }

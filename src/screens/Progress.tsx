@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { ExerciseProgress, GroupVolume, MonthCalendar, RecordsList, WeekHero } from '../components/ProgressParts';
 import { AchievementsTab } from '../components/AchievementsTab';
 import { BodyTab } from '../components/BodyTab';
+import { GoalForecast } from '../components/GoalForecast';
 import { Chips, Sheet } from '../components/ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
@@ -103,6 +104,7 @@ export function Progress() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">התקדמות</h1>
+      <GoalForecast />
       <Chips value={tab} onChange={setTab} label="סוג התקדמות" options={[{ v: 'strength', l: '💪 כוח' }, { v: 'body', l: '📏 גוף' }, { v: 'awards', l: '🏆 הישגים' }]} />
       {tab === 'strength' && <Strength />}
       {tab === 'body' && <BodyTab />}

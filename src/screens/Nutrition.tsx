@@ -3,9 +3,10 @@ import { ChevronLeft, ChevronRight, Flame, Plus, Star, Trash2 } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
+import { GoalForecast } from '../components/GoalForecast';
 import { Sheet } from '../components/ui';
 import { db, type MealId } from '../data/db';
-import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate, weeksToTarget } from '../engine/nutrition';
+import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate } from '../engine/nutrition';
 import { FOOD_BY_ID } from '../content/foods';
 import { IDEA_FOR, type IdeaMeal, type MealIdea } from '../content/meals';
 import { MealIdeas } from '../components/MealIdeas';
@@ -107,9 +108,6 @@ export function Nutrition() {
   const goal = profile.goal ?? 'bulk';
   const [rLo, rHi] = rateRange(goal);
   const sugg = suggestAdjust(rate, goal);
-  const tgtKg = profile.targetKg && profile.targetKg > 30 ? profile.targetKg : null;
-  const curKg = movingAvg(weights).slice(-1)[0]?.avg ?? profile.weightKg;
-  const eta = tgtKg ? weeksToTarget(curKg, tgtKg, rate) : null;
   const sgn = (x: number) => `${x > 0 ? '+' : ''}${x}`;
   const showSugg = sugg && (!profile.lastCheckin || Date.now() - profile.lastCheckin > 6 * 864e5);
   const trend = movingAvg(weights).slice(-30).map((x) => ({ x: new Date(`${x.date}T12:00:00`).getTime(), y: x.avg }));
@@ -176,7 +174,7 @@ export function Nutrition() {
               <span className="w-11 h-11 rounded-2xl grid place-items-center text-xl well shrink-0" aria-hidden>{m.icon}</span>
               <div className="flex-1 min-w-0"><b>{m.he}</b><div className="text-xs muted">{list.length ? <><span className="ltr">{r0(kcal)}</span> קק״ל · חלבון <span className="ltr">{r0(p)}</span> ג׳</> : 'עוד לא נרשם'}</div></div>
               {list.length > 0 && <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setSaveMeal(m.id)} aria-label={`שמור את ${m.he} כארוחה קבועה`}><Star size={16} /></button>}
-              <button className="btn btn-primary !min-h-0 !p-2" onClick={() => setAdding(m.id)} aria-label={`הוסף ל${m.he}`}><Plus size={20} /></button>
+              <button className="add-pill" onClick={() => setAdding(m.id)} aria-label={`הוסף ל${m.he}`}><Plus size={17} strokeWidth={2.8} /> הוסף</button>
             </div>
             {list.length > 0 && (
               <ul className="mt-2 space-y-1.5">
@@ -242,10 +240,7 @@ export function Nutrition() {
         {trend.length > 1 && <LineChart points={trend} label="ממוצע 7 ימים (ק״ג)" />}
         <p className="text-sm">מטרה: <b>{GOAL_HE[goal]}</b> · קצב רצוי <span className="ltr">{sgn(rLo)} עד {sgn(rHi)}</span> ק״ג בשבוע</p>
         {rate !== null && <p className="text-sm">הקצב שלך: <b className="ltr">{sgn(rate)}</b> ק״ג בשבוע</p>}
-        {tgtKg && (
-          <p className="text-sm">🎯 משקל יעד <b className="ltr">{tgtKg}</b> ק״ג · {Math.abs(tgtKg - curKg) < 0.3 ? 'הגעת! 🎉 אפשר לעבור למטרת שמירה בהגדרות.'
-            : <>נשארו <b className="ltr">{Math.abs(+(tgtKg - curKg).toFixed(1))}</b> ק״ג{eta ? <> · בקצב הנוכחי בערך <b className="ltr">{eta}</b> שבועות</> : rate !== null ? ' · בקצב הנוכחי לא מתקרבים — ראה ההצעה למטה' : ''}</>}</p>
-        )}
+        <GoalForecast compact />
         {showSugg && sugg && (
           <div className="rounded-2xl p-3 space-y-2" style={{ background: 'rgba(255,176,32,.12)', border: '2px solid #ffb020' }}>
             <p className="text-sm">{sugg.text}</p>
@@ -260,9 +255,6 @@ export function Nutrition() {
 
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
-      {adding === null && (
-        <button className="nutri-fab" onClick={() => setAdding(isToday ? mealNow() : 'snacks')} aria-label="הוסף אוכל"><Plus size={30} strokeWidth={2.6} /></button>
-      )}
       <AddFood open={adding !== null} onClose={() => setAdding(null)} date={date} meal={adding ?? mealNow()} />
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">
