@@ -117,7 +117,7 @@ export function GoalForecast({ compact }: { compact?: boolean }) {
         </div>
         {!compact && <ProjectionChart f={f} />}
         <p className="text-sm">הקצב שלך <b className="ltr">{sgn(f.rate!)}</b> ק״ג בשבוע · נשארו <b className="ltr">{fmtKg(+left.toFixed(1))}</b> ק״ג · <span className={f.pace === 'good' ? 'text-emerald-500 font-bold' : 'font-bold'}>{paceTxt}</span></p>
-        {!compact && <p className="text-xs muted">מבוסס על {f.weighIns} שקילות ב־4 השבועות האחרונים{perWeek > 0 && <> ועל {fmtKg(perWeek)} אימונים בשבוע</>}. ככל שתתמיד, התחזית מדייקת.</p>}
+        {!compact && <p className="text-xs muted">מבוסס על {f.weighIns} שקילות ב־4 השבועות האחרונים{perWeek >= 1 && <> ועל {Math.round(perWeek)} אימונים בשבוע</>}. ככל שתתמיד, התחזית מדייקת.</p>}
       </div>
     );
   }
