@@ -261,6 +261,7 @@ function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onCo
   return (
     <div className="flex-1 min-h-0 flex flex-col items-center px-4 pt-2 coach-stage" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
       {p.pr && cheering && <div className="pr-banner" role="status">🏆 שיא אישי חדש!</div>}
+      {!p.pr && cheering && step && <div className="set-stamp" role="status">סט נעים!</div>}
       <div className="relative flex-1 min-h-0 w-full flex justify-center pt-12">
         <div className="stage-glow" aria-hidden />
         <img key={p.pose} src={poseSrc(p.coach, p.pose)} alt="" aria-hidden className={`relative h-full w-auto max-w-full object-contain coach-img coach-enter ${p.mood}`} />

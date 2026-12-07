@@ -11,6 +11,11 @@ import '@fontsource/rubik/hebrew-800.css';
 import '@fontsource/rubik/hebrew-900.css';
 import '@fontsource/rubik/latin-400.css';
 import '@fontsource/rubik/latin-700.css';
+// Fredoka: the rounded brand font of סט נעים (headings, titles, the logo word)
+import '@fontsource/fredoka/hebrew-600.css';
+import '@fontsource/fredoka/hebrew-700.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/rubik/latin-800.css';
 import '@fontsource/rubik/latin-900.css';
 import './index.css';

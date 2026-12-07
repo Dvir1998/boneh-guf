@@ -164,9 +164,9 @@ export function Today() {
         <SettingsButton night={night} onClick={() => setTab('settings')} />
       </>} catLeft>
         <div className="absolute right-4 bottom-[70px] max-w-[50%] text-right welcome-card fade-in" style={{ color: night ? '#fff' : '#2B211D' }}>
-          <div className="text-[13px] font-semibold opacity-90">ברוכים הבאים</div>
-          <div className="text-[19px] font-extrabold leading-tight">לאפליקציית הבריאות</div>
-          <div className="text-[21px] font-black leading-tight welcome-brand">של סטודיו נעים</div>
+          <div className="text-[13px] font-semibold opacity-90">ברוכים הבאים ל</div>
+          <div className="text-[30px] leading-none brand-font welcome-brand">סט נעים</div>
+          <div className="text-[13px] font-semibold opacity-90 mt-1">הסטודיו שלך. בכיס.</div>
         </div>
       </SkyHero>
 
@@ -337,7 +337,7 @@ export function Today() {
 
       {install.canInstall && (
         <button className="card w-full p-4 text-right flex items-center gap-3" onClick={install.prompt}>
-          <Download className="text-amber-400" /> <span><b>התקן את בונה גוף בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
+          <Download className="text-amber-400" /> <span><b>התקן את סט נעים בטלפון</b><br /><span className="muted text-sm">נפתח כמו אפליקציה ועובד גם בלי אינטרנט</span></span>
         </button>
       )}
 

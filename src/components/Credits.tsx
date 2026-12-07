@@ -36,7 +36,7 @@ export function ExplainMark({ className = '' }: { className?: string }) {
 }
 
 const PHONE = '972585777177';
-const WA_TEXT = 'היי דביר, הגעתי מאפליקציית בונה גוף 💪';
+const WA_TEXT = 'היי דביר, הגעתי מאפליקציית סט נעים 💪';
 const NAIM_URL = 'https://www.naim.org.il/';
 
 /** Dvir's links — checked Dec 2026 against dvirbiton.netlify.app and his public profiles; he confirmed both Instagram accounts. */
@@ -65,7 +65,7 @@ function DvirSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Sheet open={open} onClose={onClose} title="דביר ביטון · ExplAIn">
       <div className="space-y-4 text-center">
         <ExplainMark className="text-4xl" />
-        <p className="text-sm" style={{ color: 'var(--cream-muted)' }}>מרצה, מדריך ויועץ לבינה מלאכותית — לומדים AI בגובה האוזניים ובכיף.<br />בניתי את בונה גוף כאפליקציה חינמית לכל מי שרוצה להתאמן נכון.</p>
+        <p className="text-sm" style={{ color: 'var(--cream-muted)' }}>מרצה, מדריך ויועץ לבינה מלאכותית — לומדים AI בגובה האוזניים ובכיף.<br />בניתי את סט נעים כאפליקציה חינמית לכל מי שרוצה להתאמן נכון.</p>
         <div className="grid grid-cols-2 gap-2">
           <a className="btn btn-primary !min-h-[52px]" href={`https://wa.me/${PHONE}?text=${encodeURIComponent(WA_TEXT)}`} target="_blank" rel="noreferrer"><MessageCircle size={20} /> וואטסאפ</a>
           <a className="btn btn-ghost !min-h-[52px]" href={`tel:+${PHONE}`}><Phone size={20} /> התקשר</a>

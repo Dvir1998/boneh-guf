@@ -248,3 +248,64 @@ input { font: inherit; }
 .welcome-card { text-shadow: 0 1px 10px rgba(0,0,0,.18); }
 .welcome-brand { background: linear-gradient(90deg, #FF7A2F, #FFB347 55%, #FFD45C); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 1px rgba(80,30,0,.35)); }
 [data-theme='light'] .welcome-brand { background: linear-gradient(90deg, #C2410C, #E8590C 55%, #D97706); -webkit-background-clip: text; background-clip: text; filter: none; }
+
+/* ============ Brand: סט נעים — cream / coral / sun yellow / navy, Fredoka headings ============ */
+:root {
+  --bg: #161A36; --bg2: #1E2447; --card: rgba(30, 36, 71, .9); --card-solid: #232A52;
+  --border: rgba(255, 199, 44, .22); --text: #FFF4E8; --muted: #B9BAD6;
+  --primary: #FF6B4A; --primary-ink: #1E2447; --accent: #FFC72C;
+  --cream: #FF9B82; --cream-muted: #E7BBAA; --cream-soft: rgba(255, 107, 74, .14);
+  --ai-ink: #ffffff; --nav-bg: rgba(18, 22, 46, .95); --ink-hi: #FFF4E8; --gold: #FFC72C;
+  --accent-text: #FFC72C; --title: #FFE3D6;
+  --body-base: #262D58; --body-idle: #333B6E; --body-stroke: rgba(22, 26, 54, .9);
+  --brand-coral: #FF6B4A; --brand-sun: #FFC72C; --brand-navy: #1E2447; --brand-cream: #FFF4E8;
+}
+[data-theme='light'] {
+  --bg: #FFF4E8; --bg2: #FFEBD8; --card: rgba(255, 255, 255, .94); --card-solid: #FFFFFF;
+  --border: #F2DDCB; --text: #1E2447; --muted: #5E6080;
+  --primary: #FF6B4A; --primary-ink: #1E2447; --accent: #E8A800;
+  --shadow: 0 8px 24px rgba(30, 36, 71, .09); --track: rgba(30, 36, 71, .08);
+  --cream: #C23E20; --cream-muted: #8C5A4A; --cream-soft: rgba(255, 107, 74, .10);
+  --ai-ink: #1E2447; --nav-bg: rgba(255, 249, 242, .96); --well: rgba(30, 36, 71, .05); --ink-hi: #1E2447; --gold: #E39A00;
+  --accent-text: #B83A1C; --title: #1E2447; --ring-track: rgba(30, 36, 71, .08); --bar-idle: rgba(30, 36, 71, .12);
+  --body-base: #EAD9CC; --body-idle: #E3CDBD; --body-stroke: #FFF4E8;
+}
+body {
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(255, 107, 74, .18), transparent 60%),
+    radial-gradient(800px 500px at -10% 105%, rgba(255, 199, 44, .10), transparent 60%),
+    linear-gradient(180deg, #161A36, #1A1F40 60%, #161A36);
+  background-attachment: fixed;
+}
+[data-theme='light'] body {
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(255, 107, 74, .14), transparent 60%),
+    radial-gradient(800px 500px at -10% 105%, rgba(255, 199, 44, .20), transparent 60%),
+    linear-gradient(180deg, #FFF8F0, #FFF4E8 60%, #FCEEDF);
+  background-attachment: fixed;
+}
+.brand-font, h1, h2, .section-title, .t3d { font-family: 'Fredoka', 'Rubik', Arial, sans-serif; font-weight: 700; letter-spacing: 0; }
+.btn-primary { background: linear-gradient(180deg, #FF8C70, #FF6B4A 55%, #F2552F); color: #1E2447; box-shadow: 0 5px 0 #B93A1D, 0 12px 22px rgba(0, 0, 0, .3); }
+.btn-primary:active:not(:disabled) { box-shadow: 0 1px 0 #B93A1D; }
+[data-theme='light'] .btn-primary { box-shadow: 0 5px 0 #C94A2E, 0 10px 18px rgba(201, 74, 46, .22); }
+.chip-on { background: linear-gradient(180deg, #FF8C70, #FF6B4A 55%, #F2552F); color: #1E2447; border-color: #FFB49F; }
+.bar > i { background: linear-gradient(90deg, #FF6B4A, #FF9A5C 55%, #FFC72C); }
+.field:focus { border-color: #FF6B4A; }
+.cal-on { background: linear-gradient(180deg, #FF8C70, #FF6B4A 55%, #F2552F); color: #1E2447; box-shadow: 0 3px 8px rgba(255, 107, 74, .35); }
+.av-on { box-shadow: 0 0 0 3px #FF6B4A; }
+.add-pill { color: #B83A1C; background: rgba(255, 107, 74, .12); border-color: rgba(255, 107, 74, .38); }
+.add-pill:active { background: rgba(255, 107, 74, .22); }
+[data-theme='dark'] .add-pill, :root:not([data-theme='light']) .add-pill { color: #FFA48E; }
+.log-card:focus-within { border-color: #FF6B4A; background: rgba(255, 107, 74, .08); }
+.stage-glow { background: radial-gradient(circle, rgba(255, 107, 74, .30) 0%, rgba(255, 199, 44, .08) 45%, transparent 70%); }
+.t3d::before { color: #1E2447; -webkit-text-stroke: .2em #1E2447; }
+.t3d > span { background: linear-gradient(180deg, #FFE7A0 0%, #FFC72C 40%, #FF8C5A 75%, #FF6B4A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 100% 200%; }
+[data-theme='light'] .t3d > span { background-image: linear-gradient(180deg, #FF8C70 0%, #FF6B4A 50%, #D9482A 100%); }
+.welcome-brand { font-family: 'Fredoka', 'Rubik', Arial, sans-serif; font-weight: 700; background: linear-gradient(90deg, #FF6B4A, #FF8C5A 55%, #FFC72C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme='light'] .welcome-brand { background: linear-gradient(90deg, #E2512F, #FF6B4A 60%, #E39A00); -webkit-background-clip: text; background-clip: text; filter: none; }
+/* "סט נעים!" — the stamp after every ticked set */
+@keyframes set-stamp { 0% { transform: scale(1.8) rotate(-12deg); opacity: 0 } 55% { transform: scale(.94) rotate(-5deg); opacity: 1 } 75% { transform: scale(1.04) rotate(-6deg) } 100% { transform: scale(1) rotate(-6deg); opacity: 1 } }
+.set-stamp { font-family: 'Fredoka', 'Rubik', Arial, sans-serif; font-weight: 700; font-size: 30px; line-height: 1; color: #1E2447; background: #FFC72C; padding: .45rem 1.2rem .55rem; border-radius: 999px;
+  box-shadow: 0 0 0 4px rgba(255, 199, 44, .25), 0 5px 0 #C99A00, 0 14px 30px rgba(0, 0, 0, .35); animation: set-stamp .55s cubic-bezier(.2, .9, .3, 1.3) both; margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .set-stamp { animation: none; transform: rotate(-6deg); } }
+.set-toast { font-family: 'Fredoka', 'Rubik', Arial, sans-serif; font-weight: 700; font-size: 22px; background: #FFC72C; color: #1E2447; animation-duration: 1.8s; }

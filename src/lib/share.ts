@@ -29,25 +29,25 @@ export async function drawCard(c: ShareCard): Promise<Blob> {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d')!;
-  try { await document.fonts?.load('900 80px Rubik'); } catch { /* use fallback font */ }
+  try { await Promise.all([document.fonts?.load('900 80px Rubik'), document.fonts?.load('700 64px Fredoka', 'סט נעים')]); } catch { /* use fallback font */ }
   const font = (w: number, px: number) => `${w} ${px}px Rubik, Arial, sans-serif`;
 
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#16205a'); bg.addColorStop(1, '#0a1230');
+  bg.addColorStop(0, '#262D58'); bg.addColorStop(1, '#161A36');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   // soft gold glow
   const glow = ctx.createRadialGradient(W / 2, 260, 40, W / 2, 260, 520);
-  glow.addColorStop(0, 'rgba(255,176,32,.35)'); glow.addColorStop(1, 'rgba(255,176,32,0)');
+  glow.addColorStop(0, 'rgba(255,107,74,.32)'); glow.addColorStop(1, 'rgba(255,107,74,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd25a';
-  ctx.font = font(900, 64);
-  ctx.fillText('💪 בונה גוף', W / 2, 120);
+  ctx.fillStyle = '#FF6B4A';
+  ctx.font = `700 64px Fredoka, Rubik, Arial, sans-serif`;
+  ctx.fillText('סט נעים', W / 2, 120);
 
   const gold = ctx.createLinearGradient(0, 200, 0, 330);
-  gold.addColorStop(0, '#fff3c2'); gold.addColorStop(1, '#ff9a0a');
+  gold.addColorStop(0, '#FFE08A'); gold.addColorStop(1, '#FFC72C');
   ctx.fillStyle = gold;
   ctx.font = font(900, 110);
   ctx.fillText(c.title, W / 2, 310);
@@ -94,7 +94,7 @@ export async function drawCard(c: ShareCard): Promise<Blob> {
   ctx.fillStyle = '#ffd25a'; ctx.font = font(900, 48);
   ctx.fillText(`רמה ${c.level.n} · ${c.level.title}`, W / 2, H - 110);
   ctx.fillStyle = '#6f7bb0'; ctx.font = font(500, 30);
-  ctx.fillText('נבנה עם בונה גוף', W / 2, H - 55);
+  ctx.fillText('נבנה עם סט נעים', W / 2, H - 55);
 
   return new Promise((res) => cv.toBlob((b) => res(b!), 'image/png'));
 }
@@ -102,7 +102,7 @@ export async function drawCard(c: ShareCard): Promise<Blob> {
 /** Opens the phone's share sheet (WhatsApp, Instagram…) or downloads the image as a fallback. */
 export async function shareCard(c: ShareCard): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const blob = await drawCard(c);
-  const file = new File([blob], 'boneh-guf-workout.png', { type: 'image/png' });
+  const file = new File([blob], 'set-naim-workout.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], text: `${c.title} 💪 #בונה_גוף` });

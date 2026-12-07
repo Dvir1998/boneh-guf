@@ -25,7 +25,7 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
     return { ok: false, error: 'הקובץ אינו קובץ גיבוי תקין' };
   }
   const d = raw as Partial<BackupData>;
-  if (!d || typeof d !== 'object' || d.app !== BACKUP_APP) return { ok: false, error: 'זה לא קובץ גיבוי של בונה גוף' };
+  if (!d || typeof d !== 'object' || d.app !== BACKUP_APP) return { ok: false, error: 'זה לא קובץ גיבוי של סט נעים' };
   if (typeof d.version !== 'number' || d.version > BACKUP_VERSION) return { ok: false, error: 'גרסת גיבוי לא נתמכת — עדכן את האפליקציה' };
   if (!Array.isArray(d.sessions)) return { ok: false, error: 'חסרים אימונים בקובץ' };
   for (const s of d.sessions) {

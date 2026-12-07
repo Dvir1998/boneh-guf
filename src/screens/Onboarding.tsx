@@ -71,7 +71,7 @@ export function Onboarding() {
       ok: p.name.trim().length > 0,
       body: (
         <div className="text-center">
-          <Title3D text="בונה גוף" className="text-5xl mb-2" />
+          <Title3D text="סט נעים" className="text-5xl mb-2" />
           <p className="muted mb-5">אימון שנבנה לך כל יום, בבית או בחדר הכושר, עם מאמן שמלווה אותך בכל סט. חינם, בלי הרשמה.</p>
           <label className="block text-right">
             <span className="muted text-sm">איך לקרוא לך?</span>

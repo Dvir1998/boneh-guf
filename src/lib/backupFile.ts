@@ -20,7 +20,7 @@ export async function makeBackup(share: boolean): Promise<'shared' | 'downloaded
   if (share && canShareFile()) {
     const file = new File([json], name, { type: 'application/json' });
     try {
-      await navigator.share({ files: [file], title: 'גיבוי בונה גוף', text: 'גיבוי של האימונים והתזונה — לשחזור: הגדרות ← שחזר מקובץ' });
+      await navigator.share({ files: [file], title: 'גיבוי סט נעים', text: 'גיבוי של האימונים והתזונה — לשחזור: הגדרות ← שחזר מקובץ' });
     } catch (e) {
       if ((e as Error).name === 'AbortError') return null;
       throw e;

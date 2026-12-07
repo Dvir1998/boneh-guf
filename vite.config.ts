@@ -12,8 +12,8 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,webp,png,woff2,mp3}'], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
-        name: 'בונה גוף',
-        short_name: 'בונה גוף',
+        name: 'סט נעים',
+        short_name: 'סט נעים',
         description: 'אימון אישי חכם לבית ולחדר הכושר, עם מאמן מונפש, מפת שרירים ותזונה. חינם.',
         lang: 'he',
         dir: 'rtl',
@@ -21,8 +21,8 @@ export default defineConfig(({ mode }) => ({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#1A1D4A',
-        theme_color: '#0a1230',
+        background_color: '#FFF4E8',
+        theme_color: '#1E2447',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

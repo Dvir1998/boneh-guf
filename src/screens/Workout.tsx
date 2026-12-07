@@ -94,6 +94,8 @@ export function Workout() {
   const [doneTick, setDoneTick] = useState(0);
   const [askRir, setAskRir] = useState<number | null>(null);
   const [prToast, setPrToast] = useState<{ key: number; he: string; text: string } | null>(null);
+  const [setToast, setSetToast] = useState(0);
+  useEffect(() => { if (!setToast) return; const t = setTimeout(() => setSetToast(0), 1800); return () => clearTimeout(t); }, [setToast]);
   useEffect(() => { setVoiceCoach(coachOf(profile)); }, [profile]);
   useEffect(() => { if (!prToast) return; const t = setTimeout(() => setPrToast(null), 3400); return () => clearTimeout(t); }, [prToast]);
 
@@ -140,7 +142,7 @@ export function Workout() {
     if (isLivePR(historyFor(sessions, ex.id), earlier, set, ex)) {
       setPrToast({ key: Date.now(), he: ex.he, text: ex.track === 'reps' && !isLoadable(ex) ? `${set.reps} חזרות` : fmtSet(set, ex) });
       navigator.vibrate?.([60, 40, 60, 40, 160]);
-    }
+    } else setSetToast(Date.now());
     if (ns.exercises[ei].sets.every((x) => x.done)) setAskRir(ei);
     const to = nextStep(ns, ei);
     setFocus(to);
@@ -279,6 +281,7 @@ export function Workout() {
 
   return (
     <div className="space-y-3 pb-24">
+      {!prToast && setToast > 0 && <div key={setToast} className="pr-toast set-toast" role="status">סט נעים!</div>}
       <header className="card p-4">
         <div className="flex items-center justify-between">
           <div>

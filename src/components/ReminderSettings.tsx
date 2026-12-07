@@ -8,9 +8,9 @@ const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone
 export function remindersFor(p: Profile): { key: string; label: string; r: Reminder }[] {
   const days = p.trainDays ?? [];
   const out: { key: string; label: string; r: Reminder }[] = [];
-  if (days.length) out.push({ key: 'workout', label: 'אימון', r: { title: '🏋️ אימון — בונה גוף', details: 'פתח את האפליקציה ולחץ "בנה לי אימון".', time: p.remindAt?.workout ?? '18:00', minutes: 60, days } });
+  if (days.length) out.push({ key: 'workout', label: 'אימון', r: { title: '🏋️ אימון — סט נעים', details: 'פתח את האפליקציה ולחץ "בנה לי אימון".', time: p.remindAt?.workout ?? '18:00', minutes: 60, days } });
   out.push({ key: 'creatine', label: 'קריאטין', r: { title: `💊 קריאטין ${p.creatineG ?? 5} ג׳`, details: 'לקחת? סמן באפליקציה.', time: p.remindAt?.creatine ?? '09:00', minutes: 5 } });
-  out.push({ key: 'backup', label: 'גיבוי שבועי', r: { title: '💾 גיבוי — בונה גוף', details: 'הגדרות ← שלח גיבוי לדרייב / וואטסאפ.', time: '20:00', minutes: 5, days: [6] } });
+  out.push({ key: 'backup', label: 'גיבוי שבועי', r: { title: '💾 גיבוי — סט נעים', details: 'הגדרות ← שלח גיבוי לדרייב / וואטסאפ.', time: '20:00', minutes: 5, days: [6] } });
   return out;
 }
 
