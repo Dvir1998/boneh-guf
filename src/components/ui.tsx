@@ -40,7 +40,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal>
       <button className="absolute inset-0 bg-black/60" aria-label="סגור" onClick={onClose} />
       <div className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl p-4 pb-8 fade-in"
-        style={{ background: 'var(--card-solid)', borderTop: '2px solid var(--border)' }}>
+        style={{ background: 'var(--card-solid)', borderTop: '2px solid var(--border)', color: 'var(--text)' }}>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-extrabold">{title}</h2>
           <button className="btn btn-ghost !min-h-0 !p-2" onClick={onClose} aria-label="סגור"><X size={20} /></button>

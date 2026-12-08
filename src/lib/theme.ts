@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { hourOf, isNight } from './sky';
 
-/** Device-level look. Stored on the phone (not in the backup): a new phone can look different. */
+/** Device-level look. Stored on the phone and carried in the backup, so a new phone looks the same. */
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type Resolved = 'light' | 'dark';
 

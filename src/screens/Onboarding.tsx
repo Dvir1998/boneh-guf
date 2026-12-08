@@ -15,6 +15,7 @@ import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
 import { GoalFields } from '../components/GoalFields';
+import { RestoreFromOldPhone } from '../components/PhoneMove';
 
 export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'bands', 'kettlebell', 'dipBars', 'trx', 'abWheel', 'jumpRope'];
 export const GYM_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'barbell', 'machine', 'cable', 'kettlebell'];
@@ -50,7 +51,7 @@ function StepHead({ title, tip, coach }: { title: ReactNode; tip: ReactNode; coa
 }
 
 export function Onboarding() {
-  const { saveProfile } = useApp();
+  const { saveProfile, reload } = useApp();
   const [step, setStep] = useState(0);
   const [p, setP] = useState<Profile>(DEFAULT_PROFILE);
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -94,6 +95,7 @@ export function Onboarding() {
             {p.avatar ? <Avatar profile={p} size={32} /> : <ImagePlus size={18} />}
             <span className="text-sm font-semibold">{p.avatar ? 'החלף תמונת פרופיל' : 'הוסף תמונת פרופיל (לא חובה)'}</span>
           </button>
+          <RestoreFromOldPhone onRestored={() => { track('restore-onboarding'); return reload(); }} />
           <p className="text-[11px] muted mt-5">נוצר ע״י דביר ביטון · ExplAIn, בשיתוף רשת סטודיו נעים</p>
         </div>
       ),

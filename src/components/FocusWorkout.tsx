@@ -1,9 +1,10 @@
-import { Check, Home, List, Minus, Music, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
+import { Check, Crosshair, Home, List, Minus, Music, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
 import { gymPhotoFor } from '../content/gyms';
 import type { Exercise } from '../content/types';
-import { MUSCLES } from '../content/muscles';
+import { MUSCLE_FEEL, MUSCLES } from '../content/muscles';
+import { BodyMap } from './BodyMap';
 import { historyFor } from '../engine/generator';
 import type { Profile, Session, SetLog } from '../engine/model';
 import { isLoadable } from '../engine/progression';
@@ -11,7 +12,7 @@ import { COACHES, coachOf, faceSrc, line, poseSrc, type Pose } from '../lib/coac
 import { useRestCountdown, type Rest } from '../lib/restClock';
 import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
-import { ExImage } from './ui';
+import { ExImage, Sheet } from './ui';
 import { MusicPanel } from './MusicPlayer';
 
 export interface Step { ei: number; si: number }
@@ -82,6 +83,7 @@ function loadKind(ex: Exercise): 'kg' | 'help' | 'signed' | null {
 
 export function FocusWorkout(p: Props) {
   const [music, setMusic] = useState(false);
+  const [musclesOpen, setMusclesOpen] = useState(false);
   useWakeLock();
   const { active, profile, sessions, step, rest } = p;
   const left = useRestCountdown(rest, !!profile.voice);
@@ -163,6 +165,7 @@ export function FocusWorkout(p: Props) {
         </div>
       </div>
       {music && <MusicPanel onClose={() => setMusic(false)} />}
+      {ex && <MuscleInfo ex={ex} open={musclesOpen} onClose={() => setMusclesOpen(false)} onHow={() => { setMusclesOpen(false); p.onHow(ex.id); }} />}
 
       {stage
         ? <CoachStage {...p} nextPhoto={gymPh} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
@@ -199,10 +202,14 @@ export function FocusWorkout(p: Props) {
             <div className="text-sm opacity-80">
               סט <span className="ltr">{step.si + 1}</span> מתוך <span className="ltr">{cur.sets.length}</span> · יעד <b className="ltr">{targetTxt}</b>
             </div>
-            <div className="text-xs opacity-60 mt-0.5">
-              {ex.primary.map((m) => MUSCLES[m].he).join(' · ')}
-              {prev && <> · פעם שעברה <span className="ltr">{prev.map((x) => fmtSet(x, ex)).join(', ')}</span></>}
-            </div>
+            <button type="button" className="mt-1.5 inline-flex flex-wrap justify-center items-center gap-1.5 min-h-[32px]" onClick={() => setMusclesOpen(true)}
+              aria-label={`עובד על ${ex.primary.map((m) => MUSCLES[m].he).join(', ')}. לחץ לפרטים`}>
+              <Crosshair size={15} className="opacity-80" aria-hidden />
+              <span className="text-[13px] opacity-80">עובד על</span>
+              {ex.primary.map((m) => <span key={m} className="rounded-full px-2.5 py-0.5 text-[13px] font-bold" style={{ background: '#FFB347', color: '#2a1500' }}>{MUSCLES[m].he}</span>)}
+              {ex.secondary.slice(0, 2).map((m) => <span key={m} className="rounded-full px-2 py-0.5 text-[12px]" style={{ border: '1px solid rgba(255,179,71,.55)', color: '#FFD9A0' }}>{MUSCLES[m].he}</span>)}
+            </button>
+            {prev && <div className="text-xs opacity-60 mt-0.5">פעם שעברה <span className="ltr">{prev.map((x) => fmtSet(x, ex)).join(', ')}</span></div>}
           </div>
 
           <LogCards ex={ex} set={set} owned={owned} missing={p.missing} onPatch={(patch) => p.onPatch(step.ei, step.si, patch)} />
@@ -353,5 +360,34 @@ function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onCo
       )}
       {!step && <button className="focus-done w-full justify-center text-lg font-extrabold mt-3" onClick={p.onFinish}>סיים ושמור אימון 🏁</button>}
     </div>
+  );
+}
+
+/** Mid-set answer to "what is this actually working?": the map, plus where to feel each muscle. */
+export function MuscleInfo({ ex, open, onClose, onHow }: { ex: Exercise; open: boolean; onClose: () => void; onHow: () => void }) {
+  const row = (m: Exercise['primary'][number], main: boolean) => (
+    <li key={m} className="flex items-start gap-2.5">
+      <span className="mt-1.5 w-3 h-3 rounded-full shrink-0" style={main ? { background: '#FFB347' } : { background: 'rgba(255,196,77,.45)' }} aria-hidden />
+      <span><b>{MUSCLES[m].he}</b><span className="block text-sm muted">{MUSCLE_FEEL[m]}</span></span>
+    </li>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} title={`על מה ${ex.he} עובד`}>
+      <BodyMap mode="highlight" primary={ex.primary} secondary={ex.secondary} size={110} />
+      <div className="mt-4 space-y-3">
+        <div>
+          <div className="section-title">השריר העיקרי — כאן אמור לבעור</div>
+          <ul className="space-y-2 mt-1.5">{ex.primary.map((m) => row(m, true))}</ul>
+        </div>
+        {ex.secondary.length > 0 && (
+          <div>
+            <div className="section-title">שרירים שעוזרים</div>
+            <ul className="space-y-2 mt-1.5">{ex.secondary.map((m) => row(m, false))}</ul>
+          </div>
+        )}
+        <p className="text-sm muted">מרגיש את זה בעיקר במקום אחר (גב תחתון, מפרקים)? הורד משקל ובדוק את הטכניקה.</p>
+        <button className="btn btn-ghost w-full" onClick={onHow}>איך עושים נכון</button>
+      </div>
+    </Sheet>
   );
 }

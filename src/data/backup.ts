@@ -14,6 +14,20 @@ export interface BackupData {
   sessions: Session[];
   /** Future modules (nutrition, body weight…) live here as named tables. */
   extra?: Record<string, unknown[]>;
+  /** Phone-level settings, so a new phone feels the same (theme, saved playlist). */
+  settings?: BackupSettings;
+}
+
+export interface BackupSettings { theme?: 'auto' | 'light' | 'dark'; music?: string }
+
+/** Keeps only settings we know and trust; anything odd is dropped rather than failing the restore. */
+export function cleanSettings(raw: unknown): BackupSettings | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: BackupSettings = {};
+  if (r.theme === 'auto' || r.theme === 'light' || r.theme === 'dark') out.theme = r.theme;
+  if (typeof r.music === 'string' && r.music.length <= 500 && /^https:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//.test(r.music)) out.music = r.music;
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Validates a backup file before anything is written. Pure — safe to unit test. */
@@ -45,5 +59,5 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
       return { ok: false, error: 'תמונת התקדמות פגומה בקובץ' };
     }
   }
-  return { ok: true, data: { app: BACKUP_APP, version: d.version, exportedAt: d.exportedAt ?? 0, profile: d.profile ?? null, sessions: d.sessions, extra: d.extra } };
+  return { ok: true, data: { app: BACKUP_APP, version: d.version, exportedAt: d.exportedAt ?? 0, profile: d.profile ?? null, sessions: d.sessions, extra: d.extra, settings: cleanSettings(d.settings) } };
 }

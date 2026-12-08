@@ -5,7 +5,7 @@
 export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
-export type EventName = 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install';
+export type EventName = 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'onboarding-done': 'סיים הרשמה',
@@ -13,6 +13,7 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'quick-workout': 'התחיל אימון מהיר',
   'workout-finish': 'סיים אימון',
   install: 'התקין למסך הבית',
+  'restore-onboarding': 'עבר מטלפון אחר',
 };
 
 type GoatCounter = { count?: (v: { path: string; title?: string; event?: boolean }) => void };

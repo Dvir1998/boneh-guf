@@ -26,3 +26,22 @@ export const EQUIP_HE: Record<string, string> = {
   chair: 'כיסא יציב / שולחן / ספה', barbell: 'מוט', machine: 'מכונות', cable: 'כבלים', bands: 'גומיות התנגדות', kettlebell: 'קטלבל',
   jumpRope: 'חבל קפיצה', abWheel: 'גלגלת בטן', dipBars: 'מקבילים', trx: 'TRX / רצועות תלייה',
 };
+
+/** Where you should feel each muscle while it works: shown mid-set, so short and physical. */
+export const MUSCLE_FEEL: Record<MuscleId, string> = {
+  chest: 'מתיחה ושריפה באמצע החזה, בין הכתף לעצם החזה',
+  frontDelt: 'בחלק הקדמי של הכתף',
+  sideDelt: 'בצד של הכתף — זה מה שנותן כתפיים רחבות',
+  rearDelt: 'בגב הכתף, מאחור',
+  lats: 'בצדי הגב, מתחת לבית השחי — השריר שנותן צורת V',
+  upperBack: 'בין השכמות — חשוב על לקרב אותן זו לזו',
+  biceps: 'בחלק הקדמי של הזרוע',
+  triceps: 'בחלק האחורי של הזרוע',
+  forearms: 'באמה ובאחיזה של כף היד',
+  abs: 'בבטן — כווץ כאילו מישהו עומד לדחוף אותך',
+  quads: 'בקדמת הירך',
+  hamstrings: 'בגב הירך — מתיחה כשאתה יורד',
+  glutes: 'בישבן — לחץ אותו בסוף התנועה',
+  adductors: 'בצד הפנימי של הירך',
+  calves: 'בשוק, בחלק האחורי התחתון של הרגל',
+};

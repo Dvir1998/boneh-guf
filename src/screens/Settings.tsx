@@ -1,11 +1,12 @@
 import { ArrowRight, Download, Share2, Upload } from 'lucide-react';
-import { canShareFile, isPersisted, makeBackup } from '../lib/backupFile';
+import { canShareFile, isPersisted, makeBackup, restoreBackup } from '../lib/backupFile';
+import { IosInstallCard } from '../components/PhoneMove';
 import { useEffect, useRef, useState } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { Chips, NumField, Sheet } from '../components/ui';
 import { EQUIP_HE } from '../content/muscles';
 import type { Equip } from '../content/types';
-import { db, getMeta, importAll } from '../data/db';
+import { db, getMeta } from '../data/db';
 import type { Profile } from '../engine/model';
 import { fmtDate, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
@@ -50,7 +51,7 @@ export function Settings() {
     } catch { setMsg('❌ הגיבוי לא הצליח. נסה "הורד קובץ".'); }
   };
   const doImport = async (f: File) => {
-    const r = await importAll(await f.text());
+    const r = await restoreBackup(f);
     if (r.ok) { await reload(); setMsg(`✅ שוחזרו ${r.count} אימונים`); } else setMsg(`❌ ${r.error} — שום דבר לא השתנה.`);
   };
 
@@ -165,12 +166,23 @@ export function Settings() {
         <div className="flex gap-2">
           <button className={`btn ${canShareFile() ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={() => doExport(false)}><Download size={18} /> הורד קובץ</button>
           <button className="btn btn-ghost flex-1" onClick={() => file.current?.click()}><Upload size={18} /> שחזר מקובץ</button>
-          <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ''; }} />
+          <input ref={file} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ''; }} />
         </div>
         {msg && <p className="text-sm" role="status">{msg}</p>}
+        <details className="text-sm rounded-2xl well p-3">
+          <summary className="font-bold cursor-pointer">📲 עוברים לטלפון חדש (גם מאנדרואיד לאייפון)</summary>
+          <ol className="list-decimal pr-5 mt-2 space-y-1 muted">
+            <li>כאן, בטלפון הישן: <b>שלח גיבוי</b> לעצמך בוואטסאפ, במייל או לדרייב.</li>
+            <li>בטלפון החדש: פתח את הקישור של האפליקציה. באייפון — בספארי ← שיתוף ⬆️ ← <b>"הוספה למסך הבית"</b>, ופתח מהאייקון.</li>
+            <li>שמור את קובץ הגיבוי בטלפון החדש (באייפון: פתח את הקובץ ← שיתוף ← "שמירה בקבצים").</li>
+            <li>במסך הפתיחה לחץ <b>"עוברים מטלפון אחר?"</b> ובחר את הקובץ. הכל חוזר: אימונים, תזונה, תמונות, משקולות, פלייליסט ועיצוב.</li>
+          </ol>
+          <p className="text-xs muted mt-2">באייפון חשוב לשחזר רק אחרי שפתחת מהאייקון — הנתונים בספארי ובאייקון נפרדים.</p>
+        </details>
         <p className="text-xs muted">{persisted ? '🔒 הדפדפן סימן את הנתונים כקבועים ולא ימחק אותם לבד כשחסר מקום.' : 'טיפ: התקנת האפליקציה למסך הבית מגינה על הנתונים ממחיקה אוטומטית של הדפדפן.'} גיבוי ענן אוטומטי לגמרי דורש חשבון ושרת — אין כאן, ולכן הגיבוי בלחיצה.</p>
       </section>
 
+      <IosInstallCard compact />
       {install.canInstall && <button className="btn btn-ghost w-full" onClick={install.prompt}>📲 התקן כאפליקציה בטלפון</button>}
 
       <section className="card p-4 space-y-2">

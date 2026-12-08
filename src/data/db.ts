@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type { FoodItem } from '../content/foods';
 import type { Profile, Session } from '../engine/model';
 import type { Macros, WeightEntry } from '../engine/nutrition';
-import { BACKUP_APP, BACKUP_VERSION, EXTRA_TABLES, parseBackup, type BackupData } from './backup';
+import { BACKUP_APP, BACKUP_VERSION, EXTRA_TABLES, parseBackup, type BackupData, type BackupSettings } from './backup';
 
 interface KV { key: string; value: unknown }
 
@@ -92,21 +92,22 @@ export const clearActive = () => db.kv.delete('active');
 export const getMeta = <T>(k: string) => getKV<T>(`meta:${k}`);
 export const setMeta = (k: string, v: unknown) => setKV(`meta:${k}`, v);
 
-export async function exportAll(): Promise<string> {
+export async function exportAll(settings?: BackupSettings): Promise<string> {
   const extra: Record<string, unknown[]> = {};
   for (const t of EXTRA_TABLES) extra[t] = await db.table(t).toArray();
   const data: BackupData = {
     app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: Date.now(),
     profile: await getProfile(), sessions: await listSessions(), extra,
+    settings: { ...settings, music: (await getMeta<string>('music')) ?? undefined },
   };
   return JSON.stringify(data);
 }
 
 /** Validates first; on any error nothing is changed. */
-export async function importAll(json: string): Promise<{ ok: boolean; error?: string; count?: number }> {
+export async function importAll(json: string): Promise<{ ok: boolean; error?: string; count?: number; hasProfile?: boolean; settings?: BackupSettings }> {
   const parsed = parseBackup(json);
   if (!parsed.ok) return { ok: false, error: parsed.error };
-  const { profile, sessions, extra } = parsed.data;
+  const { profile, sessions, extra, settings } = parsed.data;
   const tables = [db.kv, db.sessions, ...EXTRA_TABLES.map((t) => db.table(t))];
   await db.transaction('rw', tables, async () => {
     if (profile) await setKV('profile', profile);
@@ -120,8 +121,9 @@ export async function importAll(json: string): Promise<{ ok: boolean; error?: st
       }
     }
   });
+  if (settings?.music) await setMeta('music', settings.music);
   await setMeta('lastBackup', Date.now());
-  return { ok: true, count: sessions.length };
+  return { ok: true, count: sessions.length, hasProfile: !!profile, settings };
 }
 
 /** Ask the browser not to evict our data under storage pressure. */
