@@ -1,4 +1,4 @@
-import { Check, Home, List, Minus, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
+import { Check, Home, List, Minus, Music, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
 import { gymPhotoFor } from '../content/gyms';
@@ -12,6 +12,7 @@ import { useRestCountdown, type Rest } from '../lib/restClock';
 import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
 import { ExImage } from './ui';
+import { MusicPanel } from './MusicPlayer';
 
 export interface Step { ei: number; si: number }
 
@@ -40,17 +41,37 @@ interface Props {
   missing: boolean;
 }
 
-/** Weight step: the next/previous dumbbell you own at home; otherwise 2.5 kg (1 kg under 10 kg). Signed loads may cross 0. */
+/** Weight step: the next/previous dumbbell you own at home; past your lightest/heaviest (or on a weight
+ *  you don't own) it falls back to plain steps — 2.5 kg (1 kg under 10 kg) — so + and − always respond.
+ *  Signed loads may cross 0. */
 export function stepWeight(w: number | undefined, dir: 1 | -1, owned: number[] | null, signed = false): number {
   const cur = w ?? 0;
-  if (owned?.length) {
+  const st = signed ? 2.5 : Math.abs(cur) < 10 || (dir < 0 && Math.abs(cur) <= 10) ? 1 : 2.5;
+  const plain = (() => { const v = Math.round((cur + dir * st) / st) * st; return signed ? v : Math.max(0, Math.round(v * 10) / 10); })();
+  if (owned?.length && !signed) {
     const s = [...owned].sort((a, b) => a - b);
-    const nx = dir > 0 ? s.find((x) => x > cur) : [...s].reverse().find((x) => x < cur);
-    return nx ?? cur;
+    const lo = s[0], hi = s[s.length - 1];
+    // inside your range: hop between the dumbbells you own
+    if (dir > 0 && cur < hi) return s.find((x) => x > cur)!;
+    if (dir < 0 && cur > lo && cur <= hi) return [...s].reverse().find((x) => x < cur)!;
+    // above your heaviest: plain steps down, landing on your heaviest
+    if (dir < 0 && cur > hi) return Math.max(plain, hi);
   }
-  const st = signed ? 2.5 : Math.abs(cur) < 10 ? 1 : 2.5;
-  const v = Math.round((cur + dir * st) / st) * st;
-  return signed ? v : Math.max(0, v);
+  return plain;
+}
+
+/** Keeps the screen on while the workout screen is open (re-acquired when you come back to the app). */
+function useWakeLock() {
+  useEffect(() => {
+    type WL = { release(): Promise<void> };
+    const nav = navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<WL> } };
+    if (!nav.wakeLock) return;
+    let lock: WL | null = null; let off = false;
+    const get = () => { if (document.visibilityState === 'visible') nav.wakeLock!.request('screen').then((l) => { if (off) l.release(); else lock = l; }).catch(() => {}); };
+    get();
+    document.addEventListener('visibilitychange', get);
+    return () => { off = true; document.removeEventListener('visibilitychange', get); lock?.release().catch(() => {}); };
+  }, []);
 }
 
 /** What the weight field means for this exercise. */
@@ -60,6 +81,8 @@ function loadKind(ex: Exercise): 'kg' | 'help' | 'signed' | null {
 }
 
 export function FocusWorkout(p: Props) {
+  const [music, setMusic] = useState(false);
+  useWakeLock();
   const { active, profile, sessions, step, rest } = p;
   const left = useRestCountdown(rest, !!profile.voice);
   const resting = !!rest && left > 0;
@@ -125,6 +148,8 @@ export function FocusWorkout(p: Props) {
             <div className="text-sm font-bold ltr tabular-nums">{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</div>
           </div>
           <div className="flex gap-2">
+            <button className="focus-btn" onClick={() => setMusic((m) => !m)} aria-pressed={music} aria-label={music ? 'הסתר נגן מוזיקה' : 'מוזיקה'}
+              style={music ? { background: '#FF6B4A', color: '#1E2447' } : undefined}><Music size={20} /></button>
             <button className="focus-btn" onClick={p.onVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>{profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
             <button className="focus-btn !w-auto px-4 font-bold" style={{ background: 'linear-gradient(180deg,#ffd9b4,#ffb347 45%,#ff9a0a)', color: '#2a1500' }} onClick={p.onFinish}>סיים</button>
           </div>
@@ -137,6 +162,7 @@ export function FocusWorkout(p: Props) {
           })}
         </div>
       </div>
+      {music && <MusicPanel onClose={() => setMusic(false)} />}
 
       {stage
         ? <CoachStage {...p} nextPhoto={gymPh} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
@@ -202,7 +228,8 @@ function LogCards({ ex, set, owned, missing, onPatch }: { ex: Exercise; set: Set
   const wLabel = kind === 'help' ? 'עזרה במכונה (ק״ג)' : signed ? 'משקל נוסף (ק״ג)' : 'משקל (ק״ג)';
   const wHint = kind === 'help' ? 'פחות עזרה = יותר חזק' : signed ? (w && w < 0 ? 'מינוס = עזרה בגרביטרון' : w && w > 0 ? 'פלוס = חגורת משקל' : '+ חגורה · − גרביטרון') : owned?.length ? 'לפי המשקולות שלך' : '';
   return (
-    <div className={`grid gap-3 shrink-0 ${kind ? 'grid-cols-2' : 'grid-cols-1'}`}>
+    <div className="shrink-0">
+    <div className={`grid gap-3 ${kind ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {kind && (
         <LogCard label={wLabel} hint={wHint} unitLabel="משקל" invalid={missing}
           value={w} signed={signed} placeholder={signed ? 'גוף' : '—'}
@@ -214,6 +241,16 @@ function LogCards({ ex, set, owned, missing, onPatch }: { ex: Exercise; set: Set
         onUp={() => onPatch({ reps: (set.reps || 0) + 1 })}
         onDown={() => onPatch({ reps: Math.max(0, (set.reps || 0) - 1) })}
         onSet={(v) => onPatch({ reps: Math.max(0, Math.round(v ?? 0)) })} />
+    </div>
+    {kind === 'kg' && owned && owned.length > 0 && (
+      <div className="flex flex-wrap justify-center gap-2 mt-2" role="group" aria-label="המשקולות שלך">
+        {[...owned].sort((a, b) => a - b).map((kg) => (
+          <button key={kg} className="rounded-full px-3 min-h-[36px] text-sm font-bold ltr tabular-nums"
+            style={w === kg ? { background: '#FFB347', color: '#2a1500' } : { background: 'rgba(255,255,255,.1)', color: '#fff' }}
+            aria-pressed={w === kg} aria-label={`משקל ${fmtKg(kg)} ק״ג`} onClick={() => onPatch({ weight: kg })}>{fmtKg(kg)}</button>
+        ))}
+      </div>
+    )}
     </div>
   );
 }
