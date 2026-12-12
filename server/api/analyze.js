@@ -74,8 +74,9 @@ async function callGemini(model, image, mime, hint) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
-    body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2 } }),
-    signal: AbortSignal.timeout(40_000),
+    body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
+    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -110,15 +111,21 @@ export default async function handler(req, res) {
   if (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200))) return res.status(400).json({ error: 'image' });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
 
+  // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
+  let last = { error: 'no_model' };
   for (const model of MODELS) {
     try {
       const r = await callGemini(model, image, mime, str(hint, 200));
       if (r.retry) continue;
-      if (r.error) return res.status(r.error === 429 ? 429 : 502).json({ error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason });
+      if (r.error) {
+        last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason };
+        if ([429, 500, 503, 504].includes(r.error)) continue;
+        return res.status(r.error === 429 ? 429 : 502).json(last);
+      }
       return res.status(200).json({ ...clean(r.data), model });
     } catch (e) {
-      return res.status(502).json({ error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' });
+      last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' };
     }
   }
-  return res.status(502).json({ error: 'no_model' });
+  return res.status(last.error === 'quota' ? 429 : 502).json(last);
 }

@@ -66,7 +66,7 @@ export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult>
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
   let res: Response;
   try {
-    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200) }) });
+    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200) }), signal: AbortSignal.timeout(75_000) });
   } catch { throw new Error('לא הצלחתי להגיע לשרת הניתוח — בדוק חיבור ונסה שוב.'); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(ERR[j.error] ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
