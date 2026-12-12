@@ -20,8 +20,19 @@ import '@fontsource/rubik/latin-800.css';
 import '@fontsource/rubik/latin-900.css';
 import './index.css';
 import { initAnalytics } from './lib/analytics';
+import { registerSW } from 'virtual:pwa-register';
 
 initAnalytics();
+
+// Phones keep the old app until they notice a new one. Look for an update whenever the app is opened
+// or comes back to the front; with autoUpdate the page reloads into it at that moment (the workout itself is saved).
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  },
+});
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

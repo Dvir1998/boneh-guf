@@ -21,11 +21,17 @@ export function PlatePhoto({ date }: { date: string }) {
   const [meal, setMeal] = useState<MealId>(mealNow());
   const [saved, setSaved] = useState(false);
 
-  const [on, setOn] = useState(false);
+  // the button always shows: if the server can't be reached, the tap explains why instead of hiding the feature
+  const [on, setOn] = useState<boolean | null>(null);
   const [paid, setPaid] = useState(false);
   useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setConsent(!!v)); foodAIStatus().then((s) => { setOn(s.ready); setPaid(s.paid); }); }, []);
   // the camera must open in the same tap (iPhone blocks it after an await)
   const start = () => {
+    if (on === false) { // ask again: the first check may have run while offline
+      setErr(''); setPhoto(null); setRes(null); setOpen(true);
+      foodAIStatus().then((s) => { setOn(s.ready); setPaid(s.paid); if (s.ready) setOpen(false); else setErr(navigator.onLine ? 'ניתוח התמונות לא זמין כרגע. נסו שוב בעוד כמה דקות, או הוסיפו ידנית.' : 'אין חיבור לאינטרנט. ניתוח התמונות צריך רשת.'); });
+      return;
+    }
     if (!consent) { setOpen(true); return; }
     input.current?.click();
   };
@@ -60,7 +66,6 @@ export function PlatePhoto({ date }: { date: string }) {
     setTimeout(() => { setOpen(false); setPhoto(null); setRes(null); }, 900);
   };
 
-  if (!on) return null;
   return (
     <>
       <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={start}>
@@ -70,7 +75,13 @@ export function PlatePhoto({ date }: { date: string }) {
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
 
       <Sheet open={open} onClose={() => setOpen(false)} title={res?.dish ? `📸 ${res.dish}` : '📸 צלם את המנה'}>
-        {!consent && !photo && (
+        {on === false && !photo && (
+          <div className="space-y-3">
+            {err ? <p className="text-amber-300" role="alert">{err}</p> : <p role="status">בודק חיבור…</p>}
+            {on === false && err && <button className="btn btn-ghost w-full" onClick={() => setOpen(false)}>סגור</button>}
+          </div>
+        )}
+        {on !== false && !consent && !photo && (
           <div className="space-y-3">
             <p>מצלמים את הצלחת לפני שאוכלים, והאפליקציה מעריכה כמה קלוריות וחלבון יש בה. אחר כך היא שואלת עד 3 שאלות קצרות כדי לדייק.</p>
             <ul className="text-sm muted list-disc pr-5 space-y-1">
