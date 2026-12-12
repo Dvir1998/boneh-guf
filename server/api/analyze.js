@@ -77,8 +77,13 @@ async function callGemini(model, image, mime, hint) {
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2 } }),
     signal: AbortSignal.timeout(40_000),
   });
-  if (res.status === 404 || res.status === 400 && /model/i.test(await res.clone().text())) return { retry: true };
-  if (!res.ok) return { error: res.status };
+  if (!res.ok) {
+    const body = await res.text();
+    if (res.status === 404 || (res.status === 400 && /model/i.test(body) && !/API key/i.test(body))) return { retry: true };
+    // Google's reason code (e.g. API_KEY_INVALID, SERVICE_DISABLED) is not secret and makes setup problems visible
+    const reason = (body.match(/"reason":\s*"([A-Z_]+)"/) || body.match(/"status":\s*"([A-Z_]+)"/) || [])[1] || '';
+    return { error: res.status, reason };
+  }
   const j = await res.json();
   const text = j?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   return { data: JSON.parse(text) };
@@ -109,7 +114,7 @@ export default async function handler(req, res) {
     try {
       const r = await callGemini(model, image, mime, str(hint, 200));
       if (r.retry) continue;
-      if (r.error) return res.status(r.error === 429 ? 429 : 502).json({ error: r.error === 429 ? 'quota' : 'upstream' });
+      if (r.error) return res.status(r.error === 429 ? 429 : 502).json({ error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason });
       return res.status(200).json({ ...clean(r.data), model });
     } catch (e) {
       return res.status(502).json({ error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' });
