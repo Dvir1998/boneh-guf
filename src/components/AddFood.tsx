@@ -212,7 +212,7 @@ function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved
   );
 }
 
-export function AddFood({ open, onClose, date, meal: initialMeal, startMode }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode }) {
+export function AddFood({ open, onClose, date, meal: initialMeal, startMode, startQuery }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode; startQuery?: string }) {
   const [meal, setMeal] = useState<MealId>(initialMeal);
   const [mode, setMode] = useState<Mode>('search');
   const [q, setQ] = useState('');
@@ -235,7 +235,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode }: {
     return m;
   }, []);
 
-  useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'search'); setPicked(null); setQ(''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode]);
+  useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'search'); setPicked(null); setQ(startQuery ?? ''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode, startQuery]);
 
   const results = useMemo(() => {
     if (q.trim() || cat) return searchFoods(foods, q, { freq, cat, limit: 80 });

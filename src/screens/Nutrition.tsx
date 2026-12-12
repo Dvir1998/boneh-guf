@@ -69,6 +69,9 @@ export function Nutrition() {
   const [date, setDate] = useState(dayKey());
   const [adding, setAdding] = useState<MealId | null>(null);
   const [scanFirst, setScanFirst] = useState(false);
+  const [startQuery, setStartQuery] = useState<string | undefined>();
+  const [seenNew, setSeenNew] = useState(() => { try { return localStorage.getItem('seen-food-v10') === '1'; } catch { return true; } });
+  const hideNew = () => { setSeenNew(true); try { localStorage.setItem('seen-food-v10', '1'); } catch { /* ignore */ } };
   const [saveMeal, setSaveMeal] = useState<MealId | null>(null);
   const [mealName, setMealName] = useState('');
   const [w, setW] = useState('');
@@ -166,6 +169,23 @@ export function Nutrition() {
         })}
       </div>
 
+      {!seenNew && (
+        <section className="card p-3.5 space-y-2" aria-label="חדש בתזונה">
+          <div className="flex items-start gap-2">
+            <span className="text-2xl" aria-hidden>🍺</span>
+            <div className="flex-1">
+              <div className="font-extrabold">חדש: 156 מזונות ומשקאות נוספים</div>
+              <p className="text-sm muted">בירות (גולדסטאר, מכבי, קרלסברג…), יינות, צ׳ייסרים, קוקטיילים, קפה ומנות מסעדה. לוחצים ״הוסף״ ופשוט כותבים מה אכלת או שתית.</p>
+            </div>
+            <button className="muted px-1 text-lg" aria-label="הסתר" onClick={hideNew}>✕</button>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {['בירה', 'יין', 'קוקטייל', 'קפה'].map((w) => (
+              <button key={w} className="chip !min-h-[36px] !py-1 !px-3 text-sm" onClick={() => { setStartQuery(w); setAdding(mealNow()); }}>נסה: {w}</button>
+            ))}
+          </div>
+        </section>
+      )}
       <PlatePhoto date={date} />
       <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={() => { setScanFirst(true); setAdding(mealNow()); }}>
         <span className="w-11 h-11 rounded-2xl grid place-items-center well shrink-0" aria-hidden><ScanBarcode size={22} /></span>
@@ -263,7 +283,7 @@ export function Nutrition() {
 
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
-      <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} />
+      <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); setStartQuery(undefined); }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} startQuery={startQuery} />
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">
         <MealIdeas slot={ideaSlot} onSlot={(v) => { setIdeaSlot(v); setAdded(null); }} onAdd={addIdea} added={added} leftP={leftP} />

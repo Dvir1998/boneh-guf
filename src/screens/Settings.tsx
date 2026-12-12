@@ -1,3 +1,4 @@
+import { forceUpdate, newerVersion } from '../lib/update';
 import { ArrowRight, Download, Share2, Upload } from 'lucide-react';
 import { canShareFile, isPersisted, makeBackup, restoreBackup } from '../lib/backupFile';
 import { IosInstallCard } from '../components/PhoneMove';
@@ -189,7 +190,8 @@ export function Settings() {
         <div className="section-title">אודות</div>
         <Credits />
         <p className="text-sm font-bold">עדכון אחרון של האפליקציה בטלפון: <span className="ltr">{__BUILD__}</span></p>
-        <p className="text-sm muted">סט נעים · גרסה 9.0 (חדש: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <UpdateButton />
+        <p className="text-sm muted">סט נעים · גרסה 10.0 (חדש: 156 מזונות ומשקאות חדשים — בירות, יינות, קוקטיילים וקפה, חיפוש שמבין טעויות ומנות כמו שליש וחצי ליטר; קודם: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <p className="text-xs muted">סטטיסטיקה אנונימית (GoatCounter): נספרים רק ביקורים ופעולות כלליות כמו "התחיל אימון". בלי שם, בלי נתוני אימון, בלי עוגיות.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
@@ -206,6 +208,20 @@ export function Settings() {
           <button className="btn btn-ghost flex-1" onClick={() => setReset(0)}>ביטול</button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+function UpdateButton() {
+  const [msg, setMsg] = useState('');
+  return (
+    <div>
+      <button className="btn btn-ghost w-full" onClick={async () => {
+        setMsg('בודק…');
+        try { if (await newerVersion()) { setMsg('יש גרסה חדשה — מעדכן…'); await forceUpdate(); } else setMsg('יש לך את הגרסה הכי חדשה ✓'); }
+        catch { setMsg('אין חיבור לאינטרנט — נסה שוב כשיש רשת.'); }
+      }}>🔄 בדוק אם יש עדכון</button>
+      {msg && <p className="text-sm text-center mt-1" role="status">{msg}</p>}
     </div>
   );
 }

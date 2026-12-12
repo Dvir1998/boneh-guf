@@ -91,5 +91,5 @@ export function searchFoods(foods: FoodItem[], q: string, opts: SearchOpts = {})
 }
 
 /** The category chips, in a useful order, with their labels. */
-export const BROWSE: FoodCat[] = ['dishes', 'protein', 'dairy', 'grains', 'drinks', 'alcohol', 'snacks', 'fruit', 'veg', 'fats', 'legumes'];
+export const BROWSE: FoodCat[] = ['alcohol', 'dishes', 'drinks', 'protein', 'dairy', 'grains', 'snacks', 'fruit', 'veg', 'fats', 'legumes'];
 export const catLabel = (c: FoodCat) => CAT_HE[c];

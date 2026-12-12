@@ -21,6 +21,7 @@ import '@fontsource/rubik/latin-900.css';
 import './index.css';
 import { initAnalytics } from './lib/analytics';
 import { registerSW } from 'virtual:pwa-register';
+import { updateIfStale } from './lib/update';
 
 initAnalytics();
 
@@ -33,6 +34,9 @@ registerSW({
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   },
 });
+
+// belt and braces for phones stuck on an old copy
+if (navigator.onLine) setTimeout(() => { void updateIfStale(); }, 1500);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
