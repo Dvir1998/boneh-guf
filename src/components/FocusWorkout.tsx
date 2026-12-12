@@ -10,6 +10,7 @@ import type { Profile, Session, SetLog } from '../engine/model';
 import { isLoadable } from '../engine/progression';
 import { COACHES, coachOf, faceSrc, line, poseSrc, type Pose } from '../lib/coach';
 import { useRestCountdown, type Rest } from '../lib/restClock';
+import { useRestShow } from '../lib/restTalk';
 import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
 import { ExImage, Sheet } from './ui';
@@ -123,13 +124,21 @@ export function FocusWorkout(p: Props) {
   // The stage takes over the screen while celebrating, resting, or when everything is done.
   const stage = !step || cheer || resting;
   const seed = done + (step?.ei ?? 0);
+  // the rest is the coach's show: jokes with a punchline, facts, tips, poses that change every few seconds
+  const show = useRestShow(resting && !rest?.hop && !cheer, left, coach, ex);
   let pose: Pose = 'encourage', mood = 'c-idle', say = '';
+  let punch: string | null = null;
   if (!step) { pose = 'celebrate'; mood = 'c-cheer'; say = 'סיימת הכל! 🔥'; }
   else if (cheer) { pose = 'celebrate'; mood = 'c-cheer'; say = line(p.pr ? 'pr' : 'done', seed, coach); }
   else if (resting && rest) {
     const long = rest.sec >= 90 && left < rest.sec * 0.7;
     pose = long ? 'water' : 'rest';
     say = rest.hop && rest.next ? `⚡ עוברים ל${rest.next}` : line(long ? 'long' : 'rest', seed, coach);
+    if (show && show.beat !== -1) {
+      pose = show.pose; mood = show.mood;
+      if (show.ready) say = `⏱️ עוד ${left} שניות. מתמקמים ל${rest.next ?? ex?.he ?? 'סט הבא'}`;
+      else if (show.talk) { say = show.talk.text; punch = show.talk.punch && show.showPunch ? show.talk.punch : null; }
+    }
   } else if (isLast) say = line('last', seed, coach);
   else if (step.si === 0) say = line('start', seed, coach);
   else say = line('rep', seed, coach);
@@ -168,7 +177,7 @@ export function FocusWorkout(p: Props) {
       {ex && <MuscleInfo ex={ex} open={musclesOpen} onClose={() => setMusclesOpen(false)} onHow={() => { setMusclesOpen(false); p.onHow(ex.id); }} />}
 
       {stage
-        ? <CoachStage {...p} nextPhoto={gymPh} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
+        ? <CoachStage {...p} nextPhoto={gymPh} onContinue={() => { setCheer(false); p.onSkipRest(); }} coach={coach} pose={pose} mood={mood} say={say} punch={punch} left={left} resting={resting} ex={ex} cur={cur} targetTxt={targetTxt} />
         : ex && set && step && cur && (
         <div className="flex-1 min-h-0 flex flex-col px-4 pt-3 gap-3" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
           {/* exercise demo, with the coach as a small chip */}
@@ -297,22 +306,29 @@ function LogCard({ label, hint, unitLabel, value, onUp, onDown, onSet, invalid, 
 
 /* ---------- the coach's stage: celebration, rest, done ---------- */
 
-function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onContinue: () => void; coach: ReturnType<typeof coachOf>; pose: Pose; mood: string; say: string; left: number; resting: boolean; ex: Exercise | null; cur: Session['exercises'][number] | null; targetTxt: string }) {
+function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onContinue: () => void; coach: ReturnType<typeof coachOf>; pose: Pose; mood: string; say: string; punch: string | null; left: number; resting: boolean; ex: Exercise | null; cur: Session['exercises'][number] | null; targetTxt: string }) {
   const { rest, left, resting, step, ex, cur } = p;
   const R = 58, C = 2 * Math.PI * R;
   const frac = resting && rest ? left / rest.sec : 0;
   const cheering = p.mood === 'c-cheer';
+  // the coach walks on once; after that, poses change in place
+  const entered = useRef(false);
+  const enter = entered.current ? '' : 'coach-enter';
+  useEffect(() => { entered.current = true; }, []);
   return (
     <div className="flex-1 min-h-0 flex flex-col items-center px-4 pt-2 coach-stage" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
       {p.pr && cheering && <div className="pr-banner" role="status">🏆 שיא אישי חדש!</div>}
       {!p.pr && cheering && step && <div className="set-stamp" role="status">סט נעים!</div>}
       <div className="relative flex-1 min-h-0 w-full flex justify-center pt-12">
         <div className="stage-glow" aria-hidden />
-        <img key={p.pose} src={poseSrc(p.coach, p.pose)} alt="" aria-hidden className={`relative h-full w-auto max-w-full object-contain coach-img coach-enter ${p.mood}`} />
+        <img key={p.pose} src={poseSrc(p.coach, p.pose)} alt="" aria-hidden className={`relative h-full w-auto max-w-full object-contain coach-img ${enter} ${p.mood}`} />
         {cheering && Array.from({ length: 10 }, (_, i) => <i key={i} aria-hidden className={`spark sp${i}`} />)}
         {cheering && p.pr && Array.from({ length: 14 }, (_, i) => <i key={`c${i}`} aria-hidden className="stage-confetti" style={{ left: `${6 + i * 6.5}%`, animationDelay: `${(i % 5) * 0.12}s`, background: ['#FFD45C', '#3FCB8E', '#FF7A2F', '#8CC4F5', '#F6C9B4'][i % 5] }} />)}
         <div className="absolute top-1 inset-x-0 flex justify-center pointer-events-none" role="status" aria-live="polite">
-          <span key={p.say} className="coach-bubble bubble-in !text-base !px-4 !py-2 stage-bubble">{p.say}</span>
+          <span key={p.say} className="coach-bubble bubble-in !text-base !px-4 !py-2 stage-bubble max-w-[92%] text-center">
+            {p.say}
+            {p.punch && <b key={p.punch} className="block mt-1 punch-in" style={{ color: '#E8592F' }}>{p.punch}</b>}
+          </span>
         </div>
       </div>
 
