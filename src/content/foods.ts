@@ -1,6 +1,8 @@
 import type { Macros } from '../engine/nutrition';
 
-export type FoodCat = 'protein' | 'dairy' | 'grains' | 'legumes' | 'veg' | 'fruit' | 'fats' | 'snacks' | 'drinks' | 'dishes';
+import { MORE_FOODS, PATCH } from './foodsMore';
+
+export type FoodCat = 'protein' | 'dairy' | 'grains' | 'legumes' | 'veg' | 'fruit' | 'fats' | 'snacks' | 'drinks' | 'alcohol' | 'dishes';
 
 export interface FoodItem {
   id: string;
@@ -10,6 +12,12 @@ export interface FoodItem {
   per100: Macros;
   /** A common serving, e.g. 1 pita = 90 g. */
   unit?: { he: string; g: number };
+  /** More servings to pick from (a beer: bottle 330 / half a liter 500). */
+  units?: { he: string; g: number }[];
+  /** Grams of alcohol per 100 ml — 7 kcal each, included in kcal. */
+  alc?: number;
+  /** Other names people type for it ("הפוך" for cappuccino). */
+  aliases?: string[];
   /** usda = USDA FoodData Central typical values; label = typical Israeli label; custom/off = user / Open Food Facts. */
   src: 'usda' | 'label' | 'custom' | 'off';
   barcode?: string;
@@ -17,7 +25,7 @@ export interface FoodItem {
 
 export const CAT_HE: Record<FoodCat, string> = {
   protein: '🍗 חלבונים', dairy: '🥛 חלב וגבינות', grains: '🍞 דגנים ופחמימות', legumes: '🫘 קטניות',
-  veg: '🥗 ירקות', fruit: '🍎 פירות', fats: '🥑 שומנים ואגוזים', snacks: '🍫 חטיפים ומתוקים', drinks: '🥤 משקאות', dishes: '🍲 מנות',
+  veg: '🥗 ירקות', fruit: '🍎 פירות', fats: '🥑 שומנים ואגוזים', snacks: '🍫 חטיפים ומתוקים', drinks: '🥤 משקאות', alcohol: '🍺 בירה, יין ואלכוהול', dishes: '🍲 מנות',
 };
 
 function f(id: string, he: string, cat: FoodCat, kcal: number, p: number, c: number, fat: number, unit?: [string, number], src: FoodItem['src'] = 'usda'): FoodItem {
@@ -25,7 +33,7 @@ function f(id: string, he: string, cat: FoodCat, kcal: number, p: number, c: num
 }
 
 /** Approximate typical values. Packaged products vary — the app lets you edit or scan the real label. */
-export const FOODS: FoodItem[] = [
+const BASE_FOODS: FoodItem[] = [
   // חלבונים
   f('chickenBreast', 'חזה עוף צלוי/מבושל', 'protein', 165, 31, 0, 3.6, ['נתח', 150]),
   f('chickenBreastRaw', 'חזה עוף נא (לשקילה לפני בישול)', 'protein', 120, 22.5, 0, 2.6, ['נתח', 200]),
@@ -392,5 +400,19 @@ export const FOODS: FoodItem[] = [
   f('proteinWafer', 'ופל חלבון', 'snacks', 538, 32.5, 20.8, 37.5, ['ופל', 40], 'label'),
   f('proBurger', 'המבורגר PRO רזה', 'protein', 115, 18.6, 2, 3.4, ['קציצה', 125], 'label'),
 ];
+
+const patched = (x: FoodItem): FoodItem => {
+  const p = PATCH[x.id];
+  return p ? { ...x, aliases: p.aliases ?? x.aliases, units: [...(x.units ?? []), ...(p.units ?? []).map(([he, g]) => ({ he, g }))] } : x;
+};
+export const FOODS: FoodItem[] = [...BASE_FOODS.map(patched), ...MORE_FOODS];
+
+/** All the servings of a food, the main one first. */
+export function servings(x: FoodItem): { he: string; g: number }[] {
+  return [...(x.unit ? [x.unit] : []), ...(x.units ?? [])];
+}
+
+/** Liquids are measured in ml. */
+export const isLiquid = (x: FoodItem) => x.cat === 'drinks' || x.cat === 'alcohol';
 
 export const FOOD_BY_ID: Record<string, FoodItem> = Object.fromEntries(FOODS.map((x) => [x.id, x]));

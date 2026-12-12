@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const O = '/home/claude/promo/ads3/shots/';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'he-IL' });
+const page = await ctx.newPage();
+const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
+await page.goto('http://localhost:4173/?hour=10'); await page.waitForTimeout(1200);
+await page.getByPlaceholder('השם שלך').fill('דביר');
+await click('המשך'); await page.getByLabel('גיל').fill('28'); await click('המשך');
+for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
+await click('המשך'); await click('המשך'); await click('יאללה, מתחילים'); await page.waitForTimeout(900);
+const map = page.locator('svg').filter({ hasText: '' });
+await page.evaluate(() => { const s = [...document.querySelectorAll('svg')].find(x => x.getBoundingClientRect().height > 150); s?.scrollIntoView({ block: 'center' }); });
+await page.waitForTimeout(600); await page.screenshot({ path: O + 'musclemap.png' });
+await page.getByRole('button', { name: 'תרגילים' }).last().click(); await page.waitForTimeout(800);
+await page.locator('button.card').first().click(); await page.waitForTimeout(1500);
+await page.screenshot({ path: O + 'exercise.png' });
+await browser.close();

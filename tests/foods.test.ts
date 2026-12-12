@@ -3,12 +3,21 @@ import { FOODS } from '../src/content/foods';
 
 describe('food database', () => {
   it('ids are unique', () => expect(new Set(FOODS.map((x) => x.id)).size).toBe(FOODS.length));
-  it.each(FOODS.map((x) => [x.he, x] as const))('%s: energy matches macros (4/4/9 within 15% or 10 kcal)', (_, x) => {
+  it.each(FOODS.map((x) => [x.he, x] as const))('%s: energy matches macros (4/4/9, alcohol 7, within 15% or 10 kcal)', (_, x) => {
     const { kcal, p, c, f } = x.per100;
-    const calc = p * 4 + c * 4 + f * 9;
+    const calc = p * 4 + c * 4 + f * 9 + (x.alc ?? 0) * 7;
     expect(Math.abs(calc - kcal)).toBeLessThanOrEqual(Math.max(kcal * 0.15, 10));
     expect(p + c + f).toBeLessThanOrEqual(100.5);
     if (x.unit) expect(x.unit.g).toBeGreaterThan(0);
+    for (const u of x.units ?? []) { expect(u.g).toBeGreaterThan(0); expect(u.he).toBeTruthy(); }
+    if (x.cat === 'alcohol') expect(x.alc ?? -1).toBeGreaterThanOrEqual(0);
+  });
+  it('has a big choice, beers included', () => {
+    expect(FOODS.length).toBeGreaterThanOrEqual(450);
+    expect(FOODS.filter((x) => x.he.startsWith('בירה')).length).toBeGreaterThanOrEqual(12);
+  });
+  it('names are unique, so search results never look doubled', () => {
+    expect(new Set(FOODS.map((x) => x.he)).size).toBe(FOODS.length);
   });
 });
 
