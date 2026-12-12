@@ -2,6 +2,8 @@
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_B64 = 1_600_000; // ~1.2 MB image; the app sends ~150 KB
+// the key was first saved in Vercel as GEMINI_API_KE (a typo, and secret names are locked) — accept both
+const API_KEY = () => process.env.GEMINI_API_KEY || process.env.GEMINI_API_KE;
 const PER_IP_HOUR = Number(process.env.PER_IP_HOUR || 40);
 
 const hits = new Map(); // best effort per warm instance; the hard ceiling is the Google project quota
@@ -71,7 +73,7 @@ async function callGemini(model, image, mime, hint) {
   const parts = [{ text: PROMPT + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2 } }),
     signal: AbortSignal.timeout(40_000),
   });
@@ -92,10 +94,10 @@ export default async function handler(req, res) {
   }
   if (req.method === 'OPTIONS') return res.status(ORIGINS.has(origin) ? 204 : 403).end();
   // GEMINI_PAID=1 once the key's Google project has billing on: then Google does not use the photos to improve its models
-  if (req.method === 'GET') return res.status(200).json({ ready: !!process.env.GEMINI_API_KEY, paid: process.env.GEMINI_PAID === '1' });
+  if (req.method === 'GET') return res.status(200).json({ ready: !!API_KEY(), paid: process.env.GEMINI_PAID === '1' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
-  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'not_configured' });
+  if (!API_KEY()) return res.status(503).json({ error: 'not_configured' });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   if (limited(ip)) return res.status(429).json({ error: 'rate' });
 
