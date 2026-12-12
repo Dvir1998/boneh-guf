@@ -1,6 +1,6 @@
 // סט נעים — food photo analysis. The Gemini key lives only here (env GEMINI_API_KEY), never in the app.
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
-const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
+const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_B64 = 1_600_000; // ~1.2 MB image; the app sends ~150 KB
 // the key was first saved in Vercel as GEMINI_API_KE (a typo, and secret names are locked) — accept both
 const API_KEY = () => process.env.GEMINI_API_KEY || process.env.GEMINI_API_KE;
@@ -76,7 +76,7 @@ async function callGemini(model, image, mime, hint) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
     generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     const body = await res.text();
