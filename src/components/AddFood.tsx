@@ -8,6 +8,7 @@ import { db, type MealId } from '../data/db';
 import { portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
 import { lookupBarcode } from '../lib/off';
+import { getDetector, readFromPhoto, validFoodCode } from '../lib/barcode';
 import { uid } from '../lib/store';
 import { Chips, NumField, Sheet } from './ui';
 
@@ -86,46 +87,77 @@ function QuickAdd({ onAdd }: { onAdd: (name: string, m: { kcal: number; p: numbe
 
 function Scanner({ onCode }: { onCode: (code: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const photo = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
+  const [status, setStatus] = useState<'starting' | 'live' | 'reading'>('starting');
   const [manual, setManual] = useState('');
-  const supported = typeof window !== 'undefined' && 'BarcodeDetector' in window;
   const cb = useRef(onCode);
   cb.current = onCode;
+  const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   useEffect(() => {
-    if (!supported) return;
+    if (!camOk) { setErr('אין גישה למצלמה בדפדפן הזה — צלם תמונה של הברקוד או הקלד את המספר.'); return; }
     let stream: MediaStream | null = null;
     let timer = 0;
     let stopped = false;
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (!video.current || stopped) return;
-        video.current.srcObject = stream;
-        await video.current.play();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const det = new (window as any).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        // high resolution: on iPhone Pro the main lens can't focus very close, so the code is read from further away
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        const v = video.current;
+        if (!v || stopped) return;
+        v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.muted = true; // iOS shows black without these
+        v.srcObject = stream;
+        await v.play();
+        const det = await getDetector();
+        if (stopped) return;
+        setStatus('live');
         const tick = async () => {
           if (stopped || !video.current) return;
           try {
-            const r = await det.detect(video.current);
-            if (r[0]?.rawValue) { navigator.vibrate?.(60); cb.current(r[0].rawValue); return; }
+            if (video.current.readyState >= 2) {
+              const r = await det.detect(video.current);
+              const hit = r.find((x) => validFoodCode(x.rawValue));
+              if (hit) { navigator.vibrate?.(60); stopped = true; cb.current(hit.rawValue); return; }
+            }
           } catch { /* frame not ready */ }
-          timer = window.setTimeout(tick, 300);
+          timer = window.setTimeout(tick, 250);
         };
         tick();
-      } catch {
-        setErr('אין גישה למצלמה — אשר הרשאת מצלמה בדפדפן, או הקלד את המספר שמתחת לברקוד.');
+      } catch (e) {
+        const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+        setErr(denied
+          ? 'אין הרשאה למצלמה. באייפון: הגדרות ← ספארי ← מצלמה ← "אפשר". או צלם תמונה של הברקוד למטה.'
+          : 'המצלמה לא נפתחה — צלם תמונה של הברקוד או הקלד את המספר.');
       }
     })();
     return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
-  }, [supported]);
+  }, [camOk]);
+
+  const fromPhoto = async (f: File) => {
+    setStatus('reading'); setErr('');
+    try {
+      const code = await readFromPhoto(f);
+      if (code) { cb.current(code); return; }
+      setErr('לא הצלחתי לקרוא את הברקוד מהתמונה. צלם שוב קרוב יותר, ישר ובאור טוב — או הקלד את המספר.');
+    } catch { setErr('לא הצלחתי לקרוא את התמונה — הקלד את המספר שמתחת לברקוד.'); }
+    setStatus('live');
+  };
+
   return (
     <div className="space-y-3">
-      {supported && !err && <video ref={video} className="w-full rounded-2xl bg-black aspect-[4/3] object-cover" muted playsInline />}
-      {supported && !err && <p className="text-sm muted text-center">כוון את המצלמה לברקוד של המוצר</p>}
-      {(!supported || err) && <p className="text-sm text-amber-300">{err || 'הדפדפן הזה לא תומך בסריקה — הקלד את המספר שמתחת לברקוד.'}</p>}
+      {!err && (
+        <div className="relative">
+          <video ref={video} className="w-full rounded-2xl bg-black aspect-[4/3] object-cover" muted playsInline autoPlay aria-label="מצלמה לסריקת ברקוד" />
+          <div className="absolute inset-x-[12%] top-1/2 -translate-y-1/2 h-[34%] rounded-xl border-2 border-amber-300/90 pointer-events-none" aria-hidden />
+          {status !== 'live' && <div className="absolute inset-0 grid place-items-center text-white text-sm" role="status">{status === 'reading' ? 'קורא את התמונה…' : 'פותח מצלמה…'}</div>}
+        </div>
+      )}
+      {!err && <p className="text-sm muted text-center">שים את הברקוד בתוך המסגרת, במרחק של כ־20 ס״מ</p>}
+      {err && <p className="text-sm text-amber-300" role="alert">{err}</p>}
+      <button className="btn btn-ghost w-full" onClick={() => photo.current?.click()}><Camera size={18} /> לא נסרק? צלם תמונה של הברקוד</button>
+      <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromPhoto(f); e.target.value = ''; }} />
       <div className="flex gap-2">
-        <input className="field" dir="ltr" inputMode="numeric" placeholder="מספר ברקוד" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} />
+        <input className="field" dir="ltr" inputMode="numeric" placeholder="או הקלד את מספר הברקוד" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} aria-label="מספר ברקוד" />
         <button className="btn btn-ghost" disabled={manual.length < 8} onClick={() => onCode(manual)}>חפש</button>
       </div>
     </div>
@@ -166,7 +198,7 @@ function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved
   );
 }
 
-export function AddFood({ open, onClose, date, meal: initialMeal }: { open: boolean; onClose: () => void; date: string; meal: MealId }) {
+export function AddFood({ open, onClose, date, meal: initialMeal, startMode }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode }) {
   const [meal, setMeal] = useState<MealId>(initialMeal);
   const [mode, setMode] = useState<Mode>('ideas');
   const [q, setQ] = useState('');
@@ -181,7 +213,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal }: { open: bool
   }, []) ?? [];
   const saved = useLiveQuery(() => db.savedMeals.toArray(), []) ?? [];
 
-  useEffect(() => { if (open) { setMeal(initialMeal); setMode('ideas'); setPicked(null); setQ(''); setBusy(''); } }, [open, initialMeal]);
+  useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'ideas'); setPicked(null); setQ(''); setBusy(''); } }, [open, initialMeal, startMode]);
 
   const results = useMemo(() => {
     const s = q.trim();

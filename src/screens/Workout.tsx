@@ -12,6 +12,7 @@ import { warmupSets } from '../engine/warmup';
 import { useRestCountdown, type Rest } from '../lib/restClock';
 import { isLivePR } from '../engine/stats';
 import { FocusWorkout } from '../components/FocusWorkout';
+import { WorkoutBuilder } from '../components/WorkoutBuilder';
 import type { Session, SetLog } from '../engine/model';
 import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
 import { level, totalXP } from '../engine/gamify';
@@ -103,13 +104,7 @@ export function Workout() {
 
   if (summary) return <Summary s={summary} onClose={() => { setSummary(null); setTab('today'); }} />;
   if (!active || !profile) {
-    return (
-      <div className="card p-6 text-center mt-8">
-        <div className="text-5xl mb-3">🏋️</div>
-        <p className="mb-4">אין אימון פעיל כרגע.</p>
-        <button className="btn btn-primary" onClick={() => setTab('today')}>בנה אימון להיום</button>
-      </div>
-    );
+    return <WorkoutBuilder />;
   }
 
   const save = (s: Session) => updateActive(s);

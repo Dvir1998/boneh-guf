@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronLeft, ChevronRight, Flame, Plus, Star, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Plus, ScanBarcode, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
@@ -67,6 +67,7 @@ export function Nutrition() {
   const { profile, saveProfile } = useApp();
   const [date, setDate] = useState(dayKey());
   const [adding, setAdding] = useState<MealId | null>(null);
+  const [scanFirst, setScanFirst] = useState(false);
   const [saveMeal, setSaveMeal] = useState<MealId | null>(null);
   const [mealName, setMealName] = useState('');
   const [w, setW] = useState('');
@@ -164,6 +165,11 @@ export function Nutrition() {
         })}
       </div>
 
+      <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={() => { setScanFirst(true); setAdding(mealNow()); }}>
+        <span className="w-11 h-11 rounded-2xl grid place-items-center well shrink-0" aria-hidden><ScanBarcode size={22} /></span>
+        <span className="flex-1"><b>סרוק ברקוד של מוצר</b><br /><span className="text-sm muted">מכוונים את המצלמה — והערכים נכנסים לבד</span></span>
+      </button>
+
       {MEALS.map((m) => {
         const list = entries.filter((e) => e.meal === m.id);
         const kcal = list.reduce((a, e) => a + e.macros.kcal, 0);
@@ -255,7 +261,7 @@ export function Nutrition() {
 
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
-      <AddFood open={adding !== null} onClose={() => setAdding(null)} date={date} meal={adding ?? mealNow()} />
+      <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} />
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">
         <MealIdeas slot={ideaSlot} onSlot={(v) => { setIdeaSlot(v); setAdded(null); }} onAdd={addIdea} added={added} leftP={leftP} />
