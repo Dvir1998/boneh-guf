@@ -5,7 +5,7 @@
 import type { Macros } from '../engine/nutrition';
 import { getMeta, setMeta } from '../data/db';
 
-export const FOOD_AI_URL = 'https://naim-food-ai.vercel.app/api/analyze';
+export const FOOD_AI_URL = 'https://boneh-guf-server.vercel.app/api/analyze';
 export const DAILY_LIMIT = 20;
 
 export interface PlateItem { name: string; grams: number; kcal: number; p: number; c: number; f: number; confidence?: 'low' | 'medium' | 'high' }
