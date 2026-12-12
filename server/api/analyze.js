@@ -91,7 +91,8 @@ export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   }
   if (req.method === 'OPTIONS') return res.status(ORIGINS.has(origin) ? 204 : 403).end();
-  if (req.method === 'GET') return res.status(200).json({ ready: !!process.env.GEMINI_API_KEY });
+  // GEMINI_PAID=1 once the key's Google project has billing on: then Google does not use the photos to improve its models
+  if (req.method === 'GET') return res.status(200).json({ ready: !!process.env.GEMINI_API_KEY, paid: process.env.GEMINI_PAID === '1' });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'not_configured' });

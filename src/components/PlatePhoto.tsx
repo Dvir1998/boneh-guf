@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chips, Sheet } from './ui';
 import { getMeta, setMeta, type MealId } from '../data/db';
 import { addEntry, MEALS, mealNow } from '../lib/nutri';
-import { analyzePlate, foodAIReady, applyAnswers, photoToJpeg, scaleItem, totals, type PlateResult } from '../lib/foodAI';
+import { analyzePlate, foodAIStatus, applyAnswers, photoToJpeg, scaleItem, totals, type PlateResult } from '../lib/foodAI';
 
 const r0 = (n: number) => Math.round(n);
 
@@ -22,7 +22,8 @@ export function PlatePhoto({ date }: { date: string }) {
   const [saved, setSaved] = useState(false);
 
   const [on, setOn] = useState(false);
-  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setConsent(!!v)); foodAIReady().then(setOn); }, []);
+  const [paid, setPaid] = useState(false);
+  useEffect(() => { getMeta<boolean>('aiConsent').then((v) => setConsent(!!v)); foodAIStatus().then((s) => { setOn(s.ready); setPaid(s.paid); }); }, []);
   // the camera must open in the same tap (iPhone blocks it after an await)
   const start = () => {
     if (!consent) { setOpen(true); return; }
@@ -73,7 +74,7 @@ export function PlatePhoto({ date }: { date: string }) {
           <div className="space-y-3">
             <p>מצלמים את הצלחת לפני שאוכלים, והאפליקציה מעריכה כמה קלוריות וחלבון יש בה. אחר כך היא שואלת עד 3 שאלות קצרות כדי לדייק.</p>
             <ul className="text-sm muted list-disc pr-5 space-y-1">
-              <li>התמונה נשלחת לניתוח במודל AI של Google ‏(Gemini). היא לא נשמרת אצלנו ולא קשורה לשם שלך.</li>
+              <li>התמונה נשלחת לניתוח במודל AI של Google ‏(Gemini). אצלנו היא לא נשמרת ולא קשורה לשם שלך.{paid ? ' Google לא משתמשת בה לאימון המודלים שלה.' : ' Google רשאית להשתמש בה כדי לשפר את המודלים שלה — אל תצלם דברים פרטיים, רק את הצלחת.'}</li>
               <li>זו הערכה, לא שקילה: בדרך כלל טעות של 20%–30%, בעיקר בשמן וברטבים. השאלות מצמצמות אותה.</li>
               <li>טיפ: צלם מלמעלה, באור טוב, עם כל הצלחת בתמונה.</li>
             </ul>

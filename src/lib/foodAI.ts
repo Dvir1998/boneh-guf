@@ -74,9 +74,10 @@ export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult>
   return { notFood: !!j.notFood, dish: j.dish ?? '', items: j.items ?? [], questions: j.questions ?? [], note: j.note ?? '' };
 }
 
-let ready: Promise<boolean> | null = null;
-/** Is photo analysis switched on? Asked once per app session; hidden until the server answers yes. */
-export function foodAIReady(): Promise<boolean> {
-  ready ??= fetch(FOOD_AI_URL, { method: 'GET' }).then((r) => r.json()).then((j) => !!j.ready).catch(() => { ready = null; return false; });
+let ready: Promise<{ ready: boolean; paid: boolean }> | null = null;
+/** Is photo analysis switched on, and on which Google tier? Asked once per app session; hidden until the server says ready. */
+export function foodAIStatus(): Promise<{ ready: boolean; paid: boolean }> {
+  ready ??= fetch(FOOD_AI_URL, { method: 'GET' }).then((r) => r.json()).then((j) => ({ ready: !!j.ready, paid: !!j.paid }))
+    .catch(() => { ready = null; return { ready: false, paid: false }; });
   return ready;
 }

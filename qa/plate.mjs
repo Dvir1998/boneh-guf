@@ -17,7 +17,7 @@ await ctx.route('**/naim-food-ai.vercel.app/**', async (r) => {
       { q: 'היה רוטב לסלט?', options: [{ label: 'בלי', scale: [], extra: null }, { label: 'לימון ושמן זית', scale: [], extra: { name: 'שמן זית', kcal: 120, p: 0, c: 0, f: 14 } }, { label: 'טחינה', scale: [], extra: { name: 'טחינה', kcal: 90, p: 2.5, c: 2, f: 8 } }] },
     ] } });
 });
-await ctx.route('**/naim-food-ai.vercel.app/**', (r, req) => r.request().method() === 'GET' ? r.fulfill({ json: { ready: true }, headers: { 'access-control-allow-origin': '*' } }) : r.fallback());
+await ctx.route('**/naim-food-ai.vercel.app/**', (r, req) => r.request().method() === 'GET' ? r.fulfill({ json: { ready: true, paid: false }, headers: { 'access-control-allow-origin': '*' } }) : r.fallback());
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
 await page.goto('http://localhost:4173/?hour=13'); await page.waitForTimeout(1000);
