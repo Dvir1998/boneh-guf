@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { PlatePhoto } from '../components/PlatePhoto';
 import { ChevronLeft, ChevronRight, Flame, Plus, ScanBarcode, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AddFood } from '../components/AddFood';
@@ -165,6 +166,7 @@ export function Nutrition() {
         })}
       </div>
 
+      <PlatePhoto date={date} />
       <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={() => { setScanFirst(true); setAdding(mealNow()); }}>
         <span className="w-11 h-11 rounded-2xl grid place-items-center well shrink-0" aria-hidden><ScanBarcode size={22} /></span>
         <span className="flex-1"><b>סרוק ברקוד של מוצר</b><br /><span className="text-sm muted">מכוונים את המצלמה — והערכים נכנסים לבד</span></span>

@@ -1,0 +1,82 @@
+/**
+ * Photo of a plate → components with grams and macros, plus up to 3 questions that sharpen the estimate.
+ * The AI call goes through our own small server (server/api/analyze.js): the Gemini key never reaches the phone.
+ */
+import type { Macros } from '../engine/nutrition';
+import { getMeta, setMeta } from '../data/db';
+
+export const FOOD_AI_URL = 'https://naim-food-ai.vercel.app/api/analyze';
+export const DAILY_LIMIT = 20;
+
+export interface PlateItem { name: string; grams: number; kcal: number; p: number; c: number; f: number; confidence?: 'low' | 'medium' | 'high' }
+export interface PlateOption { label: string; scale: { item: number; factor: number }[]; extra: { name: string; kcal: number; p: number; c: number; f: number } | null }
+export interface PlateQuestion { q: string; options: PlateOption[] }
+export interface PlateResult { notFood: boolean; dish: string; items: PlateItem[]; questions: PlateQuestion[]; note: string }
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Apply the chosen answers (index per question; -1 = not answered → best guess, option 0). Pure, so it is tested. */
+export function applyAnswers(res: PlateResult, answers: number[]): PlateItem[] {
+  const factor = res.items.map(() => 1);
+  const extras: PlateItem[] = [];
+  res.questions.forEach((q, qi) => {
+    const o = q.options[answers[qi] >= 0 ? answers[qi] : 0];
+    if (!o) return;
+    for (const s of o.scale) if (s.item >= 0 && s.item < factor.length) factor[s.item] *= s.factor;
+    if (o.extra && o.extra.kcal > 0) extras.push({ name: o.extra.name, grams: 0, kcal: o.extra.kcal, p: o.extra.p, c: o.extra.c, f: o.extra.f });
+  });
+  return [...res.items.map((it, i) => scaleItem(it, factor[i])), ...extras];
+}
+
+export function scaleItem(it: PlateItem, k: number): PlateItem {
+  return { ...it, grams: Math.round(it.grams * k), kcal: Math.round(it.kcal * k), p: r1(it.p * k), c: r1(it.c * k), f: r1(it.f * k) };
+}
+
+export function totals(items: PlateItem[]): Macros {
+  return items.reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: r1(a.p + x.p), c: r1(a.c + x.c), f: r1(a.f + x.f) }), { kcal: 0, p: 0, c: 0, f: 0 });
+}
+
+/** Shrink to ~1024px JPEG: ~150 KB instead of a 4 MB phone photo — faster, cheaper, and enough to see the food. */
+export async function photoToJpeg(file: Blob, max = 1024): Promise<{ b64: string; url: string }> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close?.();
+  const url = cv.toDataURL('image/jpeg', 0.82);
+  return { b64: url.slice(url.indexOf(',') + 1), url };
+}
+
+export async function usesToday(): Promise<number> {
+  const u = await getMeta<{ day: string; n: number }>('aiUses');
+  return u && u.day === new Date().toDateString() ? u.n : 0;
+}
+
+const ERR: Record<string, string> = {
+  rate: 'הרבה צילומים בזמן קצר — נסה שוב בעוד כמה דקות.',
+  quota: 'הניתוח עמוס כרגע — נסה שוב מאוחר יותר, או הוסף ידנית.',
+  not_configured: 'ניתוח התמונות עוד לא הופעל בשרת.',
+  timeout: 'הניתוח לקח יותר מדי זמן — נסה שוב.',
+  image: 'התמונה לא תקינה — נסה לצלם שוב.',
+};
+
+export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult> {
+  if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} צילומים היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
+  if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
+  let res: Response;
+  try {
+    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200) }) });
+  } catch { throw new Error('לא הצלחתי להגיע לשרת הניתוח — בדוק חיבור ונסה שוב.'); }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(ERR[j.error] ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
+  await setMeta('aiUses', { day: new Date().toDateString(), n: (await usesToday()) + 1 });
+  return { notFood: !!j.notFood, dish: j.dish ?? '', items: j.items ?? [], questions: j.questions ?? [], note: j.note ?? '' };
+}
+
+let ready: Promise<boolean> | null = null;
+/** Is photo analysis switched on? Asked once per app session; hidden until the server answers yes. */
+export function foodAIReady(): Promise<boolean> {
+  ready ??= fetch(FOOD_AI_URL, { method: 'GET' }).then((r) => r.json()).then((j) => !!j.ready).catch(() => { ready = null; return false; });
+  return ready;
+}
