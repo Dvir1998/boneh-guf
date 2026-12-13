@@ -18,7 +18,7 @@ async function step(name, fn) { try { await fn(); } catch (e) { out.fails.push(`
 await page.goto(url); await page.waitForTimeout(1000);
 await step('onb', async () => {
   await page.getByPlaceholder('השם שלך').fill('דביר'); await btn('המשך').click();
-  await page.getByLabel('גיל').fill('28');
+  await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click();
   await btn('חיטוב (להוריד שומן)').click();
   await page.getByLabel('משקל יעד (לא חובה)').fill('62');
   await shot('01-onb-goal');

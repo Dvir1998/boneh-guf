@@ -11,7 +11,7 @@ const shot = async (n, w = 700) => { await page.waitForTimeout(w); await page.sc
 await page.goto(url + '?hour=10'); await page.waitForTimeout(1200);
 await page.getByPlaceholder('השם שלך').fill('דביר');
 await page.getByRole('group', { name: 'בחירת מאמן' }).getByRole('button', { name: /צביקה/ }).first().click();
-await click('המשך'); await page.getByLabel('גיל').fill('28'); await click('המשך');
+await click('המשך'); await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
 for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
 await click('המשך'); await click('המשך'); await click('יאללה, מתחילים'); await page.waitForTimeout(600);
 await click('סטודיו נעים'); await click('בנה לי אימון'); await page.waitForTimeout(400);

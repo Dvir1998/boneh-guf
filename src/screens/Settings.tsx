@@ -15,7 +15,7 @@ import { targetsFor } from '../lib/nutri';
 import { ReminderSettings } from '../components/ReminderSettings';
 import { Credits } from '../components/Credits';
 import { Avatar, AvatarPicker } from '../components/Avatar';
-import { GoalFields } from '../components/GoalFields';
+import { BodyFields, EnergyExplain, GoalFields } from '../components/GoalFields';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
@@ -106,7 +106,7 @@ export function Settings() {
       <section className="card p-4 space-y-3">
         <div className="section-title">🍽️ מטרה ותזונה</div>
         <GoalFields p={p} set={set} />
-        <Chips value={p.sex ?? 'male'} onChange={(v) => set('sex', v)} options={[{ v: 'male', l: 'גבר' }, { v: 'female', l: 'אישה' }]} />
+        <BodyFields p={p} set={set} />
         <div>
           <div className="text-sm muted mb-1">חלבון לכל ק״ג משקל גוף</div>
           <Chips value={p.proteinPerKg ?? 2} onChange={(v) => set('proteinPerKg', v)} options={[1.6, 1.8, 2, 2.2].map((v) => ({ v, l: <span className="ltr">{v}</span> }))} />
@@ -114,6 +114,7 @@ export function Settings() {
         <NumField label="קריאטין ביום" suffix="ג׳" value={p.creatineG ?? 5} onChange={(v) => set('creatineG', v ?? 5)} />
         <p className="text-sm">יעד יומי: <b className="ltr">{targetsFor(p).kcal}</b> קק״ל · <b className="ltr">{targetsFor(p).p}</b> ג׳ חלבון
           {(p.kcalAdjust ?? 0) !== 0 && <> · כולל תיקון של <span className="ltr">{p.kcalAdjust! > 0 ? '+' : ''}{p.kcalAdjust}</span> <button className="underline" onClick={() => set('kcalAdjust', 0)}>אפס</button></>}</p>
+        {p.age >= 12 && <EnergyExplain p={p} />}
       </section>
 
       <section className="card p-4 space-y-3">

@@ -10,7 +10,7 @@ async function onboard(page) {
   const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
   await page.goto(URL); await page.waitForTimeout(1200);
   await page.getByPlaceholder('השם שלך').fill('דביר');
-  await click('המשך'); await page.getByLabel('גיל').fill('28'); await click('המשך');
+  await click('המשך'); await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
   for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
   await click('המשך'); await click('המשך'); await click('יאללה, מתחילים'); await page.waitForTimeout(900);
 }

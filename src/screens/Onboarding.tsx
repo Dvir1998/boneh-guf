@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
-import { GoalFields } from '../components/GoalFields';
+import { BodyFields, GoalFields } from '../components/GoalFields';
 import { RestoreFromOldPhone } from '../components/PhoneMove';
 
 export const HOME_EQUIP: Equip[] = ['dumbbells', 'pullupBar', 'bodyweight', 'chair', 'bench', 'bands', 'kettlebell', 'dipBars', 'trx', 'abWheel', 'jumpRope'];
@@ -101,7 +101,7 @@ export function Onboarding() {
       ),
     },
     {
-      ok: p.age >= 12 && p.age <= 90 && p.heightCm > 100 && p.weightKg > 30,
+      ok: p.age >= 12 && p.age <= 90 && p.heightCm > 100 && p.weightKg > 30 && !!p.sex && !!p.lifestyle,
       body: (
         <div className="space-y-4">
           <StepHead coach={coach} title="קצת עליך" tip="צריך את זה כדי לחשב לך יעדים לאימון ולתזונה. הכל נשמר רק בטלפון שלך." />
@@ -110,6 +110,7 @@ export function Onboarding() {
             <NumField label="גובה" suffix="ס״מ" value={p.heightCm} onChange={(v) => set('heightCm', v ?? 0)} />
             <NumField label="משקל" suffix="ק״ג" step={0.1} value={p.weightKg} onChange={(v) => set('weightKg', v ?? 0)} />
           </div>
+          <BodyFields p={p} set={set} />
           <div>
             <div className="muted text-sm mb-2">ניסיון באימונים</div>
             <Chips value={p.experience} onChange={(v) => set('experience', v)} options={[

@@ -17,7 +17,7 @@ async function step(name, fn) { try { await fn(); } catch (e) { out.fails.push(`
 await page.goto(url); await page.waitForTimeout(900);
 await step('onb', async () => {
   await page.getByPlaceholder('השם שלך').fill('דביר'); await btn('המשך').click();
-  await page.getByLabel('גיל').fill('28'); await btn('המשך').click();
+  await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await btn('המשך').click();
   for (const q of ['ספסל', 'גומיות התנגדות', 'קטלבל', 'TRX / רצועות תלייה', 'חבל קפיצה']) await btn(q, { exact: true }).click();
   for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
   await shot('01-home-equip');

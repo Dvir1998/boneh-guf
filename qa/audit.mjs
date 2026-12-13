@@ -43,7 +43,7 @@ await page.goto(url); await page.waitForTimeout(1200);
 await snap('welcome', { axe: true });
 await step('name', async () => { await page.getByPlaceholder('השם שלך').fill('דביר'); await btn('המשך').click(); });
 await snap('profile');
-await step('age', async () => { await page.getByLabel('גיל').fill('28'); await btn('המשך').click(); });
+await step('age', async () => { await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await btn('המשך').click(); });
 await snap('home-equip');
 await step('dumbbells', async () => { for (const w of ['5', '7.5', '10']) await page.getByRole('button', { name: w, exact: true }).click(); await btn('המשך').click(); });
 await snap('gym-equip');

@@ -7,7 +7,7 @@ const clips = []; page.on('request', (r) => { const m = r.url().match(/voice\/(\
 const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first().click();
 await page.goto(url + '?hour=11'); await page.waitForTimeout(600);
 await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
-await page.getByLabel('גיל').fill('28'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
 await page.getByRole('button', { name: '5', exact: true }).click(); await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
 await page.waitForTimeout(400); await click('סטודיו נעים'); await click('בנה לי אימון'); await page.waitForTimeout(400);
 await click('יאללה, מתחילים! 💪'); await page.waitForTimeout(700);

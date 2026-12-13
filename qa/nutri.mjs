@@ -11,7 +11,7 @@ const click = (t) => page.getByRole('button', { name: t }).first().click();
 const nav = (t) => page.getByRole('navigation').getByRole('button', { name: t }).click();
 await page.goto(url); await page.waitForTimeout(600);
 await page.getByPlaceholder('השם שלך').fill('דביר'); await click('המשך');
-await page.getByLabel('גיל').fill('28'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
 for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
 await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
 await page.waitForTimeout(400);
@@ -21,7 +21,7 @@ await page.getByRole('button', { name: '🔎 חיפוש' }).click(); await page.
 await page.getByRole('button', { name: /קוטג׳ 5%/ }).click(); await page.waitForTimeout(200); await shot('03-amount');
 await click('הוסף ✓'); await page.waitForTimeout(300);
 await click('הוסף לבוקר');
-await page.getByRole('button', { name: '🔎 חיפוש' }).click(); await page.getByPlaceholder(/מה אכלת/).fill('פיתה'); await page.getByRole('button', { name: /^פיתה/ }).first().click();
+await page.getByRole('button', { name: '🔎 חיפוש' }).click(); await page.getByPlaceholder(/מה אכלת/).fill('פיתה'); await page.waitForTimeout(300); console.log('PITA', (await page.getByRole('button', { name: /^פיתה/ }).allInnerTexts()).slice(0,4)); await page.getByRole('button', { name: /^פיתה/ }).first().click(); await shot('03b');
 await page.getByRole('button', { name: '2', exact: true }).click(); await click('הוסף ✓'); await page.waitForTimeout(300);
 // custom food
 await click('הוסף לצהריים'); await page.getByRole('button', { name: '✍️ ידני' }).click();

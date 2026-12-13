@@ -14,7 +14,7 @@ for (const h of [10, 19, 23]) {
     await page.getByRole('button', { name: 'אווטאר b3' }).click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'המשך' }).click(); await page.waitForTimeout(400);
     await page.screenshot({ path: 'shots/ob-step2.png' });
-    await page.getByLabel('גיל').fill('30'); await page.getByRole('button', { name: 'המשך' }).click();
+    await page.getByLabel('גיל').fill('30'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await page.getByRole('button', { name: 'המשך' }).click();
     for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
     await page.getByRole('button', { name: 'המשך' }).click(); await page.getByRole('button', { name: 'המשך' }).click();
     await page.getByRole('button', { name: /יאללה, מתחילים/ }).click(); await page.waitForTimeout(800);

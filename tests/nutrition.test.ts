@@ -10,11 +10,11 @@ describe('nutrition targets', () => {
   it('Mifflin-St Jeor BMR for a 28y, 165cm, 65kg male', () => {
     expect(bmr(me)).toBeCloseTo(10 * 65 + 6.25 * 165 - 5 * 28 + 5, 5); // 1546.25
   });
-  it('targets = BMR×1.6 + 300, protein 2 g/kg, fat 0.9 g/kg, carbs the rest', () => {
+  it('targets = BMR × activity (sitting + 3 workouts = 1.55) + 10% for bulk; protein 2 g/kg; fat 25% of calories; carbs the rest', () => {
     const t = targets(me);
-    expect(t.kcal).toBe(Math.round((1546.25 * 1.6 + 300) / 10) * 10); // 2770
+    expect(t.kcal).toBe(Math.round((1546.25 * 1.55 * 1.1) / 10) * 10); // 2640
     expect(t.p).toBe(130);
-    expect(t.f).toBe(59);
+    expect(t.f).toBe(73);
     expect(t.p * 4 + t.c * 4 + t.f * 9).toBeGreaterThan(t.kcal - 10);
     expect(t.p * 4 + t.c * 4 + t.f * 9).toBeLessThan(t.kcal + 10);
   });
@@ -72,11 +72,12 @@ describe('Open Food Facts parsing', () => {
 });
 
 describe('goals', () => {
-  it('maintain = no surplus, cut = −400 kcal, bulk unchanged (default)', () => {
+  it('maintain = no surplus, cut = −(5.5 × kg, at least 300), bulk is the default', () => {
     const bulk = targets(me).kcal;
+    const maint = targets({ ...me, goal: 'maintain' }).kcal;
     expect(targets({ ...me, goal: 'bulk' }).kcal).toBe(bulk);
-    expect(targets({ ...me, goal: 'maintain' }).kcal).toBe(bulk - 300);
-    expect(targets({ ...me, goal: 'cut' }).kcal).toBe(bulk - 700);
+    expect(maint).toBe(Math.round((1546.25 * 1.55) / 10) * 10); // 2400
+    expect(targets({ ...me, goal: 'cut' }).kcal).toBe(Math.round((1546.25 * 1.55 - 357.5) / 10) * 10); // 65 kg × 5.5
   });
   it('cut keeps carbs non-negative and protein unchanged', () => {
     const t = targets({ ...me, goal: 'cut' });

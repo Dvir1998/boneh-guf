@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { FOODS, type FoodItem } from '../content/foods';
 import { db, type FoodEntry, type MealId } from '../data/db';
 import type { Profile } from '../engine/model';
-import { dayKey, sum, targets, type Macros, type NutriProfile } from '../engine/nutrition';
+import { dayKey, energy, sum, targets, type Macros, type NutriProfile } from '../engine/nutrition';
 import { uid } from './store';
 
 export const MEALS: { id: MealId; he: string; icon: string }[] = [
@@ -22,10 +22,12 @@ export function nutriProfile(p: Profile): NutriProfile {
   return {
     sex: p.sex ?? 'male', age: p.age || 28, heightCm: p.heightCm, weightKg: p.weightKg,
     proteinPerKg: p.proteinPerKg ?? 2, kcalAdjust: p.kcalAdjust ?? 0, goal: p.goal ?? 'bulk',
+    lifestyle: p.lifestyle ?? 'sitting', trainPerWeek: p.trainDays?.length || p.trainPerWeek || 3,
   };
 }
 
 export const targetsFor = (p: Profile) => targets(nutriProfile(p));
+export const energyFor = (p: Profile) => energy(nutriProfile(p));
 
 export function useDay(date: string) {
   const entries = useLiveQuery(() => db.food.where('date').equals(date).sortBy('at'), [date]) ?? [];

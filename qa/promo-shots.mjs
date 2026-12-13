@@ -15,7 +15,7 @@ const tz = page.getByRole('group', { name: 'בחירת מאמן' }).getByRole('b
 if (await tz.count()) await tz.first().click();
 await shot('onboard-coach', 500);
 await click('המשך');
-await page.getByLabel('גיל').fill('28'); await click('המשך');
+await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
 for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
 await click('המשך'); await click('המשך'); await click('יאללה, מתחילים');
 await page.waitForTimeout(600);

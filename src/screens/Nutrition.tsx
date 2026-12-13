@@ -11,6 +11,7 @@ import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, sugge
 import { FOOD_BY_ID } from '../content/foods';
 import { IDEA_FOR, type IdeaMeal, type MealIdea } from '../content/meals';
 import { MealIdeas } from '../components/MealIdeas';
+import { BodyFields, EnergyExplain } from '../components/GoalFields';
 import { addEntry, MEALS, mealNow, r0, r1, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { fmtDate, uid, useApp } from '../lib/store';
 
@@ -111,8 +112,8 @@ export function Nutrition() {
 
   const rate = weeklyRate(weights);
   const goal = profile.goal ?? 'bulk';
-  const [rLo, rHi] = rateRange(goal);
-  const sugg = suggestAdjust(rate, goal);
+  const [rLo, rHi] = rateRange(goal, profile.weightKg, profile.age);
+  const sugg = suggestAdjust(rate, goal, profile.weightKg, profile.age);
   const sgn = (x: number) => `${x > 0 ? '+' : ''}${x}`;
   const showSugg = sugg && (!profile.lastCheckin || Date.now() - profile.lastCheckin > 6 * 864e5);
   const trend = movingAvg(weights).slice(-30).map((x) => ({ x: new Date(`${x.date}T12:00:00`).getTime(), y: x.avg }));
@@ -169,6 +170,14 @@ export function Nutrition() {
         })}
       </div>
 
+      {(!profile.sex || !profile.lifestyle) && (
+        <section className="card p-3.5 space-y-2" aria-label="השלמת פרטים">
+          <div className="font-extrabold">🎯 שתי שאלות כדי שהיעד יהיה מדויק לך</div>
+          <p className="text-sm muted">עד עכשיו חישבנו לפי ברירת מחדל. גבר ואישה, ומי שיושב או עומד כל היום, שורפים אחרת — לפעמים בהפרש של מאות קלוריות.</p>
+          <BodyFields p={profile} set={(k, v) => saveProfile({ ...profile, [k]: v })} />
+        </section>
+      )}
+      <EnergyExplain p={profile} />
       {!seenNew && (
         <section className="card p-3.5 space-y-2" aria-label="חדש בתזונה">
           <div className="flex items-start gap-2">

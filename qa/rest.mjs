@@ -8,7 +8,7 @@ const click = (t, o = {}) => page.getByRole('button', { name: t, ...o }).first()
 await page.goto('http://localhost:4173/?hour=13&jokes'); await page.waitForTimeout(1000);
 await page.getByPlaceholder('השם שלך').fill('דביר');
 await page.getByRole('button', { name: /מוטי/ }).first().click().catch(() => console.log('no moti button'));
-await click('המשך'); await page.getByLabel('גיל').fill('28'); await click('המשך');
+await click('המשך'); await page.getByLabel('גיל').fill('28'); await page.getByRole('button', { name: 'גבר', exact: true }).click(); await page.getByRole('button', { name: 'רוב היום בישיבה', exact: true }).click(); await click('המשך');
 for (const w of ['5', '10']) await page.getByRole('button', { name: w, exact: true }).click();
 await click('המשך'); await click('המשך'); await click('יאללה, מתחילים'); await page.waitForTimeout(800);
 await page.getByRole('button', { name: /הגדרות/ }).first().click(); await page.waitForTimeout(400);

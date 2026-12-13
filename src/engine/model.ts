@@ -33,6 +33,10 @@ export interface Profile {
   voice?: boolean;
   /** Body goal — drives calorie targets and the weekly check-in. Default bulk. */
   goal?: Goal;
+  /** Daily life outside training — drives the activity level of the calorie target. */
+  lifestyle?: import('./nutrition').Lifestyle;
+  /** Rough training sessions a week (used until specific training days are chosen). */
+  trainPerWeek?: number;
   /** Optional target body weight in kg. */
   targetKg?: number;
   /** Personal notes per exercise id (seat height, grip, pin…). */
