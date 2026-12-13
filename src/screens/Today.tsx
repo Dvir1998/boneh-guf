@@ -1,7 +1,7 @@
 import type { Exercise } from '../content/types';
 import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
-import { WeekMini } from '../components/WeekCard';
+import { LastWeekCard, WeekMini } from '../components/WeekCard';
 import { Download, Flame } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
@@ -210,6 +210,7 @@ export function Today() {
         </div>
       </section>
 
+      <LastWeekCard />
       <WeekMini />
 
       {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}

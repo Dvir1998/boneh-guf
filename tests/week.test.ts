@@ -42,3 +42,22 @@ describe('week report', () => {
     expect(r.workouts).toBe(0);
   });
 });
+
+import { weightVerdict } from '../src/engine/week';
+describe('weekly weight verdict', () => {
+  it('in range for each goal', () => {
+    expect(weightVerdict(-0.4, 'cut', 80, 30)?.tone).toBe('good'); // range −0.8…−0.28
+    expect(weightVerdict(0.2, 'bulk', 70, 30)?.tone).toBe('good'); // 0.14…0.32
+    expect(weightVerdict(0.1, 'maintain', 70, 30)?.tone).toBe('good');
+  });
+  it('explains what is off', () => {
+    expect(weightVerdict(0, 'cut', 80, 30)?.text).toMatch(/לאט/);
+    expect(weightVerdict(-1.5, 'cut', 80, 30)?.text).toMatch(/מהר/);
+    expect(weightVerdict(0, 'bulk', 70, 30)?.text).toMatch(/פחות/);
+    expect(weightVerdict(0.8, 'bulk', 70, 30)?.text).toMatch(/מהר/);
+  });
+  it('a teen on "cut" is judged against maintenance', () => {
+    expect(weightVerdict(0, 'cut', 70, 15)?.tone).toBe('good');
+  });
+  it('no weigh-ins → no verdict', () => expect(weightVerdict(null, 'bulk', 70, 30)).toBeNull());
+});

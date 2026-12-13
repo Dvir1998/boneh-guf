@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chips, Sheet } from './ui';
 import { getMeta, setMeta, type MealId } from '../data/db';
 import { addEntry, MEALS, mealNow } from '../lib/nutri';
-import { analyzePlate, foodAIStatus, applyAnswers, photoToJpeg, scaleItem, totals, type PlateResult } from '../lib/foodAI';
+import { analyzePlate, foodAIStatus, applyAnswers, photoToJpeg, scaleItem, totals, type PlateResult, aiLeftText, useAiLeft } from '../lib/foodAI';
 
 const r0 = (n: number) => Math.round(n);
 
 /** "Photograph my plate": the app estimates the components, asks up to 3 quick questions, and logs it. */
 export function PlatePhoto({ date }: { date: string }) {
+  const aiLeft = useAiLeft();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [consent, setConsent] = useState<boolean | null>(null);
@@ -70,7 +71,8 @@ export function PlatePhoto({ date }: { date: string }) {
     <>
       <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={start}>
         <span className="w-11 h-11 rounded-2xl grid place-items-center shrink-0 text-white" style={{ background: 'linear-gradient(135deg,#FF6B4A,#FFC72C)' }} aria-hidden><Camera size={22} /></span>
-        <span className="flex-1"><b>צלם את המנה</b><br /><span className="text-sm muted">האפליקציה מזהה מה בצלחת, שואלת 2–3 שאלות ומחשבת</span></span>
+        <span className="flex-1"><b>צלם את המנה</b><br /><span className="text-sm muted">האפליקציה מזהה מה בצלחת, שואלת 2–3 שאלות ומחשבת</span>
+          <br /><span className={`text-xs ${aiLeft ? 'muted' : 'text-amber-300'}`}>📸 {aiLeftText(aiLeft)}</span></span>
       </button>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
 

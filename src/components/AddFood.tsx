@@ -3,7 +3,7 @@ import { Camera, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAT_HE, FOOD_BY_ID, isLiquid, servings, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
-import { analyzeByName, analyzeLabel, photoToJpeg } from '../lib/foodAI';
+import { aiLeftText, analyzeByName, analyzeLabel, photoToJpeg, useAiLeft } from '../lib/foodAI';
 import { shareProduct, sharedLookup, type ShareSource } from '../lib/products';
 import { IDEA_FOR } from '../content/meals';
 import { MealIdeas } from './MealIdeas';
@@ -194,6 +194,7 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
   const [barcode, setBarcode] = useState(initial?.barcode);
   const [ai, setAi] = useState<{ busy?: boolean; msg?: string; err?: string }>({});
   const [source, setSource] = useState<ShareSource>(initialSource ?? 'manual');
+  const aiLeft = useAiLeft();
   const cam = useRef<HTMLInputElement>(null);
   const liquid = cat === 'drinks' || cat === 'alcohol';
   const ok = name.trim() && m.kcal !== undefined;
@@ -226,9 +227,10 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
   };
   return (
     <div className="space-y-3">
-      <button className="btn btn-primary w-full" disabled={ai.busy} onClick={() => cam.current?.click()}>
+      <button className="btn btn-primary w-full" disabled={ai.busy || aiLeft <= 0} onClick={() => cam.current?.click()}>
         <Camera size={18} /> {ai.busy ? 'קורא את התווית…' : 'צלם את המוצר או טבלת הערכים — ואמלא לבד'}
       </button>
+      <p className={`text-xs text-center ${aiLeft ? 'muted' : 'text-amber-300'}`}>📸 {aiLeftText(aiLeft)}{aiLeft <= 0 ? ' · אפשר עדיין להקליד ידנית' : ''}</p>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromLabel(f); e.target.value = ''; }} />
       {ai.msg && <p className="text-sm text-emerald-300" role="status">{ai.msg}</p>}
       {ai.err && <p className="text-sm text-amber-300" role="alert">{ai.err}</p>}

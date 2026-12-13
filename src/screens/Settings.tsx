@@ -17,6 +17,7 @@ import { Credits } from '../components/Credits';
 import { Avatar, AvatarPicker } from '../components/Avatar';
 import { BodyFields, EnergyExplain, GoalFields } from '../components/GoalFields';
 import { CloudBackupCard, RestoreWithCode } from '../components/CloudBackup';
+import { aiLeftText, DAILY_LIMIT, useAiLeft } from '../lib/foodAI';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
@@ -116,6 +117,7 @@ export function Settings() {
         <p className="text-sm">יעד יומי: <b className="ltr">{targetsFor(p).kcal}</b> קק״ל · <b className="ltr">{targetsFor(p).p}</b> ג׳ חלבון
           {(p.kcalAdjust ?? 0) !== 0 && <> · כולל תיקון של <span className="ltr">{p.kcalAdjust! > 0 ? '+' : ''}{p.kcalAdjust}</span> <button className="underline" onClick={() => set('kcalAdjust', 0)}>אפס</button></>}</p>
         {p.age >= 12 && <EnergyExplain p={p} />}
+        <AiUsageLine />
       </section>
 
       <section className="card p-4 space-y-3">
@@ -196,7 +198,7 @@ export function Settings() {
         <Credits />
         <p className="text-sm font-bold">עדכון אחרון של האפליקציה בטלפון: <span className="ltr">{__BUILD__}</span></p>
         <UpdateButton />
-        <p className="text-sm muted">סט נעים · גרסה 10.0 (חדש: 156 מזונות ומשקאות חדשים — בירות, יינות, קוקטיילים וקפה, חיפוש שמבין טעויות ומנות כמו שליש וחצי ליטר; קודם: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">סט נעים · גרסה 10.1 (חדש: גיבוי אוטומטי מוצפן לענן עם קוד שחזור, סיכום שבועי במסך הבית, מונה צילומי AI, מאגר ברקודים משותף; 156 מזונות ומשקאות חדשים — בירות, יינות, קוקטיילים וקפה, חיפוש שמבין טעויות ומנות כמו שליש וחצי ליטר; קודם: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <p className="text-xs muted">סטטיסטיקה אנונימית (GoatCounter): נספרים רק ביקורים ופעולות כלליות כמו "התחיל אימון". בלי שם, בלי נתוני אימון, בלי עוגיות.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>
@@ -227,6 +229,17 @@ function UpdateButton() {
         catch { setMsg('אין חיבור לאינטרנט — נסה שוב כשיש רשת.'); }
       }}>🔄 בדוק אם יש עדכון</button>
       {msg && <p className="text-sm text-center mt-1" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+function AiUsageLine() {
+  const left = useAiLeft();
+  return (
+    <div className="rounded-2xl bg-black/20 p-3 text-sm">
+      <div className="flex justify-between"><span>📸 צילומי AI היום (מנה, תווית, זיהוי מוצר)</span><b className="ltr">{DAILY_LIMIT - left}/{DAILY_LIMIT}</b></div>
+      <div className="h-2 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${((DAILY_LIMIT - left) / DAILY_LIMIT) * 100}%`, background: left ? '#FFC72C' : '#FF6B4A' }} /></div>
+      <p className="text-xs muted mt-1.5">{aiLeftText(left)}. המונה מתאפס בחצות. חיפוש וסריקת ברקוד של מוצר מוכר לא נספרים.</p>
     </div>
   );
 }

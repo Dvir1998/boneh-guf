@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { backupNow, BACKUP_URL, codeId, disableCloud, enableCloud, getCloud, restoreCloud, validCode, type CloudState } from '../lib/cloudBackup';
 import { fmtDate } from '../lib/store';
 
-const mb = (n?: number) => (n ? `${(n / 1e6).toFixed(n < 1e6 ? 2 : 1)} MB` : '');
+const mb = (n?: number) => (!n ? '' : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
 
 async function shareCode(code: string) {
   const text = `קוד השחזור של סט נעים (לגיבוי בענן):\n${code}\n\nבטלפון חדש: מסך הפתיחה ← "עוברים מטלפון אחר?" ← "יש לי קוד גיבוי".`;

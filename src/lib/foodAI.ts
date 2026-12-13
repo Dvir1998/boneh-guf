@@ -3,6 +3,7 @@
  * The AI call goes through our own small server (server/api/analyze.js): the Gemini key never reaches the phone.
  */
 import type { Macros } from '../engine/nutrition';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { getMeta, setMeta } from '../data/db';
 
 export const FOOD_AI_URL = 'https://boneh-guf-server.vercel.app/api/analyze';
@@ -47,6 +48,12 @@ export async function photoToJpeg(file: Blob, max = 1024): Promise<{ b64: string
   const url = cv.toDataURL('image/jpeg', 0.82);
   return { b64: url.slice(url.indexOf(',') + 1), url };
 }
+
+/** How many AI photo analyses are left today (the counter resets at midnight). Live — updates as photos are used. */
+export function useAiLeft(): number {
+  return useLiveQuery(async () => Math.max(0, DAILY_LIMIT - (await usesToday())), []) ?? DAILY_LIMIT;
+}
+export const aiLeftText = (n: number) => (n <= 0 ? 'נגמרו הצילומים להיום — מחר מתחדש' : n === 1 ? 'נשאר צילום אחד היום' : `נשארו ${n} צילומים היום`);
 
 export async function usesToday(): Promise<number> {
   const u = await getMeta<{ day: string; n: number }>('aiUses');

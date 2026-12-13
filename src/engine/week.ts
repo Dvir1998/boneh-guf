@@ -1,6 +1,6 @@
 /** Weekly view + report (Sunday–Saturday, the Israeli week). Pure — unit tested. */
 import type { Session } from './model';
-import { dayKey, type Macros } from './nutrition';
+import { dayKey, isTeen, rateRange, type Goal, type Macros } from './nutrition';
 
 export interface DayCell { date: string; dow: number; trained: boolean; cardio: boolean; planned: boolean; today: boolean; future: boolean }
 
@@ -74,4 +74,24 @@ export function weekReport(input: {
     plannedSoFar: soFar.length,
     plannedDone: soFar.filter((d) => d.trained || d.cardio).length,
   };
+}
+
+export interface WeightVerdict { tone: 'good' | 'off'; text: string }
+
+/** Did the weekly weight change (week average vs the week before) fit the goal's healthy range? */
+export function weightVerdict(change: number | null, goal: Goal, weightKg: number, age: number): WeightVerdict | null {
+  if (change === null) return null;
+  const [lo, hi] = rateRange(goal, weightKg, age);
+  const c = Math.round(change * 100) / 100;
+  const s = `${c > 0 ? '+' : ''}${c}`;
+  const range = `${lo > 0 ? '+' : ''}${lo} עד ${hi > 0 ? '+' : ''}${hi}`;
+  const effective: Goal = goal === 'cut' && isTeen(age) ? 'maintain' : goal;
+  if (c >= lo && c <= hi) return { tone: 'good', text: `המשקל זז ${s} ק״ג — בדיוק בטווח של היעד (${range}).` };
+  if (effective === 'cut') return c > hi
+    ? { tone: 'off', text: `המשקל זז ${s} ק״ג — לאט מהיעד (${range}). אם זה נמשך שבועיים, הבדיקה השבועית תציע להוריד קצת.` }
+    : { tone: 'off', text: `ירדת ${s} ק״ג — מהר מהיעד (${range}). ככה מאבדים גם שריר; אל תוריד עוד.` };
+  if (effective === 'bulk') return c < lo
+    ? { tone: 'off', text: `המשקל זז ${s} ק״ג — פחות מהיעד (${range}). כדי לגדול צריך עוד קצת אוכל.` }
+    : { tone: 'off', text: `עלית ${s} ק״ג — מהר מהיעד (${range}); חלק מזה שומן.` };
+  return { tone: 'off', text: `המשקל זז ${s} ק״ג — מחוץ לטווח השמירה (${range}).` };
 }

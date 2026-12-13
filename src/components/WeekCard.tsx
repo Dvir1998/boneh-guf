@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { db } from '../data/db';
 import { dayKey } from '../engine/nutrition';
-import { weekReport, weekStart } from '../engine/week';
+import { weekReport, weekStart, weightVerdict } from '../engine/week';
 import { DAYS_HE } from '../lib/reminders';
 import { targetsFor } from '../lib/nutri';
 import { useApp } from '../lib/store';
@@ -98,9 +98,47 @@ export function WeekReportCard() {
       {wNow !== null && (
         <p className="text-sm">⚖️ משקל ממוצע: <b className="ltr">{wNow.toFixed(1)}</b> ק״ג{wPrev !== null && <> · <span className="ltr">{wNow - wPrev >= 0 ? '+' : ''}{(wNow - wPrev).toFixed(2)}</span> מול השבוע הקודם</>}</p>
       )}
+      {(() => { const v = weightVerdict(wNow !== null && wPrev !== null ? wNow - wPrev : null, profile.goal ?? 'bulk', profile.weightKg, profile.age); return v && <p className={`text-sm ${v.tone === 'good' ? 'text-emerald-300' : 'text-amber-300'}`}>{v.tone === 'good' ? '✅' : '⚠️'} {v.text}</p>; })()}
       {r.plannedSoFar > 0 && <p className="text-sm">🎯 ימי אימון מתוכננים: <b className="ltr">{r.plannedDone}/{r.plannedSoFar}</b> עד היום</p>}
       {tips.map((x) => <p key={x} className="text-sm text-amber-300">• {x}</p>)}
       {!tips.length && r.workouts > 0 && <p className="text-sm text-emerald-300">שבוע טוב — ככה ממשיכים 💪</p>}
+    </section>
+  );
+}
+
+/**
+ * Once a week, on the home screen: how last week went — workouts vs plan, food averages vs target,
+ * weight change vs the goal. Shown from Sunday until dismissed; only if last week has something to tell.
+ */
+export function LastWeekCard() {
+  const { profile, setTab } = useApp();
+  const { r, wNow, wPrev } = useWeek(-1);
+  const key = `weekSeen:${r.start}`;
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  if (!profile || hidden) return null;
+  if (!r.workouts && !r.foodDays && wNow === null) return null;
+  const t = targetsFor(profile);
+  const v = weightVerdict(wNow !== null && wPrev !== null ? wNow - wPrev : null, profile.goal ?? 'bulk', profile.weightKg, profile.age);
+  const hide = () => { setHidden(true); try { localStorage.setItem(key, '1'); } catch { /* private mode */ } };
+  const pct = (a: number | null, b: number) => (a === null ? null : Math.round((a / b) * 100));
+  const pP = pct(r.avgProtein, t.p), pK = pct(r.avgKcal, t.kcal);
+  return (
+    <section className="card p-4 space-y-2.5" aria-label="סיכום השבוע שעבר">
+      <div className="flex items-center justify-between">
+        <div className="section-title !mb-0">🗓️ סיכום השבוע שעבר</div>
+        <button className="muted text-lg px-2" aria-label="סגור את הסיכום" onClick={hide}>✕</button>
+      </div>
+      <ul className="space-y-1.5 text-sm">
+        <li>💪 <b className="ltr">{r.workouts}</b> אימונים{r.plannedSoFar ? <> מתוך <span className="ltr">{r.plannedSoFar}</span> שתכננת</> : null} · <span className="ltr">{r.sets}</span> סטים{r.cardioMin ? <> · <span className="ltr">{r.cardioMin}</span> דק׳ אירובי</> : null}</li>
+        {r.foodDays > 0 ? (
+          <li>🍽️ בממוצע ביום: <b className="ltr">{r.avgKcal}</b> קק״ל (<span className="ltr">{pK}%</span> מהיעד) · חלבון <b className="ltr">{r.avgProtein}</b> ג׳ (<span className="ltr">{pP}%</span>)
+            <span className="muted"> · לפי <span className="ltr">{r.foodDays}</span> ימים שרשמת</span></li>
+        ) : <li className="muted">🍽️ לא נרשם אוכל בשבוע שעבר.</li>}
+        {v ? <li className={v.tone === 'good' ? 'text-emerald-300' : 'text-amber-300'}>⚖️ {v.text}</li>
+          : <li className="muted">⚖️ כדי לראות לאן המשקל זז — להישקל לפחות פעמיים בשבוע.</li>}
+        {pP !== null && pP < 85 && <li className="text-amber-300">👉 הדבר הראשון לשפר השבוע: חלבון — עוד <span className="ltr">{t.p - (r.avgProtein ?? 0)}</span> ג׳ ביום.</li>}
+      </ul>
+      <button className="text-sm underline text-amber-300 min-h-[40px]" onClick={() => setTab('progress')}>לדוח המלא</button>
     </section>
   );
 }
