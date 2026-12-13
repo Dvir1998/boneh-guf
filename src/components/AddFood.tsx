@@ -3,6 +3,7 @@ import { Camera, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAT_HE, FOOD_BY_ID, isLiquid, servings, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
+import { analyzeLabel, photoToJpeg } from '../lib/foodAI';
 import { IDEA_FOR } from '../content/meals';
 import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
@@ -99,12 +100,14 @@ function QuickAdd({ onAdd }: { onAdd: (name: string, m: { kcal: number; p: numbe
   );
 }
 
-function Scanner({ onCode }: { onCode: (code: string) => void }) {
+function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCode: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const [status, setStatus] = useState<'starting' | 'live' | 'reading'>('starting');
   const [manual, setManual] = useState('');
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setSlow(true), 7000); return () => clearTimeout(t); }, []);
   const cb = useRef(onCode);
   cb.current = onCode;
   const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
@@ -166,7 +169,9 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
           {status !== 'live' && <div className="absolute inset-0 grid place-items-center text-white text-sm" role="status">{status === 'reading' ? 'קורא את התמונה…' : 'פותח מצלמה…'}</div>}
         </div>
       )}
-      {!err && <p className="text-sm muted text-center">שים את הברקוד בתוך המסגרת, במרחק של כ־20 ס״מ</p>}
+      {!err && <p className="text-sm muted text-center">{slow
+        ? 'לא נקלט? בפחית ובבקבוק — סובב כך שהקווים של הברקוד יעמדו לאורך, לא מעוקלים. התרחק קצת ותן לו להתפקס.'
+        : 'שים את הברקוד בתוך המסגרת, במרחק של כ־20 ס״מ'}</p>}
       {err && <p className="text-sm text-amber-300" role="alert">{err}</p>}
       <button className="btn btn-ghost w-full" onClick={() => photo.current?.click()}><Camera size={18} /> לא נסרק? צלם תמונה של הברקוד</button>
       <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromPhoto(f); e.target.value = ''; }} />
@@ -174,19 +179,41 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
         <input className="field" dir="ltr" inputMode="numeric" placeholder="או הקלד את מספר הברקוד" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} aria-label="מספר ברקוד" />
         <button className="btn btn-ghost" disabled={manual.length < 8} onClick={() => onCode(manual)}>חפש</button>
       </div>
+      {slow && <button className="btn btn-ghost w-full" onClick={onNoCode}>📸 עזוב את הברקוד — צלם את המוצר ואמלא לבד</button>}
     </div>
   );
 }
 
-function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved: (f: FoodItem) => void }) {
+function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem>; onSaved: (f: FoodItem) => void; onSearch: () => void }) {
   const [name, setName] = useState(initial?.he ?? '');
   const [m, setM] = useState({ kcal: initial?.per100?.kcal || undefined, p: initial?.per100?.p || undefined, c: initial?.per100?.c || undefined, f: initial?.per100?.f || undefined } as Record<string, number | undefined>);
   const [unitName, setUnitName] = useState(initial?.unit?.he ?? '');
   const [unitG, setUnitG] = useState<number | undefined>(initial?.unit?.g);
+  const [cat, setCat] = useState<FoodCat>(initial?.cat ?? 'dishes');
+  const [barcode, setBarcode] = useState(initial?.barcode);
+  const [ai, setAi] = useState<{ busy?: boolean; msg?: string; err?: string }>({});
+  const cam = useRef<HTMLInputElement>(null);
+  const liquid = cat === 'drinks' || cat === 'alcohol';
   const ok = name.trim() && m.kcal !== undefined;
+  const fromLabel = async (file: File) => {
+    setAi({ busy: true });
+    try {
+      const { b64 } = await photoToJpeg(file, 1400); // a label needs sharper text than a plate
+      const r = await analyzeLabel(b64);
+      if (r.notProduct) { setAi({ err: 'לא ראיתי מוצר או טבלת ערכים בתמונה — צלם שוב, קרוב ובאור טוב.' }); return; }
+      if (r.name && !name.trim()) setName(r.name);
+      setM({ kcal: r.per100.kcal, p: r.per100.p, c: r.per100.c, f: r.per100.f });
+      if (r.liquid) setCat('drinks');
+      if (r.size > 0 && !unitG) { setUnitName(r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה'); setUnitG(r.size); }
+      if (r.barcode && !barcode) setBarcode(r.barcode);
+      setAi({ msg: r.source === 'label' ? '✓ הועתק מטבלת הערכים — תעיף מבט שהמספרים נכונים ושמור.'
+        : r.source === 'known' ? 'זיהיתי את המוצר ומילאתי את הערכים הרגילים שלו. לדיוק מלא — צלם גם את טבלת הערכים.'
+        : 'זו הערכה לפי סוג המוצר. לדיוק — צלם את טבלת הערכים בגב האריזה.' });
+    } catch (e) { setAi({ err: e instanceof Error ? e.message : 'הניתוח נכשל — אפשר למלא ידנית.' }); }
+  };
   const save = async () => {
     const food: FoodItem = {
-      id: initial?.id ?? `my-${uid()}`, he: name.trim(), cat: initial?.cat ?? 'dishes', src: initial?.src ?? 'custom', barcode: initial?.barcode,
+      id: initial?.id ?? `my-${uid()}`, he: name.trim(), cat, src: initial?.src ?? 'custom', barcode,
       per100: { kcal: m.kcal ?? 0, p: m.p ?? 0, c: m.c ?? 0, f: m.f ?? 0 },
       unit: unitName.trim() && unitG ? { he: unitName.trim(), g: unitG } : undefined,
     };
@@ -195,8 +222,19 @@ function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved
   };
   return (
     <div className="space-y-3">
-      <p className="text-sm muted">העתק מהתווית את הערכים <b>ל-100 גרם</b>. המזון יישמר אצלך לפעם הבאה.</p>
+      <button className="btn btn-primary w-full" disabled={ai.busy} onClick={() => cam.current?.click()}>
+        <Camera size={18} /> {ai.busy ? 'קורא את התווית…' : 'צלם את המוצר או טבלת הערכים — ואמלא לבד'}
+      </button>
+      <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromLabel(f); e.target.value = ''; }} />
+      {ai.msg && <p className="text-sm text-emerald-300" role="status">{ai.msg}</p>}
+      {ai.err && <p className="text-sm text-amber-300" role="alert">{ai.err}</p>}
+      <p className="text-sm muted">או העתק מהתווית את הערכים <b>ל-100 {liquid ? 'מ״ל' : 'גרם'}</b>. {barcode ? 'המוצר יישמר עם הברקוד — בסריקה הבאה הוא יזוהה מיד.' : 'המזון יישמר אצלך לפעם הבאה.'}</p>
       <label className="block"><span className="text-sm muted">שם המזון</span><input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className="flex gap-1.5" role="group" aria-label="סוג">
+        {([['dishes', '🍽️ אוכל'], ['snacks', '🍫 חטיף'], ['drinks', '🥤 שתייה'], ['alcohol', '🍺 אלכוהול']] as [FoodCat, string][]).map(([c, l]) => (
+          <button key={c} className={`chip !min-h-[34px] !py-1 !px-3 text-xs ${cat === c ? 'chip-on' : ''}`} aria-pressed={cat === c} onClick={() => setCat(c)}>{l}</button>
+        ))}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <NumField label="קלוריות" value={m.kcal} onChange={(v) => setM({ ...m, kcal: v })} />
         <NumField label="חלבון (ג׳)" step={0.1} value={m.p} onChange={(v) => setM({ ...m, p: v })} />
@@ -204,10 +242,11 @@ function CustomFood({ initial, onSaved }: { initial?: Partial<FoodItem>; onSaved
         <NumField label="שומן (ג׳)" step={0.1} value={m.f} onChange={(v) => setM({ ...m, f: v })} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block"><span className="text-sm muted">יחידה (לא חובה)</span><input className="field mt-1" placeholder="למשל: חטיף" value={unitName} onChange={(e) => setUnitName(e.target.value)} /></label>
-        <NumField label="משקל היחידה" suffix="ג׳" value={unitG} onChange={setUnitG} />
+        <label className="block"><span className="text-sm muted">יחידה (לא חובה)</span><input className="field mt-1" placeholder={liquid ? 'למשל: פחית' : 'למשל: חטיף'} value={unitName} onChange={(e) => setUnitName(e.target.value)} /></label>
+        <NumField label={liquid ? 'כמה מ״ל ביחידה' : 'משקל היחידה'} suffix={liquid ? 'מ״ל' : 'ג׳'} value={unitG} onChange={setUnitG} />
       </div>
       <button className="btn btn-primary w-full" disabled={!ok} onClick={save}>שמור והמשך</button>
+      <button className="btn btn-ghost w-full" onClick={onSearch}>🔎 או חפש לפי שם במאגר</button>
     </div>
   );
 }
@@ -256,8 +295,8 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     setBusy('מחפש את המוצר…');
     try {
       const r = await lookupBarcode(code);
-      if (!r) { setDraft({ barcode: code, src: 'custom' }); setMode('custom'); setBusy('המוצר לא נמצא במאגר — הוסף אותו מהתווית (פעם אחת, ואז הוא שמור).'); return; }
-      if (!r.complete) { setDraft(r.food); setMode('custom'); setBusy('חסרים נתונים על המוצר — השלם מהתווית ושמור.'); return; }
+      if (!r) { setDraft({ barcode: code, src: 'custom' }); setMode('custom'); setBusy('הברקוד נקרא ✓ אבל המוצר עוד לא במאגר הברקודים. צלם אותו (או את טבלת הערכים) ואמלא את הערכים לבד — מהפעם הבאה הסריקה תזהה אותו.'); return; }
+      if (!r.complete) { setDraft(r.food); setMode('custom'); setBusy('חסרים נתונים על המוצר — צלם את טבלת הערכים ואשלים לבד.'); return; }
       await db.myFoods.put(r.food);
       setBusy('');
       setPicked(r.food);
@@ -376,8 +415,8 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
           )}
 
           {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
-          {mode === 'scan' && <Scanner onCode={onCode} />}
-          {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} onSaved={(f) => { setBusy(''); setPicked(f); }} />}
+          {mode === 'scan' && <Scanner onCode={onCode} onNoCode={() => { setDraft({}); setBusy(''); setMode('custom'); }} />}
+          {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} onSaved={(f) => { setBusy(''); setPicked(f); }} onSearch={() => { setBusy(''); setMode('search'); }} />}
           {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && mode !== 'ideas' && (
             <button className="btn btn-ghost w-full" onClick={() => setMode('scan')}><Camera size={18} /> סרוק ברקוד של מוצר</button>
           )}

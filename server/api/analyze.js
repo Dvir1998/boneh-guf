@@ -48,6 +48,24 @@ const SCHEMA = {
   required: ['not_food', 'dish_he', 'items', 'questions', 'note_he'],
 };
 
+const LABEL_PROMPT = `You read photos of packaged foods and drinks for an Israeli fitness app (labels are usually in Hebrew).
+Return JSON only, in the given schema.
+1. If the photo shows no packaged product and no nutrition table, set not_product=true.
+2. If a nutrition table is visible, copy the values PER 100 g or PER 100 ml exactly as printed (Hebrew: "ב-100 גרם" / "ב-100 מ״ל"; אנרגיה (קלוריות) = kcal, חלבונים = protein, פחמימות = carbs, שומנים = fat). If the table only shows per serving, convert to per 100. Set source="label".
+3. If no table is visible but you recognise the exact product (brand + flavour), give its usual label values per 100 and set source="known". Otherwise give the typical values for that kind of product and set source="guess".
+4. name_he: the product name as a shopper would say it, brand first (e.g. "שוופס מוגז עדין אפרסק", "במבה אסם"). Max 40 characters.
+5. liquid=true for drinks. package_size: the net quantity in g or ml printed on the pack (e.g. 330 for a can), or 0 if not visible. barcode: the digits under the barcode if readable, else empty.`;
+
+const LABEL_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    not_product: { type: 'BOOLEAN' }, name_he: { type: 'STRING' },
+    source: { type: 'STRING', enum: ['label', 'known', 'guess'] }, liquid: { type: 'BOOLEAN' },
+    kcal: NUM, protein: NUM, carbs: NUM, fat: NUM, package_size: NUM, barcode: { type: 'STRING' },
+  },
+  required: ['not_product', 'name_he', 'source', 'liquid', 'kcal', 'protein', 'carbs', 'fat', 'package_size', 'barcode'],
+};
+
 const num = (v, max) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n * 10) / 10)) : 0; };
 const str = (v, max = 80) => (typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, max) : '');
 
@@ -69,13 +87,25 @@ export function clean(r) {
   return { notFood: !!r?.not_food, dish: str(r?.dish_he, 60), items, questions, note: str(r?.note_he, 160) };
 }
 
-async function callGemini(model, image, mime, hint) {
-  const parts = [{ text: PROMPT + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
+/** A label read: per-100 values, clamped to what food can physically be (fat ≤ 100 g per 100 g, energy ≤ 900 kcal). */
+export function cleanLabel(r) {
+  const code = String(r?.barcode ?? '').replace(/\D/g, '');
+  return {
+    notProduct: !!r?.not_product, name: str(r?.name_he, 40),
+    source: ['label', 'known', 'guess'].includes(r?.source) ? r.source : 'guess', liquid: !!r?.liquid,
+    per100: { kcal: num(r?.kcal, 900), p: num(r?.protein, 100), c: num(r?.carbs, 100), f: num(r?.fat, 100) },
+    size: num(r?.package_size, 5000), barcode: code.length >= 8 && code.length <= 14 ? code : '',
+  };
+}
+
+async function callGemini(model, image, mime, hint, kind = 'plate') {
+  const label = kind === 'label';
+  const parts = [{ text: (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
-    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
+    generationConfig: { responseMimeType: 'application/json', responseSchema: label ? LABEL_SCHEMA : SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
@@ -107,7 +137,8 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   if (limited(ip)) return res.status(429).json({ error: 'rate' });
 
-  const { image, mime = 'image/jpeg', hint = '' } = req.body || {};
+  const { image, mime = 'image/jpeg', hint = '', kind = 'plate' } = req.body || {};
+  const label = kind === 'label';
   if (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200))) return res.status(400).json({ error: 'image' });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
 
@@ -115,14 +146,14 @@ export default async function handler(req, res) {
   let last = { error: 'no_model' };
   for (const model of MODELS) {
     try {
-      const r = await callGemini(model, image, mime, str(hint, 200));
+      const r = await callGemini(model, image, mime, str(hint, 200), label ? 'label' : 'plate');
       if (r.retry) continue;
       if (r.error) {
         last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason };
         if ([429, 500, 503, 504].includes(r.error)) continue;
         return res.status(r.error === 429 ? 429 : 502).json(last);
       }
-      return res.status(200).json({ ...clean(r.data), model });
+      return res.status(200).json({ ...(label ? cleanLabel(r.data) : clean(r.data)), model });
     } catch (e) {
       last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' };
     }

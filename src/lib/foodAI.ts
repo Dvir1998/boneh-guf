@@ -61,16 +61,33 @@ const ERR: Record<string, string> = {
   image: 'התמונה לא תקינה — נסה לצלם שוב.',
 };
 
-export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult> {
+async function callAI(b64: string, hint: string, kind: 'plate' | 'label') {
   if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} צילומים היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
   let res: Response;
   try {
-    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200) }), signal: AbortSignal.timeout(75_000) });
+    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200), kind }), signal: AbortSignal.timeout(75_000) });
   } catch { throw new Error('לא הצלחתי להגיע לשרת הניתוח — בדוק חיבור ונסה שוב.'); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(ERR[j.error] ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
   await setMeta('aiUses', { day: new Date().toDateString(), n: (await usesToday()) + 1 });
+  return j;
+}
+
+export interface LabelResult { notProduct: boolean; name: string; source: 'label' | 'known' | 'guess'; liquid: boolean; per100: Macros; size: number; barcode: string }
+
+/** Photo of a package or its nutrition table → per-100 values, so a product the barcode database lacks is added in one photo. */
+export async function analyzeLabel(b64: string): Promise<LabelResult> {
+  const j = await callAI(b64, '', 'label');
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return {
+    notProduct: !!j.notProduct, name: String(j.name ?? ''), source: j.source === 'label' || j.source === 'known' ? j.source : 'guess', liquid: !!j.liquid,
+    per100: { kcal: n(j.per100?.kcal), p: n(j.per100?.p), c: n(j.per100?.c), f: n(j.per100?.f) }, size: n(j.size), barcode: String(j.barcode ?? ''),
+  };
+}
+
+export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult> {
+  const j = await callAI(b64, hint, 'plate');
   return { notFood: !!j.notFood, dish: j.dish ?? '', items: j.items ?? [], questions: j.questions ?? [], note: j.note ?? '' };
 }
 

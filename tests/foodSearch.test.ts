@@ -23,7 +23,7 @@ describe('finding food the way people type', () => {
     expect(top('הפוך')).toContain('cappuccino');
     expect(top('קוקה קולה')[0]).toBe('cola');
     expect(top('אמריקנו')).toContain('blackCoffee');
-    expect(top('רד בול')).toContain('energyDrink');
+    expect(top('רד בול')).toContain('redBull');
   });
   it('"בירה" lists the beers, brands without the word too', () => {
     const r = searchFoods(FOODS, 'בירה');
@@ -50,5 +50,18 @@ describe('ranking', () => {
   it('the everyday beer first, and no typo guesses when real matches exist', () => {
     expect(top('בירה', 1)[0]).toBe('beerGoldstar');
     expect(searchFoods(FOODS, 'קוקה קולה').map((x) => x.id)).not.toContain('kubbeSoup');
+  });
+});
+
+describe('Israeli soft drinks', () => {
+  it('finds the brands people actually buy', () => {
+    expect(top('שוופס פירות מוגז עדין', 1)[0]).toBe('schweppesLight');
+    expect(top('שוופס', 6)).toEqual(expect.arrayContaining(['schweppesLight', 'schweppesLemonade', 'schweppesTonic']));
+    expect(top('פאנטה', 1)[0]).toBe('fanta');
+    expect(top('ספרייט', 1)[0]).toBe('sprite');
+    expect(top('פיוז טי', 1)[0]).toBe('fuzeTea');
+    expect(top('פריגת', 3)).toContain('prigatGrape');
+    expect(top('רד בול', 1)[0]).toBe('redBull');
+    expect(top('נביעות', 1)[0]).toBe('neviotFlavored');
   });
 });
