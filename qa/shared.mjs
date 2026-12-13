@@ -14,6 +14,6 @@ await page.getByRole('navigation').getByRole('button', { name: 'תזונה' }).c
 await click('הוסף לערב'); await page.getByRole('button', { name: '📷 ברקוד' }).click(); await page.waitForTimeout(300);
 const t0 = Date.now();
 await page.getByLabel('מספר ברקוד').fill('7290000066318'); await page.getByRole('button', { name: 'חפש', exact: true }).click();
-await page.getByRole('group', { name: 'איך למדוד' }).waitFor({ timeout: 15000 });
+page.on('response', (r) => { if (r.url().includes('/api/products')) console.log('RESP', r.status(), r.url()); }); await page.waitForTimeout(8000); await page.screenshot({ path: 'shots/shared.png' }); console.log('STATUS', await page.getByRole('status').allInnerTexts()); await page.getByRole('group', { name: 'איך למדוד' }).waitFor({ timeout: 3000 });
 console.log(JSON.stringify({ ms: Date.now() - t0, name: await page.locator('.text-xl.font-extrabold').first().innerText(), servings: await page.getByRole('group', { name: 'איך למדוד' }).getByRole('button').allInnerTexts(), errors }));
 await browser.close();

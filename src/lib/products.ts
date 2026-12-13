@@ -19,7 +19,7 @@ export function fromShared(s: Shared): FoodItem {
 
 export async function sharedLookup(code: string): Promise<FoodItem | null> {
   try {
-    const r = await fetch(`${PRODUCTS_URL}?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(`${PRODUCTS_URL}?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(9000) }); // a cold server start can take a few seconds
     if (!r.ok) return null;
     return fromShared(await r.json());
   } catch { return null; }
