@@ -16,6 +16,7 @@ import { ReminderSettings } from '../components/ReminderSettings';
 import { Credits } from '../components/Credits';
 import { Avatar, AvatarPicker } from '../components/Avatar';
 import { BodyFields, EnergyExplain, GoalFields } from '../components/GoalFields';
+import { CloudBackupCard, RestoreWithCode } from '../components/CloudBackup';
 import { GYM_EQUIP, HOME_EQUIP } from './Onboarding';
 import { GYMS, GYM_PHOTOS, MACHINES } from '../content/gyms';
 import type { MachineId } from '../content/types';
@@ -162,7 +163,8 @@ export function Settings() {
 
       <section className={`card p-4 space-y-3 ${stale ? '!border-amber-400 border-2' : ''}`}>
         <div className="section-title">💾 גיבוי</div>
-        <p className="text-sm muted">כל הנתונים נשמרים רק בטלפון. גבה פעם בשבוע כדי לא לאבד היסטוריה.
+        <CloudBackupCard />
+        <p className="text-sm muted">ואפשר גם קובץ גיבוי ידני.
           {lastBackup ? <> גיבוי אחרון: <b>{fmtDate(lastBackup)}</b>.</> : <> עוד לא גיבית.</>}</p>
         {canShareFile() && <button className="btn btn-primary w-full" onClick={() => doExport(true)}><Share2 size={18} /> שלח גיבוי לדרייב / וואטסאפ</button>}
         <div className="flex gap-2">
@@ -180,8 +182,10 @@ export function Settings() {
             <li>במסך הפתיחה לחץ <b>"עוברים מטלפון אחר?"</b> ובחר את הקובץ. הכל חוזר: אימונים, תזונה, תמונות, משקולות, פלייליסט ועיצוב.</li>
           </ol>
           <p className="text-xs muted mt-2">באייפון חשוב לשחזר רק אחרי שפתחת מהאייקון — הנתונים בספארי ובאייקון נפרדים.</p>
+          <p className="font-bold mt-3">יש לך קוד גיבוי מהענן? שחזר ישר מכאן:</p>
+          <RestoreWithCode onRestored={() => location.reload()} />
         </details>
-        <p className="text-xs muted">{persisted ? '🔒 הדפדפן סימן את הנתונים כקבועים ולא ימחק אותם לבד כשחסר מקום.' : 'טיפ: התקנת האפליקציה למסך הבית מגינה על הנתונים ממחיקה אוטומטית של הדפדפן.'} גיבוי ענן אוטומטי לגמרי דורש חשבון ושרת — אין כאן, ולכן הגיבוי בלחיצה.</p>
+        <p className="text-xs muted">{persisted ? '🔒 הדפדפן סימן את הנתונים כקבועים ולא ימחק אותם לבד כשחסר מקום.' : 'טיפ: התקנת האפליקציה למסך הבית מגינה על הנתונים ממחיקה אוטומטית של הדפדפן.'}</p>
       </section>
 
       <IosInstallCard compact />

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { isIOS, isStandalone, restoreBackup } from '../lib/backupFile';
+import { RestoreWithCode } from './CloudBackup';
 
 /** iPhone has no install prompt, so we teach the two taps, and the one trap: Safari and the icon keep separate data. */
 export function IosInstallCard({ compact = false }: { compact?: boolean }) {
@@ -37,6 +38,11 @@ export function RestoreFromOldPhone({ onRestored }: { onRestored: () => Promise<
       {open && (
         <div className="mt-2 space-y-2 text-sm fade-in">
           <IosInstallCard />
+          <div className="rounded-2xl p-3 well space-y-2">
+            <b>☁️ יש לי קוד גיבוי (גיבוי אוטומטי בענן)</b>
+            <RestoreWithCode onRestored={onRestored} />
+          </div>
+          <b className="block pt-1">📁 או מקובץ גיבוי:</b>
           <ol className="list-decimal pr-5 space-y-1 muted">
             <li>בטלפון הישן: הגדרות ← <b>"שלח גיבוי"</b> ← שלח לעצמך בוואטסאפ, במייל או לדרייב.</li>
             <li>כאן: שמור את הקובץ בטלפון (באייפון: פתח את הקובץ ← שיתוף ← <b>"שמירה בקבצים"</b>).</li>

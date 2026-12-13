@@ -22,6 +22,7 @@ import './index.css';
 import { initAnalytics } from './lib/analytics';
 import { registerSW } from 'virtual:pwa-register';
 import { updateIfStale } from './lib/update';
+import { autoBackup } from './lib/cloudBackup';
 
 initAnalytics();
 
@@ -37,6 +38,9 @@ registerSW({
 
 // belt and braces for phones stuck on an old copy
 if (navigator.onLine) setTimeout(() => { void updateIfStale(); }, 1500);
+// the daily encrypted cloud backup (if turned on) — quietly, a few seconds after opening and whenever the app comes back
+setTimeout(() => { void autoBackup(); }, 6000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { void autoBackup(); }, 3000); });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
