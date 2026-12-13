@@ -312,7 +312,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
       setBusy(`מצאתי: ${off.food.he}. משלים את הערכים…`);
       try {
         const r = await analyzeByName(off.food.he, code);
-        if (!r.notProduct && r.per100.kcal > 0) {
+        if (!r.notProduct && (r.per100.kcal > 0 || r.liquid)) { // zero-calorie drinks are real answers
           toCustom({ ...off.food, he: r.name || off.food.he, cat: r.liquid ? 'drinks' : off.food.cat, src: 'custom', per100: r.per100,
             unit: off.food.unit ?? (r.size > 0 ? { he: r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: r.size } : undefined) },
           r.source === 'known' ? `זיהיתי: ${r.name || off.food.he}. מילאתי את הערכים הרגילים שלו — אם יש לך את האריזה, צילום של טבלת הערכים יהיה מדויק עוד יותר.`
