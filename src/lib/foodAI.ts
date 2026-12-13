@@ -61,7 +61,7 @@ const ERR: Record<string, string> = {
   image: 'התמונה לא תקינה — נסה לצלם שוב.',
 };
 
-async function callAI(b64: string, hint: string, kind: 'plate' | 'label') {
+async function callAI(b64: string, hint: string, kind: 'plate' | 'label' | 'name') {
   if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} צילומים היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
   let res: Response;
@@ -78,7 +78,16 @@ export interface LabelResult { notProduct: boolean; name: string; source: 'label
 
 /** Photo of a package or its nutrition table → per-100 values, so a product the barcode database lacks is added in one photo. */
 export async function analyzeLabel(b64: string): Promise<LabelResult> {
-  const j = await callAI(b64, '', 'label');
+  return toLabel(await callAI(b64, '', 'label'));
+}
+
+/** A product we only know by name (e.g. from Open Food Facts without values) → its usual label values. */
+export async function analyzeByName(name: string, code: string): Promise<LabelResult> {
+  return toLabel(await callAI('', `${name} (barcode ${code})`, 'name'));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toLabel(j: any): LabelResult {
   const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   return {
     notProduct: !!j.notProduct, name: String(j.name ?? ''), source: j.source === 'label' || j.source === 'known' ? j.source : 'guess', liquid: !!j.liquid,

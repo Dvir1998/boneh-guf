@@ -56,6 +56,10 @@ Return JSON only, in the given schema.
 4. name_he: the product name as a shopper would say it, brand first (e.g. "שוופס מוגז עדין אפרסק", "במבה אסם"). Max 40 characters.
 5. liquid=true for drinks. package_size: the net quantity in g or ml printed on the pack (e.g. 330 for a can), or 0 if not visible. barcode: the digits under the barcode if readable, else empty.`;
 
+const NAME_PROMPT = `You know the packaged foods and drinks sold in Israel. Given a product name (Hebrew or English, maybe with brand and size) and its barcode, return the values printed on its label PER 100 g or PER 100 ml, in the given schema.
+If you know this exact product, set source="known". If you only know the kind of product, give typical values for it and set source="guess". Never invent precision you don't have.
+name_he: a clean Hebrew product name, brand first, max 40 characters. liquid=true for drinks. package_size from the name if present, else 0. barcode: repeat the given barcode. not_product=true only if the name is clearly not food or drink.`;
+
 const LABEL_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -99,8 +103,10 @@ export function cleanLabel(r) {
 }
 
 async function callGemini(model, image, mime, hint, kind = 'plate') {
-  const label = kind === 'label';
-  const parts = [{ text: (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
+  const label = kind === 'label' || kind === 'name';
+  const parts = kind === 'name'
+    ? [{ text: `${NAME_PROMPT}\nProduct: ${hint}` }]
+    : [{ text: (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
@@ -138,15 +144,17 @@ export default async function handler(req, res) {
   if (limited(ip)) return res.status(429).json({ error: 'rate' });
 
   const { image, mime = 'image/jpeg', hint = '', kind = 'plate' } = req.body || {};
-  const label = kind === 'label';
-  if (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200))) return res.status(400).json({ error: 'image' });
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
+  const byName = kind === 'name';
+  const label = kind === 'label' || byName;
+  if (byName ? (typeof hint !== 'string' || hint.trim().length < 2) : false) return res.status(400).json({ error: 'name' });
+  if (!byName && (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200)))) return res.status(400).json({ error: 'image' });
+  if (!byName && !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
 
   // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
   let last = { error: 'no_model' };
   for (const model of MODELS) {
     try {
-      const r = await callGemini(model, image, mime, str(hint, 200), label ? 'label' : 'plate');
+      const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.retry) continue;
       if (r.error) {
         last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason };

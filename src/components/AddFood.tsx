@@ -3,13 +3,14 @@ import { Camera, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAT_HE, FOOD_BY_ID, isLiquid, servings, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
-import { analyzeLabel, photoToJpeg } from '../lib/foodAI';
+import { analyzeByName, analyzeLabel, photoToJpeg } from '../lib/foodAI';
+import { shareProduct, sharedLookup, type ShareSource } from '../lib/products';
 import { IDEA_FOR } from '../content/meals';
 import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
 import { portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
-import { lookupBarcode } from '../lib/off';
+import { hasRealName, lookupBarcode } from '../lib/off';
 import { getDetector, readFromPhoto, validFoodCode } from '../lib/barcode';
 import { uid } from '../lib/store';
 import { Chips, NumField, Sheet } from './ui';
@@ -184,7 +185,7 @@ function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCod
   );
 }
 
-function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem>; onSaved: (f: FoodItem) => void; onSearch: () => void }) {
+function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: Partial<FoodItem>; initialSource?: ShareSource; onSaved: (f: FoodItem) => void; onSearch: () => void }) {
   const [name, setName] = useState(initial?.he ?? '');
   const [m, setM] = useState({ kcal: initial?.per100?.kcal || undefined, p: initial?.per100?.p || undefined, c: initial?.per100?.c || undefined, f: initial?.per100?.f || undefined } as Record<string, number | undefined>);
   const [unitName, setUnitName] = useState(initial?.unit?.he ?? '');
@@ -192,6 +193,7 @@ function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem
   const [cat, setCat] = useState<FoodCat>(initial?.cat ?? 'dishes');
   const [barcode, setBarcode] = useState(initial?.barcode);
   const [ai, setAi] = useState<{ busy?: boolean; msg?: string; err?: string }>({});
+  const [source, setSource] = useState<ShareSource>(initialSource ?? 'manual');
   const cam = useRef<HTMLInputElement>(null);
   const liquid = cat === 'drinks' || cat === 'alcohol';
   const ok = name.trim() && m.kcal !== undefined;
@@ -206,6 +208,7 @@ function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem
       if (r.liquid) setCat('drinks');
       if (r.size > 0 && !unitG) { setUnitName(r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה'); setUnitG(r.size); }
       if (r.barcode && !barcode) setBarcode(r.barcode);
+      setSource(r.source);
       setAi({ msg: r.source === 'label' ? '✓ הועתק מטבלת הערכים — תעיף מבט שהמספרים נכונים ושמור.'
         : r.source === 'known' ? 'זיהיתי את המוצר ומילאתי את הערכים הרגילים שלו. לדיוק מלא — צלם גם את טבלת הערכים.'
         : 'זו הערכה לפי סוג המוצר. לדיוק — צלם את טבלת הערכים בגב האריזה.' });
@@ -218,6 +221,7 @@ function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem
       unit: unitName.trim() && unitG ? { he: unitName.trim(), g: unitG } : undefined,
     };
     await db.myFoods.put(food);
+    if (food.barcode) void shareProduct(food, source);
     onSaved(food);
   };
   return (
@@ -228,7 +232,7 @@ function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromLabel(f); e.target.value = ''; }} />
       {ai.msg && <p className="text-sm text-emerald-300" role="status">{ai.msg}</p>}
       {ai.err && <p className="text-sm text-amber-300" role="alert">{ai.err}</p>}
-      <p className="text-sm muted">או העתק מהתווית את הערכים <b>ל-100 {liquid ? 'מ״ל' : 'גרם'}</b>. {barcode ? 'המוצר יישמר עם הברקוד — בסריקה הבאה הוא יזוהה מיד.' : 'המזון יישמר אצלך לפעם הבאה.'}</p>
+      <p className="text-sm muted">או העתק מהתווית את הערכים <b>ל-100 {liquid ? 'מ״ל' : 'גרם'}</b>. {barcode ? 'המוצר יישמר עם הברקוד ויזוהה מיד בסריקה הבאה. הוא נכנס גם למאגר המשותף — רק שם המוצר והערכים, בלי שום פרט עליך — כדי שגם אחרים יזהו אותו.' : 'המזון יישמר אצלך לפעם הבאה.'}</p>
       <label className="block"><span className="text-sm muted">שם המזון</span><input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="flex gap-1.5" role="group" aria-label="סוג">
         {([['dishes', '🍽️ אוכל'], ['snacks', '🍫 חטיף'], ['drinks', '🥤 שתייה'], ['alcohol', '🍺 אלכוהול']] as [FoodCat, string][]).map(([c, l]) => (
@@ -236,10 +240,10 @@ function CustomFood({ initial, onSaved, onSearch }: { initial?: Partial<FoodItem
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <NumField label="קלוריות" value={m.kcal} onChange={(v) => setM({ ...m, kcal: v })} />
-        <NumField label="חלבון (ג׳)" step={0.1} value={m.p} onChange={(v) => setM({ ...m, p: v })} />
-        <NumField label="פחמימות (ג׳)" step={0.1} value={m.c} onChange={(v) => setM({ ...m, c: v })} />
-        <NumField label="שומן (ג׳)" step={0.1} value={m.f} onChange={(v) => setM({ ...m, f: v })} />
+        <NumField label="קלוריות" value={m.kcal} onChange={(v) => { setM({ ...m, kcal: v }); setSource('manual'); }} />
+        <NumField label="חלבון (ג׳)" step={0.1} value={m.p} onChange={(v) => { setM({ ...m, p: v }); setSource('manual'); }} />
+        <NumField label="פחמימות (ג׳)" step={0.1} value={m.c} onChange={(v) => { setM({ ...m, c: v }); setSource('manual'); }} />
+        <NumField label="שומן (ג׳)" step={0.1} value={m.f} onChange={(v) => { setM({ ...m, f: v }); setSource('manual'); }} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="text-sm muted">יחידה (לא חובה)</span><input className="field mt-1" placeholder={liquid ? 'למשל: פחית' : 'למשל: חטיף'} value={unitName} onChange={(e) => setUnitName(e.target.value)} /></label>
@@ -289,20 +293,37 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     setPicked(null); setQ(''); setAdded(`${food.he} נוסף ✓ — מה עוד?`);
   };
 
+  const [draftSrc, setDraftSrc] = useState<ShareSource | undefined>();
+  const toCustom = (d: Partial<FoodItem>, msg: string, src?: ShareSource) => { setDraft(d); setDraftSrc(src); setMode('custom'); setBusy(msg); };
   const onCode = async (code: string) => {
     const mine = await db.myFoods.where('barcode').equals(code).first();
     if (mine) { setPicked(mine); return; }
     setBusy('מחפש את המוצר…');
-    try {
-      const r = await lookupBarcode(code);
-      if (!r) { setDraft({ barcode: code, src: 'custom' }); setMode('custom'); setBusy('הברקוד נקרא ✓ אבל המוצר עוד לא במאגר הברקודים. צלם אותו (או את טבלת הערכים) ואמלא את הערכים לבד — מהפעם הבאה הסריקה תזהה אותו.'); return; }
-      if (!r.complete) { setDraft(r.food); setMode('custom'); setBusy('חסרים נתונים על המוצר — צלם את טבלת הערכים ואשלים לבד.'); return; }
-      await db.myFoods.put(r.food);
-      setBusy('');
-      setPicked(r.food);
-    } catch {
-      setDraft({ barcode: code, src: 'custom' }); setMode('custom'); setBusy('אין חיבור לאינטרנט — אפשר להוסיף ידנית מהתווית.');
+    if (!navigator.onLine) { toCustom({ barcode: code, src: 'custom' }, 'אין חיבור לאינטרנט — אפשר להוסיף ידנית מהתווית.'); return; }
+    // 1. the shared database — products other people already taught
+    const shared = await sharedLookup(code);
+    if (shared) { await db.myFoods.put(shared); setBusy(''); setPicked(shared); return; }
+    // 2. Open Food Facts
+    let off: Awaited<ReturnType<typeof lookupBarcode>> = null;
+    try { off = await lookupBarcode(code); } catch { /* offline or slow — fall through */ }
+    if (off?.complete) { await db.myFoods.put(off.food); setBusy(''); setPicked(off.food); return; }
+    // 3. known by name but without values → ask the AI for this product's usual label values
+    if (off && hasRealName(off.food)) {
+      setBusy(`מצאתי: ${off.food.he}. משלים את הערכים…`);
+      try {
+        const r = await analyzeByName(off.food.he, code);
+        if (!r.notProduct && r.per100.kcal > 0) {
+          toCustom({ ...off.food, he: r.name || off.food.he, cat: r.liquid ? 'drinks' : off.food.cat, src: 'custom', per100: r.per100,
+            unit: off.food.unit ?? (r.size > 0 ? { he: r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: r.size } : undefined) },
+          r.source === 'known' ? `זיהיתי: ${r.name || off.food.he}. מילאתי את הערכים הרגילים שלו — אם יש לך את האריזה, צילום של טבלת הערכים יהיה מדויק עוד יותר.`
+            : `מצאתי: ${off.food.he}, אבל בלי ערכים — מילאתי הערכה לפי סוג המוצר. עדיף לצלם את טבלת הערכים.`, r.source);
+          return;
+        }
+      } catch { /* AI unavailable — continue to the photo */ }
+      toCustom({ ...off.food, src: 'custom' }, `מצאתי: ${off.food.he}, אבל בלי ערכים תזונתיים. צלם את טבלת הערכים ואמלא לבד.`);
+      return;
     }
+    toCustom({ barcode: code, src: 'custom' }, 'הברקוד נקרא ✓ אבל המוצר עוד לא מוכר. צלם אותו (או את טבלת הערכים) ואמלא לבד — ומעכשיו הוא יזוהה בסריקה, גם אצל אחרים.');
   };
 
   const title = `הוסף ל${MEALS.find((m) => m.id === meal)?.he}`;
@@ -416,7 +437,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
           {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
           {mode === 'scan' && <Scanner onCode={onCode} onNoCode={() => { setDraft({}); setBusy(''); setMode('custom'); }} />}
-          {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} onSaved={(f) => { setBusy(''); setPicked(f); }} onSearch={() => { setBusy(''); setMode('search'); }} />}
+          {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} initialSource={draftSrc} onSaved={(f) => { setBusy(''); setPicked(f); }} onSearch={() => { setBusy(''); setMode('search'); }} />}
           {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && mode !== 'ideas' && (
             <button className="btn btn-ghost w-full" onClick={() => setMode('scan')}><Camera size={18} /> סרוק ברקוד של מוצר</button>
           )}

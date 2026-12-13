@@ -19,7 +19,7 @@ export interface FoodItem {
   /** Other names people type for it ("הפוך" for cappuccino). */
   aliases?: string[];
   /** usda = USDA FoodData Central typical values; label = typical Israeli label; custom/off = user / Open Food Facts. */
-  src: 'usda' | 'label' | 'custom' | 'off';
+  src: 'usda' | 'label' | 'custom' | 'off' | 'community';
   barcode?: string;
 }
 

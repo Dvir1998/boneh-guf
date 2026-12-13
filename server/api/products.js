@@ -1,0 +1,78 @@
+// סט נעים — shared barcode database. One product a scanner didn't know is taught once (from a label photo or by hand)
+// and every phone recognises it from then on. Stored as public JSON blobs p/<barcode>.json: product name and
+// per-100 values only — nothing about who added it. Optionally also sent to Open Food Facts (label reads only).
+import { head, put, BlobNotFoundError } from '@vercel/blob';
+import { RANK, cleanProduct, validCode } from '../lib/product.js';
+
+const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
+const READY = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const hits = new Map();
+function limited(ip, max = 60) {
+  const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 3600_000);
+  if (list.length >= max) { hits.set(ip, list); return true; }
+  list.push(now); hits.set(ip, list); if (hits.size > 5000) hits.clear();
+  return false;
+}
+
+async function read(code) {
+  try {
+    const meta = await head(`p/${code}.json`);
+    const r = await fetch(`${meta.url}?v=${encodeURIComponent(meta.etag)}`, { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch (e) {
+    if (e instanceof BlobNotFoundError) return null;
+    throw e;
+  }
+}
+
+/** Open Food Facts write API — only for values copied from a real label, and only when OFF lacks them. */
+async function sendToOff(p) {
+  const user = process.env.OFF_USER, pass = process.env.OFF_PASS;
+  if (!user || !pass || p.source !== 'label') return 'skipped';
+  const ua = 'SetNaim/1.0 (https://dvir1998.github.io/boneh-guf/)';
+  try {
+    const cur = await fetch(`https://world.openfoodfacts.org/api/v2/product/${p.code}.json?fields=nutriments`, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => ({}));
+    if (cur?.product?.nutriments?.['energy-kcal_100g'] !== undefined) return 'exists';
+    const form = new URLSearchParams({
+      code: p.code, user_id: user, password: pass, lc: 'he', product_name_he: p.name, nutrition_data_per: '100g',
+      'nutriment_energy-kcal': String(p.per100.kcal), 'nutriment_energy-kcal_unit': 'kcal',
+      nutriment_proteins: String(p.per100.p), nutriment_carbohydrates: String(p.per100.c), nutriment_fat: String(p.per100.f),
+      countries: 'Israel', comment: 'Values read from the package label in the Set Naim app',
+      ...(p.size ? { quantity: `${p.size} ${p.cat === 'drinks' || p.cat === 'alcohol' ? 'ml' : 'g'}` } : {}),
+    });
+    const r = await fetch('https://world.openfoodfacts.org/cgi/product_jqm2.pl', { method: 'POST', headers: { 'User-Agent': ua, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form, signal: AbortSignal.timeout(10000) });
+    return r.ok ? 'sent' : `off_${r.status}`;
+  } catch { return 'off_error'; }
+}
+
+export default async function handler(req, res) {
+  const origin = req.headers.origin || '';
+  if (ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.status(ORIGINS.has(origin) ? 204 : 403).end();
+  if (!READY()) return res.status(503).json({ error: 'not_configured' });
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+
+  if (req.method === 'GET') {
+    const code = String(req.query?.code ?? '');
+    if (!validCode(code)) return res.status(400).json({ error: 'code' });
+    if (limited(`g${ip}`, 600)) return res.status(429).json({ error: 'rate' });
+    const p = await read(code).catch(() => undefined);
+    if (p === undefined) return res.status(502).json({ error: 'store' });
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return p ? res.status(200).json(p) : res.status(404).json({ error: 'not_found' });
+  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
+  if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
+  if (limited(`p${ip}`, 60)) return res.status(429).json({ error: 'rate' });
+  const { product, error } = cleanProduct(req.body || {});
+  if (error) return res.status(400).json({ error });
+  const cur = await read(product.code).catch(() => null);
+  // a label read beats a hand entry beats a recognised product beats a guess; equal sources keep the first
+  if (cur && RANK[cur.source] >= RANK[product.source]) return res.status(200).json({ saved: false, reason: 'kept', product: cur });
+  await put(`p/${product.code}.json`, JSON.stringify(product), { access: 'public', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  const off = await sendToOff(product);
+  return res.status(200).json({ saved: true, off, product });
+}
