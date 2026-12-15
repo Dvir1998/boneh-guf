@@ -1,0 +1,87 @@
+// Full smoke test of every screen and main action, on iPhone (WebKit) and Android (Chromium) sizes.
+// Usage: node qa/live-smoke.mjs [url]   — blocks the anonymous counter so tests never pollute the numbers.
+import { webkit, chromium, devices } from 'playwright';
+
+const url = process.argv[2] || 'https://dvir1998.github.io/boneh-guf/';
+const results = [];
+
+async function run(engine, device, tag) {
+  const browser = await engine.launch();
+  const ctx = await browser.newContext({ ...devices[device], locale: 'he-IL' });
+  await ctx.route(/\/api\/hit|goatcounter/, (r) => r.abort());
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/api\/hit|goatcounter|ERR_FAILED|access control checks/.test(m.text())) errs.push(`console: ${m.text().slice(0, 160)}`); });
+  const step = async (name, fn) => {
+    try { await fn(); results.push([tag, name, 'ok']); }
+    catch (e) { results.push([tag, name, `FAIL: ${String(e.message).split('\n')[0].slice(0, 140)}`]); await page.screenshot({ path: `/tmp/smoke-${tag}-${name.replace(/\W+/g, '_')}.png` }).catch(() => {}); }
+  };
+  const btn = (t, exact = false) => page.getByRole('button', { name: t, exact }).first();
+  const closeSheets = async () => { for (let i = 0; i < 3; i++) { const c = page.getByRole('button', { name: 'סגור', exact: true }).last(); if (await c.isVisible().catch(() => false)) { await c.click().catch(() => {}); await page.waitForTimeout(300); } } };
+  const nav = async (t) => { await closeSheets(); await page.getByRole('navigation').getByRole('button', { name: t }).click(); };
+
+  await step('onboarding', async () => {
+    await page.goto(url); await page.waitForTimeout(1200);
+    await page.getByPlaceholder('השם שלך').fill('בדיקה'); await btn('המשך').click();
+    await page.getByLabel('גיל').fill('30'); await btn('גבר', true).click(); await btn('רוב היום בישיבה', true).click(); await btn('המשך').click();
+    for (const w of ['5', '10']) await btn(w, true).click();
+    await btn('המשך').click(); await btn('המשך').click(); await btn('יאללה, מתחילים').click(); await page.waitForTimeout(800);
+    await page.getByRole('navigation').waitFor({ timeout: 5000 });
+  });
+  for (const t of ['היום', 'אימון', 'תרגילים', 'תזונה', 'התקדמות']) {
+    await step(`tab ${t}`, async () => { await nav(t); await page.waitForTimeout(600); const n = await page.locator('#root').innerText(); if (n.trim().length < 40) throw new Error('screen looks empty'); });
+  }
+  await step('build + log a set + finish workout', async () => {
+    await nav('אימון'); await page.waitForTimeout(400);
+    await btn('בנה לי אימון').click(); await page.waitForTimeout(900);
+    await page.getByRole('button', { name: /יאללה, מתחילים/ }).last().click(); await page.waitForTimeout(900);
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /^הוסף משקל/ }).first().click().catch(() => {});
+    await page.getByRole('button', { name: /^סמן סט 1 של/ }).first().click(); await page.waitForTimeout(600);
+    const skip = page.getByRole('button', { name: /^(דלג|סגור)$/ }).first();
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await btn('סיים', true).click(); await page.waitForTimeout(500);
+    const fin = page.getByRole('button', { name: 'כן, סיים ושמור' });
+    if (await fin.isVisible().catch(() => false)) await fin.click();
+    await page.waitForTimeout(900);
+    const done = page.getByRole('button', { name: 'מעולה! 💪' });
+    if (await done.isVisible().catch(() => false)) await done.click();
+  });
+  await step('exercise how-to opens', async () => {
+    await nav('תרגילים'); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: /איך מבצעים|לחיצת|סקוואט|מתח/ }).first().click(); await page.waitForTimeout(800);
+    const t = await page.locator('#root').innerText();
+    if (!/שרירים|איך|ביצוע|טיפ/.test(t)) throw new Error('how-to text not shown');
+    await closeSheets();
+  });
+  await step('food search + add', async () => {
+    await nav('תזונה'); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: /^נסה:/ }).first().click(); await page.waitForTimeout(700);
+    await page.locator('ul li button').first().click(); await page.waitForTimeout(500);
+    await btn('הוסף ✓').click(); await page.waitForTimeout(600);
+  });
+  await step('water + weight', async () => {
+    await btn('+ כוס מים').click();
+    await page.getByLabel('משקל היום בק״ג').fill('72.4'); await btn('שמור', true).click(); await page.waitForTimeout(400);
+  });
+  await step('barcode by number (shared DB)', async () => {
+    await page.getByRole('button', { name: /ברקוד/ }).first().click(); await page.waitForTimeout(600);
+    await page.getByLabel('מספר ברקוד').fill('7290000066318'); await page.keyboard.press('Enter');
+    await page.getByText('במבה').first().waitFor({ timeout: 15000 });
+    await closeSheets();
+  });
+  await step('progress after workout', async () => { await nav('התקדמות'); await page.waitForTimeout(600); });
+  await step('settings opens', async () => {
+    await nav('היום'); await page.waitForTimeout(300);
+    await btn('הגדרות', true).click(); await page.waitForTimeout(600);
+    await page.getByText('גרסה').first().waitFor({ timeout: 4000 });
+  });
+  await step('no runtime errors', async () => { if (errs.length) throw new Error(errs.join(' | ')); });
+  await browser.close();
+}
+
+await run(webkit, 'iPhone 15 Pro Max', 'iphone');
+await run(chromium, 'Pixel 7', 'android');
+const bad = results.filter((r) => r[2] !== 'ok');
+for (const r of results) console.log(r.join(' · '));
+console.log(bad.length ? `\n${bad.length} FAILED` : '\nALL OK');

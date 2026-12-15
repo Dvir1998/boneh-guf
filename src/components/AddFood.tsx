@@ -177,7 +177,8 @@ function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCod
       <button className="btn btn-ghost w-full" onClick={() => photo.current?.click()}><Camera size={18} /> לא נסרק? צלם תמונה של הברקוד</button>
       <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) fromPhoto(f); e.target.value = ''; }} />
       <div className="flex gap-2">
-        <input className="field" dir="ltr" inputMode="numeric" placeholder="או הקלד את מספר הברקוד" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} aria-label="מספר ברקוד" />
+        <input className="field" dir="ltr" inputMode="numeric" placeholder="או הקלד את מספר הברקוד" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} aria-label="מספר ברקוד"
+          enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter' && manual.length >= 8) onCode(manual); }} />
         <button className="btn btn-ghost" disabled={manual.length < 8} onClick={() => onCode(manual)}>חפש</button>
       </div>
       {slow && <button className="btn btn-ghost w-full" onClick={onNoCode}>📸 עזוב את הברקוד — צלם את המוצר ואמלא לבד</button>}
