@@ -125,7 +125,9 @@ async function callGemini(model, image, mime, hint, kind = 'plate') {
     if (res.status === 404 || (res.status === 400 && /model/i.test(body) && !/API key/i.test(body))) return { retry: true };
     // Google's reason code (e.g. API_KEY_INVALID, SERVICE_DISABLED) is not secret and makes setup problems visible
     const reason = (body.match(/"reason":\s*"([A-Z_]+)"/) || body.match(/"status":\s*"([A-Z_]+)"/) || [])[1] || '';
-    return { error: res.status, reason };
+    const message = (body.match(/"message":\s*"([^"]{0,160})/) || [])[1] || '';
+    console.warn('gemini', model, res.status, reason, message);
+    return { error: res.status, reason, message: message.replace(/AIza[0-9A-Za-z_-]+/g, '…') };
   }
   const j = await res.json();
   const text = j?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
@@ -168,8 +170,8 @@ export default async function handler(req, res) {
       const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.retry) continue;
       if (r.error) {
-        last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason };
-        if ([429, 500, 503, 504].includes(r.error)) continue;
+        last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason, message: r.message, model };
+        if ([403, 429, 500, 503, 504].includes(r.error)) continue; // 403: this model isn't open to the key — try the next
         return res.status(r.error === 429 ? 429 : 502).json(last);
       }
       return res.status(200).json({ ...(label ? cleanLabel(r.data) : clean(r.data)), model });
