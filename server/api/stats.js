@@ -12,16 +12,29 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** rows [{day,k,n}] → { byChannel: {src: {ev: n}}, byDay: {day: {ev: n}} } */
 export function summarize(rows) {
-  const byChannel = {}, byDay = {};
+  const byChannel = {}, byDay = {}, health = {};
   for (const { day, k, n } of rows) {
     const i = k.lastIndexOf(':');
     const ev = k.slice(0, i), src = k.slice(i + 1);
     if (ev === 'ai') { (byDay[day] ??= {})[`ai:${src}`] = n; continue; }
+    if (ev === 'health-ok' || ev === 'health-fail') { ((health[day] ??= {})[src] ??= { ok: 0, fail: 0 })[ev === 'health-ok' ? 'ok' : 'fail'] += n; continue; }
     const c = (byChannel[src] ??= {}), d = (byDay[day] ??= {});
     c[ev] = (c[ev] ?? 0) + n;
     d[ev] = (d[ev] ?? 0) + n;
   }
-  return { byChannel, byDay };
+  return { byChannel, byDay, health };
+}
+
+const HEALTH_HE = { ai: 'צילום AI', barcodes: 'מאגר ברקודים', backup: 'גיבוי לענן' };
+/** The latest day's daily check, as a coloured line per feature. */
+function healthHtml(health) {
+  const day = Object.keys(health).sort().pop();
+  if (!day) return '<p class="s">בדיקת התקינות היומית עוד לא רצה.</p>';
+  const items = Object.entries(health[day]).map(([k, v]) => {
+    const good = v.fail === 0;
+    return `<span class="h ${good ? 'g' : 'b'}">${good ? '✓' : '✗'} ${esc(HEALTH_HE[k] ?? k)}</span>`;
+  }).join('');
+  return `<div class="health"><b>בדיקת תקינות (${esc(day)})</b>${items}</div>`;
 }
 
 export default async function handler(req, res) {
@@ -30,8 +43,8 @@ export default async function handler(req, res) {
   const days = Math.min(365, Math.max(1, Number(req.query?.days) || 30));
   const rows = await rpc('stats', { days }).catch(() => null);
   if (!rows) return res.status(502).send('store');
-  const { byChannel, byDay } = summarize(rows);
-  if (req.query?.format === 'json') return res.status(200).json({ days, byChannel, byDay });
+  const { byChannel, byDay, health } = summarize(rows);
+  if (req.query?.format === 'json') return res.status(200).json({ days, byChannel, byDay, health });
 
   const chans = Object.entries(byChannel).sort((a, b) => (b[1].new ?? 0) - (a[1].new ?? 0));
   const tot = Object.fromEntries(COLS.map(([k]) => [k, chans.reduce((s, [, v]) => s + (v[k] ?? 0), 0)]));
@@ -46,8 +59,10 @@ h1{margin:0 0 4px;font-size:26px}p.s{margin:0 0 18px;opacity:.7}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:16px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 8px #1e244714}
 th,td{padding:9px 10px;text-align:center;font-size:14px;border-bottom:1px solid #f1e6da}th{background:#1E2447;color:#fff;font-weight:600}
 td:first-child,th:first-child{text-align:right}tr.t td{font-weight:700;background:#FFC72C33}h2{font-size:18px;margin:18px 0 8px}
-.wrap{overflow-x:auto}</style></head><body>
+.wrap{overflow-x:auto}.health{background:#fff;border-radius:16px;padding:10px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.h{padding:4px 10px;border-radius:999px;font-weight:700;font-size:14px}.h.g{background:#d9f7e6;color:#11643a}.h.b{background:#ffd9d2;color:#9c2410}</style></head><body>
 <h1>סט נעים · מספרים</h1><p class="s">${days} הימים האחרונים · ספירה אנונימית, בלי עוגיות ובלי מידע אישי</p>
+${healthHtml(health)}
 <div class="cards">${COLS.slice(0, 4).map(([k, l]) => `<div class="c"><b>${(tot[k] ?? 0).toLocaleString('he-IL')}</b><span>${l}</span></div>`).join('')}</div>
 <h2>לפי ערוץ</h2><div class="wrap"><table><tr><th>ערוץ</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
 ${chans.map(([src, v]) => `<tr><td>${esc(CHANNELS[src] ?? src)}</td>${COLS.map(([k]) => td(v[k])).join('')}</tr>`).join('')}
