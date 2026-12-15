@@ -65,7 +65,7 @@ export async function open(bytes: Bytes, code: string): Promise<string> {
   return new TextDecoder().decode(bytes[3] === 1 ? await pipe(plain, new DecompressionStream('gzip')) : plain);
 }
 
-export interface CloudState { code?: string; on: boolean; last?: number; lastSize?: number; error?: string }
+export interface CloudState { code?: string; on: boolean; last?: number; lastSize?: number; lastHash?: string; error?: string }
 export const getCloud = async (): Promise<CloudState> => (await getMeta<CloudState>('cloud')) ?? { on: false };
 const setCloud = async (patch: Partial<CloudState>) => setMeta('cloud', { ...(await getCloud()), ...patch });
 
@@ -80,10 +80,19 @@ export async function enableCloud(): Promise<string> {
 export const disableCloud = () => setCloud({ on: false });
 
 /** Encrypt and upload everything; replaces the previous cloud copy only after every part arrived. */
-export async function backupNow(): Promise<{ size: number }> {
+/** Same data → same fingerprint (the export time is left out). */
+export async function fingerprint(text: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', enc.encode(text.replace(/"exportedAt":\d+,?/, ''))));
+}
+
+export async function backupNow(opts: { ifChanged?: boolean } = {}): Promise<{ size: number; skipped?: boolean }> {
   const st = await getCloud();
   if (!st.code) throw new Error('אין קוד גיבוי');
-  const bytes = await seal(await exportAll({ theme: getMode() }), st.code);
+  const text = await exportAll({ theme: getMode() });
+  const fp = await fingerprint(text);
+  // nothing changed since the last copy → don't upload again (a full week still refreshes it)
+  if (opts.ifChanged && st.lastHash === fp && st.last && Date.now() - st.last < DAY_MS * 7) return { size: st.lastSize ?? 0, skipped: true };
+  const bytes = await seal(text, st.code);
   const id = await codeId(st.code);
   const ver = String(Date.now());
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
@@ -101,7 +110,7 @@ export async function backupNow(): Promise<{ size: number }> {
     await setCloud({ error: 'הגיבוי לענן לא הצליח — ננסה שוב בפעם הבאה שהאפליקציה תיפתח.' });
     throw e;
   }
-  await setCloud({ last: Date.now(), lastSize: bytes.length, error: undefined });
+  await setCloud({ last: Date.now(), lastSize: bytes.length, lastHash: fp, error: undefined });
   await setMeta('lastBackup', Date.now());
   return { size: bytes.length };
 }
@@ -112,8 +121,7 @@ export async function autoBackup(now = Date.now()): Promise<boolean> {
     const st = await getCloud();
     if (!st.on || !st.code || !navigator.onLine) return false;
     if (st.last && now - st.last < DAY_MS * 0.85) return false;
-    await backupNow();
-    return true;
+    return !(await backupNow({ ifChanged: true })).skipped;
   } catch { return false; }
 }
 

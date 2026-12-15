@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { useEffect, useState } from 'react';
 import { backupNow, BACKUP_URL, codeId, disableCloud, enableCloud, getCloud, restoreCloud, validCode, type CloudState } from '../lib/cloudBackup';
 import { fmtDate } from '../lib/store';
@@ -34,7 +35,7 @@ export function CloudBackupCard() {
       {!st.on ? (
         <>
           <p className="text-sm muted">פעם ביום הטלפון שומר עותק <b>מוצפן</b> של כל הנתונים. ההצפנה נעשית בטלפון עם קוד שרק לך יש — גם אנחנו לא יכולים לקרוא אותו. טלפון נאבד או הוחלף? מקלידים את הקוד וכל הנתונים חוזרים.</p>
-          <button className="btn btn-primary w-full" disabled={!!busy} onClick={() => run('מפעיל ומגבה…', async () => { await enableCloud(); setFresh(true); setShow(true); })}>
+          <button className="btn btn-primary w-full" disabled={!!busy} onClick={() => run('מפעיל ומגבה…', async () => { await enableCloud(); track('backup-on'); setFresh(true); setShow(true); })}>
             {busy || 'הפעל גיבוי אוטומטי'}
           </button>
         </>

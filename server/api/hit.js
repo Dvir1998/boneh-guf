@@ -1,0 +1,27 @@
+// סט נעים — anonymous counting, by channel. No cookies, no ids, no IPs stored: only daily totals such as
+// "new:ig = 14". The phone decides once whether a visit is new (it remembers that it already counted itself).
+import { bump, ipKey } from '../lib/sb.js';
+
+export const EVENTS = new Set(['new', 'old', 'open', 'install', 'onboarding-done', 'workout-start', 'quick-workout', 'workout-finish', 'restore-onboarding', 'backup-on', 'ai-photo', 'share']);
+
+/** A channel tag from a link (?ref=ig): short, lower case, letters/digits/-/_ only. */
+export function cleanSrc(v) {
+  const s = String(v ?? '').toLowerCase().trim().slice(0, 24);
+  return /^[a-z0-9_-]{1,24}$/.test(s) ? s : 'direct';
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).end();
+  const q = req.query || {};
+  const ev = String(q.e ?? '');
+  if (!EVENTS.has(ev)) return res.status(400).json({ error: 'event' });
+  const src = cleanSrc(q.s);
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  // one network can't inflate the numbers: past 300 events a day from one address, quietly ignore
+  if ((await bump(ipKey(ip, 'hit'))) > 300) return res.status(204).end();
+  await bump(`${ev}:${src}`);
+  return res.status(204).end();
+}

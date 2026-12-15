@@ -1,11 +1,14 @@
 // סט נעים — shared barcode database. One product a scanner didn't know is taught once (from a label photo or by hand)
 // and every phone recognises it from then on. Stored as public JSON blobs p/<barcode>.json: product name and
 // per-100 values only — nothing about who added it. Optionally also sent to Open Food Facts (label reads only).
-import { head, put, BlobNotFoundError } from '@vercel/blob';
+// Since Dec 2026 the products live in Supabase (table products: no monthly write cap). The old Vercel Blob copy
+// is read only as a fallback, and anything found there is copied over on first use.
+import { head, BlobNotFoundError } from '@vercel/blob';
 import { RANK, cleanProduct, validCode } from '../lib/product.js';
+import { rpc, sbReady } from '../lib/sb.js';
 
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
-const READY = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const READY = () => sbReady();
 const hits = new Map();
 function limited(ip, max = 60) {
   const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 3600_000);
@@ -14,15 +17,27 @@ function limited(ip, max = 60) {
   return false;
 }
 
-async function read(code) {
+async function readBlob(code) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
   try {
     const meta = await head(`p/${code}.json`);
     const r = await fetch(`${meta.url}?v=${encodeURIComponent(meta.etag)}`, { cache: 'no-store' });
     return r.ok ? await r.json() : null;
   } catch (e) {
     if (e instanceof BlobNotFoundError) return null;
-    throw e;
+    return null; // the old store is only a fallback: never let it break a lookup
   }
+}
+
+/** The database decides: validates, and keeps the better source (label > manual > known > guess). */
+const save = (p) => rpc('product_save', { p });
+
+async function read(code) {
+  const row = await rpc('product_get', { p_code: code });
+  if (row) return row;
+  const old = await readBlob(code);
+  if (old) await save(old).catch(() => {});
+  return old;
 }
 
 /** Open Food Facts write API — only for values copied from a real label, and only when OFF lacks them. */
@@ -72,7 +87,9 @@ export default async function handler(req, res) {
   const cur = await read(product.code).catch(() => null);
   // a label read beats a hand entry beats a recognised product beats a guess; equal sources keep the first
   if (cur && RANK[cur.source] >= RANK[product.source]) return res.status(200).json({ saved: false, reason: 'kept', product: cur });
-  await put(`p/${product.code}.json`, JSON.stringify(product), { access: 'public', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  const r = await save(product);
+  if (r?.error) return res.status(400).json({ error: 'values' });
+  if (!r?.saved) return res.status(200).json({ saved: false, reason: 'kept', product: r.product });
   const off = await sendToOff(product);
   return res.status(200).json({ saved: true, off, product });
 }

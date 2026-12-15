@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { Camera, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chips, Sheet } from './ui';
@@ -44,6 +45,7 @@ export function PlatePhoto({ date }: { date: string }) {
       const { b64, url } = await photoToJpeg(f);
       setPhoto(url);
       const r = await analyzePlate(b64);
+      track('ai-photo');
       setRes(r);
       setAnswers(r.questions.map(() => -1));
     } catch (e) {

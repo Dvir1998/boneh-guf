@@ -1,0 +1,60 @@
+// סט נעים — the numbers page: how many people came from each channel and what they did. Totals only.
+import { rpc, sbReady } from '../lib/sb.js';
+
+export const CHANNELS = {
+  ig: 'אינסטגרם (פוסט/ביו)', igs: 'אינסטגרם סטורי', igr: 'אינסטגרם רילס', fb: 'פייסבוק', fbg: 'קבוצות פייסבוק', tt: 'טיקטוק',
+  wa: 'וואטסאפ', wag: 'קבוצות וואטסאפ', naim: 'סטודיו נעים (מודעת QR)', naimwa: 'סטודיו נעים (וואטסאפ)', naimig: 'סטודיו נעים (אינסטגרם)',
+  qr: 'קוד QR', share: 'שיתוף מחבר', direct: 'ישיר / לא ידוע',
+};
+const COLS = [['new', 'נכנסו לראשונה'], ['install', 'התקינו'], ['onboarding-done', 'סיימו הרשמה'], ['workout-finish', 'אימונים שהסתיימו'], ['open', 'פתיחות (יום־מכשיר)']];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** rows [{day,k,n}] → { byChannel: {src: {ev: n}}, byDay: {day: {ev: n}} } */
+export function summarize(rows) {
+  const byChannel = {}, byDay = {};
+  for (const { day, k, n } of rows) {
+    const i = k.lastIndexOf(':');
+    const ev = k.slice(0, i), src = k.slice(i + 1);
+    if (ev === 'ai') { (byDay[day] ??= {})[`ai:${src}`] = n; continue; }
+    const c = (byChannel[src] ??= {}), d = (byDay[day] ??= {});
+    c[ev] = (c[ev] ?? 0) + n;
+    d[ev] = (d[ev] ?? 0) + n;
+  }
+  return { byChannel, byDay };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!sbReady()) return res.status(503).send('not configured');
+  const days = Math.min(365, Math.max(1, Number(req.query?.days) || 30));
+  const rows = await rpc('stats', { days }).catch(() => null);
+  if (!rows) return res.status(502).send('store');
+  const { byChannel, byDay } = summarize(rows);
+  if (req.query?.format === 'json') return res.status(200).json({ days, byChannel, byDay });
+
+  const chans = Object.entries(byChannel).sort((a, b) => (b[1].new ?? 0) - (a[1].new ?? 0));
+  const tot = Object.fromEntries(COLS.map(([k]) => [k, chans.reduce((s, [, v]) => s + (v[k] ?? 0), 0)]));
+  const dayRows = Object.entries(byDay).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 21);
+  const td = (n) => `<td>${n ? n.toLocaleString('he-IL') : '·'}</td>`;
+  const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>סט נעים · מספרים</title>
+<style>body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#FFF4E8;color:#1E2447;margin:0;padding:20px}
+h1{margin:0 0 4px;font-size:26px}p.s{margin:0 0 18px;opacity:.7}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.c{background:#fff;border-radius:16px;padding:12px 16px;min-width:120px;box-shadow:0 2px 8px #1e244714}
+.c b{display:block;font-size:28px;color:#FF6B4A}.c span{font-size:13px}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:16px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 8px #1e244714}
+th,td{padding:9px 10px;text-align:center;font-size:14px;border-bottom:1px solid #f1e6da}th{background:#1E2447;color:#fff;font-weight:600}
+td:first-child,th:first-child{text-align:right}tr.t td{font-weight:700;background:#FFC72C33}h2{font-size:18px;margin:18px 0 8px}
+.wrap{overflow-x:auto}</style></head><body>
+<h1>סט נעים · מספרים</h1><p class="s">${days} הימים האחרונים · ספירה אנונימית, בלי עוגיות ובלי מידע אישי</p>
+<div class="cards">${COLS.slice(0, 4).map(([k, l]) => `<div class="c"><b>${(tot[k] ?? 0).toLocaleString('he-IL')}</b><span>${l}</span></div>`).join('')}</div>
+<h2>לפי ערוץ</h2><div class="wrap"><table><tr><th>ערוץ</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
+${chans.map(([src, v]) => `<tr><td>${esc(CHANNELS[src] ?? src)}</td>${COLS.map(([k]) => td(v[k])).join('')}</tr>`).join('')}
+<tr class="t"><td>סה״כ</td>${COLS.map(([k]) => td(tot[k])).join('')}</tr></table></div>
+<h2>לפי יום</h2><div class="wrap"><table><tr><th>יום</th><th>חדשים</th><th>התקנות</th><th>פתיחות</th><th>צילומי AI</th></tr>
+${dayRows.map(([d, v]) => `<tr><td>${esc(d)}</td>${td(v.new)}${td(v.install)}${td(v.open)}${td(v['ai:all'])}</tr>`).join('')}</table></div>
+</body></html>`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(html);
+}

@@ -1,10 +1,16 @@
 // סט נעים — food photo analysis. The Gemini key lives only here (env GEMINI_API_KEY), never in the app.
+import { bump, ipKey } from '../lib/sb.js';
+
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_B64 = 1_600_000; // ~1.2 MB image; the app sends ~150 KB
 // the key was first saved in Vercel as GEMINI_API_KE (a typo, and secret names are locked) — accept both
 const API_KEY = () => process.env.GEMINI_API_KEY || process.env.GEMINI_API_KE;
 const PER_IP_HOUR = Number(process.env.PER_IP_HOUR || 40);
+// durable daily ceilings (Supabase counters): whole app, and per network. Generous per IP because a gym's Wi-Fi
+// or a mobile carrier puts many people behind one address.
+const AI_DAY = Number(process.env.AI_DAY_CAP || 1500);
+const IP_DAY = Number(process.env.PER_IP_DAY || 120);
 
 const hits = new Map(); // best effort per warm instance; the hard ceiling is the Google project quota
 function limited(ip) {
@@ -149,6 +155,11 @@ export default async function handler(req, res) {
   if (byName ? (typeof hint !== 'string' || hint.trim().length < 2) : false) return res.status(400).json({ error: 'name' });
   if (!byName && (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200)))) return res.status(400).json({ error: 'image' });
   if (!byName && !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
+
+  const kindKey = byName ? 'name' : label ? 'label' : 'plate';
+  const [mine, all] = await Promise.all([bump(ipKey(ip, 'ai')), bump('ai:all'), bump(`ai:${kindKey}`)]);
+  if (mine > IP_DAY) return res.status(429).json({ error: 'daily' });
+  if (all > AI_DAY) return res.status(429).json({ error: 'quota', reason: 'DAY_CAP' });
 
   // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
   let last = { error: 'no_model' };

@@ -23,8 +23,9 @@ import { initAnalytics } from './lib/analytics';
 import { registerSW } from 'virtual:pwa-register';
 import { updateIfStale } from './lib/update';
 import { autoBackup } from './lib/cloudBackup';
+import { getProfile } from './data/db';
 
-initAnalytics();
+initAnalytics(async () => !!(await getProfile()));
 
 // Phones keep the old app until they notice a new one. Look for an update whenever the app is opened
 // or comes back to the front; with autoUpdate the page reloads into it at that moment (the workout itself is saved).
