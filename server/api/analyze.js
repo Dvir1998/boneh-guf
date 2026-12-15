@@ -134,6 +134,46 @@ async function callGemini(model, image, mime, hint, kind = 'plate') {
   return { data: JSON.parse(text) };
 }
 
+/** Gemini's schema dialect (type: 'OBJECT') → JSON Schema (type: 'object') for the OpenAI-style gateway API. */
+export function toJsonSchema(x) {
+  if (Array.isArray(x)) return x.map(toJsonSchema);
+  if (!x || typeof x !== 'object') return x;
+  const o = {};
+  for (const [k, v] of Object.entries(x)) {
+    if (k === 'propertyOrdering') continue;
+    o[k] = k === 'type' && typeof v === 'string' ? v.toLowerCase() : toJsonSchema(v);
+  }
+  return o;
+}
+
+// Second route to the same Gemini models: Vercel AI Gateway. It signs in with this deployment's own identity
+// (OIDC), so there is no key to manage, and it keeps working when the Google account has a billing problem.
+const GATEWAY_MODELS = (process.env.GATEWAY_MODELS || 'google/gemini-3-flash,google/gemini-2.5-flash').split(',').map((s) => s.trim()).filter(Boolean);
+const gatewayToken = (req) => req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY || '';
+
+async function callGateway(token, model, image, mime, hint, kind = 'plate') {
+  const label = kind === 'label' || kind === 'name';
+  const prompt = kind === 'name' ? `${NAME_PROMPT}\nProduct: ${hint}` : (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '');
+  const content = kind === 'name' ? prompt : [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mime};base64,${image}` } }];
+  const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      model, temperature: 0.2, messages: [{ role: 'user', content }],
+      response_format: { type: 'json_schema', json_schema: { name: label ? 'label' : 'plate', schema: toJsonSchema(label ? LABEL_SCHEMA : SCHEMA) } },
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    console.warn('gateway', model, res.status, body.slice(0, 200));
+    return { error: res.status, reason: 'GATEWAY', message: body.slice(0, 160) };
+  }
+  const j = await res.json();
+  const text = String(j?.choices?.[0]?.message?.content ?? '').replace(/^```(?:json)?\s*|\s*```$/g, '');
+  return { data: JSON.parse(text) };
+}
+
 export default async function handler(req, res) {
   const origin = req.headers.origin || '';
   if (ORIGINS.has(origin)) {
@@ -144,10 +184,10 @@ export default async function handler(req, res) {
   }
   if (req.method === 'OPTIONS') return res.status(ORIGINS.has(origin) ? 204 : 403).end();
   // GEMINI_PAID=1 once the key's Google project has billing on: then Google does not use the photos to improve its models
-  if (req.method === 'GET') return res.status(200).json({ ready: !!API_KEY(), paid: process.env.GEMINI_PAID === '1' });
+  if (req.method === 'GET') return res.status(200).json({ ready: !!API_KEY() || !!gatewayToken(req), paid: process.env.GEMINI_PAID === '1', gateway: !!gatewayToken(req) });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
-  if (!API_KEY()) return res.status(503).json({ error: 'not_configured' });
+  if (!API_KEY() && !gatewayToken(req)) return res.status(503).json({ error: 'not_configured' });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
   if (limited(ip)) return res.status(429).json({ error: 'rate' });
 
@@ -165,7 +205,7 @@ export default async function handler(req, res) {
 
   // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
   let last = { error: 'no_model' };
-  for (const model of MODELS) {
+  for (const model of API_KEY() ? MODELS : []) {
     try {
       const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.retry) continue;
@@ -177,6 +217,17 @@ export default async function handler(req, res) {
       return res.status(200).json({ ...(label ? cleanLabel(r.data) : clean(r.data)), model });
     } catch (e) {
       last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' };
+    }
+  }
+  // Google directly didn't work (billing problem, quota, outage) → the same family of models through the gateway
+  const token = gatewayToken(req);
+  for (const model of token ? GATEWAY_MODELS : []) {
+    try {
+      const r = await callGateway(token, model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
+      if (r.error) { last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason, message: r.message, model }; continue; }
+      return res.status(200).json({ ...(label ? cleanLabel(r.data) : clean(r.data)), model, via: 'gateway' });
+    } catch (e) {
+      last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream', model };
     }
   }
   return res.status(last.error === 'quota' ? 429 : 502).json(last);
