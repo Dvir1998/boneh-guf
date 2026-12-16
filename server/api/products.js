@@ -70,6 +70,15 @@ export default async function handler(req, res) {
   if (!READY()) return res.status(503).json({ error: 'not_configured' });
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
 
+  if (req.method === 'GET' && req.query?.q !== undefined) {
+    // name search across every supermarket product (public price files), with values where someone already taught them
+    const q = String(req.query.q).slice(0, 60);
+    if (limited(`s${ip}`, 900)) return res.status(429).json({ error: 'rate' });
+    const rows = await rpc('catalog_search', { p_q: q, p_limit: 15 }).catch(() => null);
+    if (!rows) return res.status(502).json({ error: 'store' });
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).json(rows);
+  }
   if (req.method === 'GET') {
     const code = String(req.query?.code ?? '');
     if (!validCode(code)) return res.status(400).json({ error: 'code' });
@@ -77,7 +86,10 @@ export default async function handler(req, res) {
     const p = await read(code).catch(() => undefined);
     if (p === undefined) return res.status(502).json({ error: 'store' });
     res.setHeader('Cache-Control', 'public, max-age=60');
-    return p ? res.status(200).json(p) : res.status(404).json({ error: 'not_found' });
+    if (p) return res.status(200).json(p);
+    // not taught yet, but the chains' price files know its name — sent on a 404 so older app versions ignore it
+    const cat = await rpc('catalog_get', { p_code: code }).catch(() => null);
+    return res.status(404).json(cat ? { error: 'not_found', catalog: cat } : { error: 'not_found' });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
