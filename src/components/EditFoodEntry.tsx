@@ -1,0 +1,84 @@
+import { Flame, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { isLiquid, type FoodItem } from '../content/foods';
+import { db, type FoodEntry, type MealId } from '../data/db';
+import { portion, type Macros } from '../engine/nutrition';
+import { MEALS, r0, r1, useAllFoods } from '../lib/nutri';
+import { NumField, Sheet } from './ui';
+
+/** Macros for a logged entry at a new amount: from the food itself when we still have it, otherwise scaled from what was logged. */
+export function rescale(entry: Pick<FoodEntry, 'grams' | 'macros'>, grams: number, food?: Pick<FoodItem, 'per100'> | null): Macros {
+  if (food) return portion(food.per100, grams);
+  if (entry.grams <= 0) return entry.macros;
+  const k = grams / entry.grams;
+  const r = (v: number) => Math.round(v * k * 10) / 10;
+  return { kcal: Math.round(entry.macros.kcal * k), p: r(entry.macros.p), c: r(entry.macros.c), f: r(entry.macros.f) };
+}
+
+/** Pencil sheet: change the amount, move to another meal, or delete a food that was already logged. */
+export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onClose: () => void }) {
+  const foods = useAllFoods();
+  const food = useMemo(() => (entry?.foodId ? foods.find((f) => f.id === entry.foodId) ?? null : null), [foods, entry?.foodId]);
+  const [meal, setMeal] = useState<MealId>('breakfast');
+  const [grams, setGrams] = useState<number | undefined>(0);
+  const [quick, setQuick] = useState<Macros>({ kcal: 0, p: 0, c: 0, f: 0 });
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (!entry) return;
+    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name);
+  }, [entry]);
+  if (!entry) return null;
+  const byWeight = entry.grams > 0;
+  const unit = food && isLiquid(food) ? 'מ״ל' : 'גרם';
+  const m = byWeight ? rescale(entry, grams ?? 0, food) : quick;
+  const changed = meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
+  const save = async () => {
+    await db.food.update(entry.id, { meal, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m });
+    onClose();
+  };
+  const remove = async () => { await db.food.delete(entry.id); onClose(); };
+  const setQ = (k: keyof Macros) => (v: number | undefined) => setQuick((q) => ({ ...q, [k]: v ?? 0 }));
+  return (
+    <Sheet open onClose={onClose} title="עריכת מה שאכלת">
+      <div className="space-y-4">
+        <label className="block">
+          <span className="text-sm muted">שם</span>
+          <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div>
+          <div className="text-sm muted mb-1.5">באיזו ארוחה?</div>
+          <div className="flex gap-1.5 flex-wrap" role="group" aria-label="העבר לארוחה">
+            {MEALS.map((x) => (
+              <button key={x.id} className={`chip !min-h-[40px] !py-1.5 text-sm ${meal === x.id ? 'chip-on' : ''}`} aria-pressed={meal === x.id} onClick={() => setMeal(x.id)}>{x.icon} {x.he}</button>
+            ))}
+          </div>
+        </div>
+        {byWeight ? (
+          <>
+            <NumField label={`כמה ${unit}?`} step={10} value={grams} onChange={setGrams} />
+            <div className="flex gap-2 flex-wrap">
+              {[0.5, 1.5, 2].map((k) => (
+                <button key={k} className="chip" aria-label={`פי ${k} מהכמות`} onClick={() => setGrams(Math.round(entry.grams * k))}><span className="ltr">×{k}</span></button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <NumField label="קלוריות" step={10} value={quick.kcal} onChange={setQ('kcal')} />
+            <NumField label="חלבון (ג׳)" step={1} value={quick.p} onChange={setQ('p')} />
+            <NumField label="פחמימות (ג׳)" step={1} value={quick.c} onChange={setQ('c')} />
+            <NumField label="שומן (ג׳)" step={1} value={quick.f} onChange={setQ('f')} />
+          </div>
+        )}
+        <div className="rounded-2xl bg-black/25 p-3 text-center">
+          <div className="text-3xl font-black text-amber-300 ltr flex items-center justify-center gap-1"><Flame size={22} className="text-orange-400" />{r0(m.kcal)}</div>
+          <div className="flex justify-center gap-4 mt-1 text-sm"><span>חלבון <b className="ltr">{r1(m.p)}</b></span><span>פחמ׳ <b className="ltr">{r1(m.c)}</b></span><span>שומן <b className="ltr">{r1(m.f)}</b></span></div>
+        </div>
+        <div className="flex gap-2">
+          <button className="btn btn-primary flex-1 text-lg" disabled={!changed || (byWeight && !grams)} onClick={save}>שמור שינויים ✓</button>
+          <button className="btn btn-ghost !px-3" onClick={remove} aria-label={`מחק ${entry.name}`}><Trash2 size={18} /> מחק</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

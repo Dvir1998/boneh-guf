@@ -1,12 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { PlatePhoto } from '../components/PlatePhoto';
-import { ChevronLeft, ChevronRight, Flame, Plus, ScanBarcode, Star, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, Plus, ScanBarcode, Star, Trash2, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
 import { GoalForecast } from '../components/GoalForecast';
 import { Sheet } from '../components/ui';
-import { db, type MealId } from '../data/db';
+import { db, type FoodEntry, type MealId } from '../data/db';
+import { EditFoodEntry } from '../components/EditFoodEntry';
 import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate } from '../engine/nutrition';
 import { FOOD_BY_ID } from '../content/foods';
 import { IDEA_FOR, type IdeaMeal, type MealIdea } from '../content/meals';
@@ -69,6 +70,7 @@ export function Nutrition() {
   const { profile, saveProfile } = useApp();
   const [date, setDate] = useState(dayKey());
   const [adding, setAdding] = useState<MealId | null>(null);
+  const [editing, setEditing] = useState<FoodEntry | null>(null);
   const [scanFirst, setScanFirst] = useState(false);
   const [startQuery, setStartQuery] = useState<string | undefined>();
   const [seenNew, setSeenNew] = useState(() => { try { return localStorage.getItem('seen-food-v10') === '1'; } catch { return true; } });
@@ -216,12 +218,13 @@ export function Nutrition() {
             {list.length > 0 && (
               <ul className="mt-2 space-y-1.5">
                 {list.map((e) => (
-                  <li key={e.id} className="flex items-center gap-2 rounded-2xl well px-3 py-2">
-                    <div className="flex-1 min-w-0">
+                  <li key={e.id} className="flex items-center gap-1.5 rounded-2xl well px-3 py-2">
+                    <button className="flex-1 min-w-0 text-right" onClick={() => setEditing(e)}>
                       <div className="truncate">{e.name}</div>
                       <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
-                    </div>
+                    </button>
                     <span className="rounded-full px-2.5 py-0.5 text-sm font-bold ltr flex items-center gap-1" style={{ background: 'var(--card)' }}><Flame size={13} className="text-orange-400" />{r0(e.macros.kcal)}</span>
+                    <button className="p-2" style={{ color: 'var(--accent, #FF6B4A)' }} onClick={() => setEditing(e)} aria-label={`ערוך או העבר ${e.name}`}><Pencil size={16} /></button>
                     <button className="p-2 muted" onClick={() => db.food.delete(e.id)} aria-label={`מחק ${e.name}`}><Trash2 size={16} /></button>
                   </li>
                 ))}
@@ -292,6 +295,7 @@ export function Nutrition() {
 
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
+      <EditFoodEntry entry={editing} onClose={() => setEditing(null)} />
       <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); setStartQuery(undefined); }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} startQuery={startQuery} />
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">

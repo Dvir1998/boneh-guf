@@ -33,7 +33,7 @@ function MacroLine({ kcal, p, c, f }: { kcal: number; p: number; c: number; f: n
   );
 }
 
-function Amount({ food, onAdd, onBack }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void }) {
+function Amount({ food, onAdd, onBack, meal, onMeal }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void }) {
   const servs = servings(food);
   const liquid = isLiquid(food);
   const gUnit = liquid ? 'מ״ל' : 'גרם';
@@ -49,6 +49,14 @@ function Amount({ food, onAdd, onBack }: { food: FoodItem; onAdd: (grams: number
       <div>
         <div className="text-xl font-extrabold">{food.he}</div>
         <div className="text-xs muted">ל־100 {liquid ? 'מ״ל' : 'גרם'}: <MacroLine {...food.per100} /></div>
+      </div>
+      <div>
+        <div className="text-sm muted mb-1.5">לאיזו ארוחה?</div>
+        <div className="flex gap-1.5 flex-wrap" role="group" aria-label="לאיזו ארוחה להוסיף">
+          {MEALS.map((x) => (
+            <button key={x.id} className={`chip !min-h-[40px] !py-1.5 text-sm ${meal === x.id ? 'chip-on' : ''}`} aria-pressed={meal === x.id} onClick={() => onMeal(x.id)}>{x.icon} {x.he}</button>
+          ))}
+        </div>
       </div>
       <div className="flex gap-1.5 flex-wrap" role="group" aria-label="איך למדוד">
         {servs.map((u, i) => (
@@ -333,7 +341,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {picked ? <Amount food={picked} onBack={() => setPicked(null)} onAdd={(g, more) => add(picked, g, more)} /> : (
+      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={(g, more) => add(picked, g, more)} /> : (
         <div className="space-y-3">
           <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="לאיזו ארוחה">
             {MEALS.map((m) => (

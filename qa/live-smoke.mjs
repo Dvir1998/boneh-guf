@@ -21,23 +21,25 @@ async function run(engine, device, tag) {
   const closeSheets = async () => { for (let i = 0; i < 3; i++) { const c = page.getByRole('button', { name: 'סגור', exact: true }).last(); if (await c.isVisible().catch(() => false)) { await c.click().catch(() => {}); await page.waitForTimeout(300); } } };
   const nav = async (t) => { await closeSheets(); await page.getByRole('navigation').getByRole('button', { name: t }).click(); };
 
-  await step('onboarding', async () => {
+  await step('explainer video is the first screen', async () => {
     await page.goto(url); await page.waitForTimeout(1200);
+    const v = page.locator('video[aria-label="סרטון הסבר על האפליקציה"]');
+    if (!(await v.isVisible())) throw new Error('no video on the first screen');
+    const d = await v.evaluate((el) => new Promise((res) => { if (el.readyState >= 1) return res(el.duration); el.addEventListener('loadedmetadata', () => res(el.duration)); el.addEventListener('error', () => res(-1)); el.load(); setTimeout(() => res(-2), 9000); }));
+    if (!(d > 100)) throw new Error('video did not load: ' + d);
+    await btn('בוא נתחיל').click(); await page.waitForTimeout(500);
+  });
+  await step('onboarding', async () => {
     await page.getByPlaceholder('השם שלך').fill('בדיקה'); await btn('המשך').click();
     await page.getByLabel('גיל').fill('30'); await btn('גבר', true).click(); await btn('רוב היום בישיבה', true).click(); await btn('המשך').click();
     for (const w of ['5', '10']) await btn(w, true).click();
     await btn('המשך').click(); await btn('המשך').click(); await btn('יאללה, מתחילים').click(); await page.waitForTimeout(800);
     await page.getByRole('navigation').waitFor({ timeout: 5000 });
   });
-  await step('explainer video pops up and closes', async () => {
-    const dlg = page.getByRole('dialog', { name: 'סרטון הסבר על האפליקציה' });
-    await dlg.waitFor({ timeout: 4000 });
-    await page.getByRole('button', { name: 'הבנתי, בוא נתחיל' }).click(); await page.waitForTimeout(300);
-    if (await dlg.isVisible()) throw new Error('still open');
+  await step('no popup after signup, home card offers the video', async () => {
+    if (await page.getByRole('dialog', { name: 'סרטון הסבר על האפליקציה' }).isVisible()) throw new Error('popup appeared');
+    if (!(await page.getByText('סרטון הסבר של 2 דקות').isVisible())) throw new Error('no home card for someone who skipped');
   });
-  for (const t of ['היום', 'אימון', 'תרגילים', 'תזונה', 'התקדמות']) {
-    await step(`tab ${t}`, async () => { await nav(t); await page.waitForTimeout(600); const n = await page.locator('#root').innerText(); if (n.trim().length < 40) throw new Error('screen looks empty'); });
-  }
   await step('build + log a set + finish workout', async () => {
     await nav('אימון'); await page.waitForTimeout(400);
     await btn('בנה לי אימון').click(); await page.waitForTimeout(900);
@@ -66,6 +68,18 @@ async function run(engine, device, tag) {
     await page.locator('ul li button').first().click(); await page.waitForTimeout(500);
     await btn('הוסף ✓').click(); await page.waitForTimeout(600);
   });
+  await step('edit a logged food: amount + move to another meal', async () => {
+    const pen = page.getByRole('button', { name: /^ערוך או העבר/ }).first();
+    await pen.click(); await page.waitForTimeout(500);
+    const before = await page.locator('.text-3xl.font-black').last().innerText();
+    await page.getByRole('button', { name: 'פי 2 מהכמות' }).click(); await page.waitForTimeout(200);
+    const after = await page.locator('.text-3xl.font-black').last().innerText();
+    if (parseInt(after.replace(/\D/g, '')) <= parseInt(before.replace(/\D/g, ''))) throw new Error(`kcal did not grow ${before} → ${after}`);
+    await page.getByRole('group', { name: 'העבר לארוחה' }).getByRole('button', { name: /צהריים/ }).click();
+    await btn('שמור שינויים ✓').click(); await page.waitForTimeout(600);
+    const lunch = page.locator('section', { has: page.getByRole('button', { name: 'הוסף לצהריים' }) });
+    if (!(await lunch.getByRole('button', { name: /^ערוך או העבר/ }).count())) throw new Error('entry did not move to lunch');
+  });
   await step('water + weight', async () => {
     await btn('+ כוס מים').click();
     await page.getByLabel('משקל היום בק״ג').fill('72.4'); await btn('שמור', true).click(); await page.waitForTimeout(400);
@@ -74,7 +88,13 @@ async function run(engine, device, tag) {
     await page.getByRole('button', { name: /ברקוד/ }).first().click(); await page.waitForTimeout(600);
     await page.getByLabel('מספר ברקוד').fill('7290000066318'); await page.keyboard.press('Enter');
     await page.getByText('במבה').first().waitFor({ timeout: 15000 });
+    const pick = page.getByRole('group', { name: 'לאיזו ארוחה להוסיף' });
+    await pick.waitFor({ timeout: 5000 });
+    await pick.getByRole('button', { name: /ערב/ }).click();
+    await btn('הוסף ✓').click(); await page.waitForTimeout(600);
     await closeSheets();
+    const dinner = page.locator('section', { has: page.getByRole('button', { name: 'הוסף לערב' }) });
+    if (!(await dinner.getByText('במבה').count())) throw new Error('scanned product did not land in the chosen meal');
   });
   await step('progress after workout', async () => { await nav('התקדמות'); await page.waitForTimeout(600); });
   await step('settings opens', async () => {

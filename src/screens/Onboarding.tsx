@@ -1,5 +1,5 @@
 import { track } from '../lib/analytics';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { EQUIP_HE } from '../content/muscles';
 import type { Equip } from '../content/types';
 import type { Profile } from '../engine/model';
@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
-import { queueExplainer } from '../components/Explainer';
+import { EXPLAINER_POSTER, EXPLAINER_SRC, markExplainerSeen } from '../components/Explainer';
 import { BodyFields, GoalFields } from '../components/GoalFields';
 import { RestoreFromOldPhone } from '../components/PhoneMove';
 
@@ -54,6 +54,7 @@ function StepHead({ title, tip, coach }: { title: ReactNode; tip: ReactNode; coa
 export function Onboarding() {
   const { saveProfile, reload } = useApp();
   const [step, setStep] = useState(0);
+  const [intro, setIntro] = useState(true);
   const [p, setP] = useState<Profile>(DEFAULT_PROFILE);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const hour = useHour();
@@ -173,6 +174,8 @@ export function Onboarding() {
   const cur = steps[step];
   const last = step === steps.length - 1;
 
+  if (intro) return <Welcome onStart={() => { setIntro(false); scrollTo(0, 0); }} />;
+
   return (
     <div className={`relative min-h-screen max-w-lg mx-auto px-5 pb-32 ${step === 0 ? 'pt-0' : 'pt-10'}`}>
       {step === 0 && (
@@ -188,11 +191,32 @@ export function Onboarding() {
       <div className="fixed bottom-0 inset-x-0 p-4 flex gap-3 max-w-lg mx-auto" style={{ paddingBottom: 'calc(1rem + var(--safe-b))' }}>
         {step > 0 && <button className="btn btn-ghost" onClick={() => setStep(step - 1)}>חזרה</button>}
         <button className="btn btn-primary flex-1 text-lg" disabled={!cur.ok}
-          onClick={() => { if (last) { track('onboarding-done'); queueExplainer(); saveProfile({ ...p, name: p.name.trim() }); } else setStep(step + 1); }}>
+          onClick={() => { if (last) { track('onboarding-done'); saveProfile({ ...p, name: p.name.trim() }); } else setStep(step + 1); }}>
           {last ? 'יאללה, מתחילים! 🚀' : 'המשך'}
         </button>
       </div>
       <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} profile={p} onSave={(a) => set('avatar', a)} />
+    </div>
+  );
+}
+
+/** The very first screen behind the link: the explainer video, before any question. Watching is optional. */
+function Welcome({ onStart }: { onStart: () => void }) {
+  const opened = useRef(false);
+  return (
+    <div className="relative min-h-screen max-w-lg mx-auto px-5 pt-6 pb-32 text-center fade-in">
+      <Title3D text="סט נעים" className="text-5xl mb-1" />
+      <p className="font-extrabold text-lg">ברוכים הבאים! 👋</p>
+      <p className="muted text-sm mb-3">לפני שמתחילים: סרטון של 2 דקות שמסביר איך להפיק מהאפליקציה את המקסימום</p>
+      <video src={EXPLAINER_SRC} poster={EXPLAINER_POSTER} controls playsInline preload="metadata"
+        className="block rounded-3xl bg-black shadow-xl mx-auto" style={{ aspectRatio: '9 / 16', height: 'min(62vh, calc((100vw - 40px) * 16 / 9))', width: 'auto', maxWidth: '100%' }}
+        aria-label="סרטון הסבר על האפליקציה"
+        onPlay={() => { if (!opened.current) { opened.current = true; markExplainerSeen(); track('explainer-open'); } }}
+        onEnded={() => track('explainer-done')} />
+      <p className="text-xs muted mt-3">אפשר גם לדלג. הסרטון תמיד מחכה בהגדרות.</p>
+      <div className="fixed bottom-0 inset-x-0 p-4 max-w-lg mx-auto" style={{ paddingBottom: 'calc(1rem + var(--safe-b))' }}>
+        <button className="btn btn-primary w-full text-lg" onClick={onStart}>בוא נתחיל ←</button>
+      </div>
     </div>
   );
 }
