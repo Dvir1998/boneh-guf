@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAT_HE, FOOD_BY_ID, isLiquid, servings, withEggUnit, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
 import { aiLeftText, analyzeByName, analyzeLabel, photoToJpeg, useAiLeft } from '../lib/foodAI';
-import { shareProduct, sharedLookup, type ShareSource } from '../lib/products';
+import { catalogSearch, catFromName, fromCatalog, shareProduct, sharedLookup, type CatalogHit, type ShareSource } from '../lib/products';
 import { IDEA_FOR } from '../content/meals';
 import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
@@ -34,7 +34,7 @@ function MacroLine({ kcal, p, c, f }: { kcal: number; p: number; c: number; f: n
   );
 }
 
-function Amount({ food, onAdd, onBack, meal, onMeal }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void }) {
+function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void; estimate?: boolean; onExact?: () => void }) {
   const servs = servings(food);
   const liquid = isLiquid(food);
   const gUnit = liquid ? 'מ״ל' : 'גרם';
@@ -47,6 +47,12 @@ function Amount({ food, onAdd, onBack, meal, onMeal }: { food: FoodItem; onAdd: 
   return (
     <div className="space-y-4">
       <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={onBack}>→ חזרה לרשימה</button>
+      {estimate && (
+        <div className="rounded-2xl p-3 text-sm flex items-center gap-2" style={{ background: 'rgba(255,199,44,.14)', border: '1px solid rgba(255,199,44,.5)' }}>
+          <span className="flex-1">✨ זיהיתי לפי השם, הערכים הם הערכה של מוצר כזה. רוצה מדויק? צלם את טבלת הערכים.</span>
+          {onExact && <button className="btn btn-ghost !min-h-[36px] !py-1 !px-2.5 text-xs shrink-0" onClick={onExact}><Camera size={15} /> צלם</button>}
+        </div>
+      )}
       <div>
         <div className="text-xl font-extrabold">{food.he}</div>
         <div className="text-xs muted">ל־100 {liquid ? 'מ״ל' : 'גרם'}: <MacroLine {...food.per100} /></div>
@@ -290,6 +296,8 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
   const [cat, setCat] = useState<FoodCat | null>(null);
   const [added, setAdded] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
+  const [estimate, setEstimate] = useState('');
+  const [shop, setShop] = useState<CatalogHit[]>([]);
   const [draft, setDraft] = useState<Partial<FoodItem> | undefined>();
   const [busy, setBusy] = useState('');
   const foods = useAllFoods();
@@ -306,6 +314,13 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     return m;
   }, []);
 
+  useEffect(() => {
+    const term = q.trim();
+    if (mode !== 'search' || term.length < 2 || !navigator.onLine) { setShop([]); return; }
+    const ac = new AbortController();
+    const t = window.setTimeout(() => { catalogSearch(term, ac.signal).then((rows) => setShop(rows)).catch(() => {}); }, 350);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [q, mode]);
   useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'search'); setPicked(null); setQ(startQuery ?? ''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode, startQuery]);
 
   const results = useMemo(() => {
@@ -323,6 +338,25 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   const [draftSrc, setDraftSrc] = useState<ShareSource | undefined>();
   const toCustom = (d: Partial<FoodItem>, msg: string, src?: ShareSource) => { setDraft(d); setDraftSrc(src); setMode('custom'); setBusy(msg); };
+  /** A product we know by name only (supermarket price files / OFF): the AI fills its usual values and we go straight to the amount. */
+  const fillByName = async (h: CatalogHit): Promise<boolean> => {
+    const ready = fromCatalog(h);
+    if (ready) { const f = withEggUnit(ready); await db.myFoods.put(f); setBusy(''); setEstimate(''); setPicked(f); return true; }
+    setBusy(`מצאתי: ${h.name}. משלים ערכים…`);
+    try {
+      const r = await analyzeByName(h.name, h.code); // brand left out: chains often list the distributor, not the maker
+      if (r.notProduct || (!(r.per100.kcal > 0) && !r.liquid)) { setBusy(''); return false; }
+      const size = h.size && h.size > 0 ? h.size : r.size;
+      const f = withEggUnit({
+        id: `com-${h.code}`, he: h.name, cat: catFromName(h.name, r.liquid), src: 'community', barcode: h.code, per100: r.per100,
+        unit: size > 0 ? { he: r.liquid ? (size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: size } : undefined,
+      } as FoodItem);
+      await db.myFoods.put(f);
+      void shareProduct(f, r.source === 'known' ? 'known' : 'guess');
+      setBusy(''); setEstimate(f.id); setPicked(f);
+      return true;
+    } catch { setBusy(''); return false; }
+  };
   const onCode = async (code: string) => {
     const mine = await db.myFoods.where('barcode').equals(code).first();
     if (mine) { setPicked(withEggUnit(mine)); return; }
@@ -330,26 +364,17 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     if (!navigator.onLine) { toCustom({ barcode: code, src: 'custom' }, 'אין חיבור לאינטרנט — אפשר להוסיף ידנית מהתווית.'); return; }
     // 1. the shared database — products other people already taught
     const shared = await sharedLookup(code);
-    if (shared) { track('scan-shared'); const f = withEggUnit(shared); await db.myFoods.put(f); setBusy(''); setPicked(f); return; }
-    // 2. Open Food Facts
+    if (shared?.food) { track('scan-shared'); const f = withEggUnit(shared.food); await db.myFoods.put(f); setBusy(''); setPicked(f); return; }
+    // 2. Open Food Facts — real label values when it has them
     let off: Awaited<ReturnType<typeof lookupBarcode>> = null;
     try { off = await lookupBarcode(code); } catch { /* offline or slow — fall through */ }
-    if (off?.complete) { track('scan-off'); const f = withEggUnit(off.food); await db.myFoods.put(f); setBusy(''); setPicked(f); return; }
-    // 3. known by name but without values → ask the AI for this product's usual label values
+    if (off?.complete) { track('scan-off'); const f = withEggUnit(shared?.catalog ? { ...off.food, he: shared.catalog.name } : off.food); await db.myFoods.put(f); void shareProduct(f, 'known'); setBusy(''); setPicked(f); return; }
+    // 3. the chains' price files know the name → the AI fills this product's usual values, straight to the amount
+    if (shared?.catalog) { track('scan-catalog'); if (await fillByName(shared.catalog)) return; }
+    // 4. known by name but without values → ask the AI for this product's usual label values
     if (off && hasRealName(off.food)) {
       track('scan-ai');
-      setBusy(`מצאתי: ${off.food.he}. משלים את הערכים…`);
-      try {
-        const r = await analyzeByName(off.food.he, code);
-        if (!r.notProduct && (r.per100.kcal > 0 || r.liquid)) { // zero-calorie drinks are real answers
-          // keep the product's own Hebrew name ("ביצים L" must stay L) — the AI only fills the values
-          toCustom(withEggUnit({ ...off.food, he: /[\u05d0-\u05ea]/.test(off.food.he) ? off.food.he : r.name || off.food.he, cat: r.liquid ? 'drinks' : off.food.cat, src: 'custom', per100: r.per100,
-            unit: off.food.unit ?? (r.size > 0 ? { he: r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: r.size } : undefined) }),
-          r.source === 'known' ? `זיהיתי: ${/[\u05d0-\u05ea]/.test(off.food.he) ? off.food.he : r.name || off.food.he}. מילאתי את הערכים הרגילים שלו — אם יש לך את האריזה, צילום של טבלת הערכים יהיה מדויק עוד יותר.`
-            : `מצאתי: ${off.food.he}, אבל בלי ערכים — מילאתי הערכה לפי סוג המוצר. עדיף לצלם את טבלת הערכים.`, r.source);
-          return;
-        }
-      } catch { /* AI unavailable — continue to the photo */ }
+      if (await fillByName({ code, name: off.food.he, size: off.food.unit?.g ?? 0 })) return;
       toCustom({ ...off.food, src: 'custom' }, `מצאתי: ${off.food.he}, אבל בלי ערכים תזונתיים. צלם את טבלת הערכים ואמלא לבד.`);
       return;
     }
@@ -361,7 +386,8 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={(g, more) => add(picked, g, more)} /> : (
+      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} onBack={() => { setPicked(null); setEstimate(''); }} onAdd={(g, more) => add(picked, g, more)}
+        estimate={estimate === picked.id} onExact={() => { const f = picked; setPicked(null); setEstimate(''); toCustom({ ...f, src: 'custom' }, 'צלם את טבלת הערכים שעל האריזה — ואעדכן את המוצר לכולם.', 'label'); }} /> : (
         <div className="space-y-3">
           <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="לאיזו ארוחה">
             {MEALS.map((m) => (
@@ -424,7 +450,21 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                     </li>
                   );
                 })}
-                {!results.length && <li className="muted text-sm p-2">לא מצאתי &quot;{q}&quot;. נסה מילה אחרת, <button className="underline" onClick={() => setMode('scan')}>ברקוד</button>, <button className="underline" onClick={() => setMode('quick')}>מהיר (רק קלוריות)</button> או <button className="underline" onClick={() => { setDraft({ he: q }); setMode('custom'); }}>הוסף ידנית</button>.</li>}
+                {shop.length > 0 && (
+                  <li className="pt-2"><div className="text-xs muted mb-1.5">🛒 מוצרים מהסופר</div>
+                    <ul className="space-y-1.5">
+                      {shop.slice(0, 8).map((h) => (
+                        <li key={h.code}>
+                          <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { setAdded(''); track('search-catalog'); if (!(await fillByName(h))) toCustom({ he: h.name, barcode: h.code, src: 'custom' }, 'לא הצלחתי להשלים ערכים — צלם את טבלת הערכים ואמלא לבד.'); }}>
+                            <div className="font-semibold">{h.name}</div>
+                            <div className="text-xs muted">{h.per100 ? <>ל-100: <b className="text-amber-300 ltr">{h.per100.kcal}</b> קק״ל · חלבון <span className="ltr">{h.per100.p}</span></> : <>הערכים יושלמו אוטומטית</>}</div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )}
+                {!results.length && !shop.length && <li className="muted text-sm p-2">לא מצאתי &quot;{q}&quot;. נסה מילה אחרת, <button className="underline" onClick={() => setMode('scan')}>ברקוד</button>, <button className="underline" onClick={() => setMode('quick')}>מהיר (רק קלוריות)</button> או <button className="underline" onClick={() => { setDraft({ he: q }); setMode('custom'); }}>הוסף ידנית</button>.</li>}
               </ul>
             </>
           )}

@@ -17,12 +17,50 @@ export function fromShared(s: Shared): FoodItem {
   };
 }
 
-export async function sharedLookup(code: string): Promise<FoodItem | null> {
+/** A product the chains' public price files know by barcode — name and package size, values only if someone taught them. */
+export interface CatalogHit { code: string; name: string; brand?: string | null; size?: number | null; chains?: number; per100?: Shared['per100'] | null; cat?: FoodCat | null; unitName?: string | null; source?: ShareSource | null }
+
+/** Shared database first (full values); otherwise the catalog name, which the AI completes on the phone. */
+export async function sharedLookup(code: string): Promise<{ food?: FoodItem; catalog?: CatalogHit } | null> {
   try {
     const r = await fetch(`${PRODUCTS_URL}?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(9000) }); // a cold server start can take a few seconds
-    if (!r.ok) return null;
-    return fromShared(await r.json());
+    if (r.ok) return { food: fromShared(await r.json()) };
+    if (r.status === 404) { const j = await r.json().catch(() => null); return j?.catalog ? { catalog: j.catalog as CatalogHit } : null; }
+    return null;
   } catch { return null; }
+}
+
+/** Every supermarket product by name. */
+export async function catalogSearch(q: string, signal?: AbortSignal): Promise<CatalogHit[]> {
+  const r = await fetch(`${PRODUCTS_URL}?q=${encodeURIComponent(q.trim())}`, { signal: signal ?? AbortSignal.timeout(8000) });
+  if (!r.ok) return [];
+  const j = await r.json();
+  return Array.isArray(j) ? j : [];
+}
+
+/** A catalog hit that already has values → a food, straight away. */
+export function fromCatalog(h: CatalogHit): FoodItem | null {
+  if (!h.per100 || !h.cat) return null;
+  return fromShared({ code: h.code, name: h.name, cat: h.cat, per100: h.per100, size: h.size ?? 0, unitName: h.unitName ?? undefined, source: h.source ?? 'guess' });
+}
+
+const CAT_WORDS: [FoodCat, RegExp][] = [
+  ['alcohol', /בירה|יין|וודקה|ערק|ויסקי|ליקר|רום|ג'ין|סיידר/],
+  ['drinks', /משקה|מיץ|קולה|סודה|מים |^מים|תה |קפה|נקטר|לימונדה|שוקו|פריגת|ספרייט|פאנטה|אנרגיה/],
+  ['dairy', /חלב|יוגורט|גבינ|קוטג|שמנת|לבן|לבנה|מעדן|יופלה|דנונה|מילקי|חמאה/],
+  ['snacks', /חטיף|שוקולד|במבה|ביסלי|עוגי|וופל|ופל|צ'יפס|ממתק|עוגה|סוכרי|גלידה|קרקר|בייגלה|פריכי|מסטיק|דובונים/],
+  ['grains', /לחם|פיתה|קמח|אורז|פסטה|ספגטי|דגני|קורנפלקס|לחמני|באגט|טורטיה|קוסקוס|פתיתים|שיבולת|גרנולה/],
+  ['protein', /עוף|בקר|הודו|טונה|דג|ביצ|נקניק|שניצל|קבב|המבורגר|סלמון|פסטרמה|טופו|חזה/],
+  ['legumes', /חומוס|שעועית|עדשים|אפונה|פול/],
+  ['fats', /שמן|טחינה|מיונז|אגוז|שקדים|בוטנים|חמאת/],
+  ['fruit', /תפוח|בננה|ענבים|תות|פירות|מנגו|אפרסק|תמרים/],
+  ['veg', /ירקות|עגבני|מלפפון|חסה|גזר|תירס|פטריות|כרוב|פלפל/],
+];
+export function catFromName(name: string, liquid: boolean): FoodCat {
+  const hit = CAT_WORDS.find(([, rx]) => rx.test(name))?.[0];
+  if (hit === 'alcohol') return 'alcohol';
+  if (liquid) return 'drinks';
+  return hit ?? 'dishes';
 }
 
 /** Fire-and-forget: teach the shared database. Failures are silent — the product is saved on the phone anyway. */

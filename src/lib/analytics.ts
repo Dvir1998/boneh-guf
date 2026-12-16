@@ -6,7 +6,7 @@
 export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
-export type EventName = 'backup-on' | 'ai-photo' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught';
+export type EventName = 'backup-on' | 'ai-photo' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'backup-on': 'הפעיל גיבוי לענן',
@@ -24,6 +24,8 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'scan-ai': 'סריקה: הושלם ב־AI',
   'scan-unknown': 'סריקה: לא זוהה',
   'scan-taught': 'לימד מוצר חדש',
+  'scan-catalog': 'סריקה: זוהה מקבצי הרשתות',
+  'search-catalog': 'בחר מוצר מהסופר בחיפוש',
 };
 
 type GoatCounter = { count?: (v: { path: string; title?: string; event?: boolean }) => void };
