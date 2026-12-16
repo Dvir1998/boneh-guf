@@ -2,7 +2,11 @@
 // "new:ig = 14". The phone decides once whether a visit is new (it remembers that it already counted itself).
 import { bump, ipKey } from '../lib/sb.js';
 
-export const EVENTS = new Set(['new', 'old', 'open', 'install', 'onboarding-done', 'workout-start', 'quick-workout', 'workout-finish', 'restore-onboarding', 'backup-on', 'ai-photo', 'share']);
+export const EVENTS = new Set([
+  'new', 'old', 'open', 'install', 'onboarding-done', 'workout-start', 'quick-workout', 'workout-finish', 'restore-onboarding', 'backup-on', 'ai-photo', 'share',
+  'ret-d1', 'ret-w1', 'ret-m1', 'os-ios', 'os-android', 'os-other', 'hr-morning', 'hr-noon', 'hr-evening', 'hr-night',
+  ...['workout', 'library', 'nutrition', 'progress', 'settings', 'today'].map((t) => `scr-${t}`),
+]);
 
 /** A channel tag from a link (?ref=ig): short, lower case, letters/digits/-/_ only. */
 export function cleanSrc(v) {

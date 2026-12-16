@@ -52,18 +52,56 @@ function beacon(e: string) {
 
 const standalone = () => matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
+const localDay = (d = new Date()) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD on the phone's own clock
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** iPhone / Android / other — from the browser's own description, nothing more. */
+export function osOf(ua: string): 'ios' | 'android' | 'other' {
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile/i.test(ua))) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+}
+
+/** Coming back: the day after the first visit, a week later, a month later — each counted once per phone. */
+export function returnEvent(first: string, today: string, sent: (k: string) => boolean): string | null {
+  const d = daysBetween(first, today);
+  if (d === 1 && !sent('d1')) return 'ret-d1';
+  if (d >= 7 && d <= 13 && !sent('w1')) return 'ret-w1';
+  if (d >= 28 && d <= 45 && !sent('m1')) return 'ret-m1';
+  return null;
+}
+
+/** Part of the day a workout ended in. */
+export function hourBucket(h: number): string {
+  return h >= 5 && h < 11 ? 'hr-morning' : h >= 11 && h < 16 ? 'hr-noon' : h >= 16 && h < 21 ? 'hr-evening' : 'hr-night';
+}
+
+/** Which screens people actually open: each screen counted once a day per phone. */
+export function trackScreen(tab: string) {
+  if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
+  if (!/^[a-z]{3,12}$/.test(tab)) return;
+  const k = `sn-scr-${tab}`, today = localDay();
+  if (ls.get(k) === today) return;
+  ls.set(k, today); beacon(`scr-${tab}`);
+}
+
 /** First visit / install / one open per day — each phone counts itself once, nothing identifies it. */
 async function countVisit(hasProfile: () => Promise<boolean>) {
   const ch = channelFrom(location.search);
   if (ch && !ls.get('sn-src')) ls.set('sn-src', ch);
+  if (!ls.get('sn-first')) ls.set('sn-first', localDay());
   if (standalone()) {
     if (!ls.get('sn-inst')) { ls.set('sn-inst', '1'); ls.set('sn-seen', '1'); beacon('install'); }
   } else if (!ls.get('sn-seen')) {
     ls.set('sn-seen', '1');
     beacon((await hasProfile().catch(() => false)) ? 'old' : 'new');
   }
-  const today = new Date().toISOString().slice(0, 10);
-  if (ls.get('sn-open') !== today) { ls.set('sn-open', today); beacon('open'); }
+  const today = localDay();
+  if (ls.get('sn-open') !== today) {
+    ls.set('sn-open', today); beacon('open'); beacon(`os-${osOf(navigator.userAgent)}`);
+    const r = returnEvent(ls.get('sn-first') || today, today, (k) => !!ls.get(`sn-r-${k}`));
+    if (r) { ls.set(`sn-r-${r.slice(4)}`, '1'); beacon(r); }
+  }
 }
 
 function send(name: EventName) {
@@ -86,6 +124,7 @@ export function initAnalytics(hasProfile: () => Promise<boolean> = async () => f
 export function track(name: EventName) {
   if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
   beacon(name);
+  if (name === 'workout-finish') beacon(hourBucket(new Date().getHours()));
   if (window.goatcounter?.count) send(name);
   else if (pending.length < 20) pending.push(name);
 }

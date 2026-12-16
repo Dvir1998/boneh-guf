@@ -8,6 +8,15 @@ export const CHANNELS = {
 };
 const COLS = [['new', 'נכנסו לראשונה'], ['install', 'התקינו'], ['onboarding-done', 'סיימו הרשמה'], ['workout-finish', 'אימונים שהסתיימו'], ['open', 'פתיחות (יום־מכשיר)']];
 
+/** Usage blocks: label + the events in each, totalled over the whole period, every channel together. */
+export const USAGE = [
+  ['חוזרים', [['ret-d1', 'חזרו למחרת'], ['ret-w1', 'חזרו אחרי שבוע'], ['ret-m1', 'חזרו אחרי חודש']]],
+  ['מסכים (פתיחות ביום)', [['scr-workout', 'אימון'], ['scr-nutrition', 'תזונה'], ['scr-library', 'תרגילים'], ['scr-progress', 'התקדמות'], ['scr-settings', 'הגדרות']]],
+  ['פיצ\'רים', [['workout-finish', 'אימונים שהסתיימו'], ['quick-workout', 'אימון מהיר'], ['ai-photo', 'צילום ארוחה'], ['backup-on', 'הפעילו גיבוי']]],
+  ['מכשירים (פתיחות ביום)', [['os-ios', 'אייפון'], ['os-android', 'אנדרואיד'], ['os-other', 'מחשב / אחר']]],
+  ['מתי מתאמנים', [['hr-morning', 'בוקר 5–11'], ['hr-noon', 'צהריים 11–16'], ['hr-evening', 'ערב 16–21'], ['hr-night', 'לילה']]],
+];
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** rows [{day,k,n}] → { byChannel: {src: {ev: n}}, byDay: {day: {ev: n}} } */
@@ -59,7 +68,10 @@ h1{margin:0 0 4px;font-size:26px}p.s{margin:0 0 18px;opacity:.7}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:16px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 8px #1e244714}
 th,td{padding:9px 10px;text-align:center;font-size:14px;border-bottom:1px solid #f1e6da}th{background:#1E2447;color:#fff;font-weight:600}
 td:first-child,th:first-child{text-align:right}tr.t td{font-weight:700;background:#FFC72C33}h2{font-size:18px;margin:18px 0 8px}
-.wrap{overflow-x:auto}.health{background:#fff;border-radius:16px;padding:10px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wrap{overflow-x:auto}.usage{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:6px}
+.u{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 8px #1e244714}.u b{display:block;margin-bottom:6px}
+.row{display:grid;grid-template-columns:110px 1fr 40px;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+.row i{display:block;height:10px;border-radius:6px;background:#FF6B4A;min-width:2px}.row em{font-style:normal;font-weight:700;text-align:left}.health{background:#fff;border-radius:16px;padding:10px 14px;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .h{padding:4px 10px;border-radius:999px;font-weight:700;font-size:14px}.h.g{background:#d9f7e6;color:#11643a}.h.b{background:#ffd9d2;color:#9c2410}</style></head><body>
 <h1>סט נעים · מספרים</h1><p class="s">${days} הימים האחרונים · ספירה אנונימית, בלי עוגיות ובלי מידע אישי</p>
 ${healthHtml(health)}
@@ -67,6 +79,12 @@ ${healthHtml(health)}
 <h2>לפי ערוץ</h2><div class="wrap"><table><tr><th>ערוץ</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
 ${chans.map(([src, v]) => `<tr><td>${esc(CHANNELS[src] ?? src)}</td>${COLS.map(([k]) => td(v[k])).join('')}</tr>`).join('')}
 <tr class="t"><td>סה״כ</td>${COLS.map(([k]) => td(tot[k])).join('')}</tr></table></div>
+<h2>איך משתמשים</h2><div class="usage">${USAGE.map(([title, items]) => {
+  const vals = items.map(([k]) => chans.reduce((s2, [, v]) => s2 + (v[k] ?? 0), 0));
+  const max = Math.max(1, ...vals);
+  return `<div class="u"><b>${esc(title)}</b>${items.map(([, l], i) => `<div class="row"><span>${esc(l)}</span><i style="width:${Math.round((vals[i] / max) * 100)}%"></i><em>${vals[i].toLocaleString('he-IL')}</em></div>`).join('')}</div>`;
+}).join('')}</div>
+<p class="s">"חזרו למחרת" מתוך מי שנכנס לראשונה יום קודם: זה המדד הכי חשוב. מחזירות של 25% ומעלה זה סימן טוב.</p>
 <h2>לפי יום</h2><div class="wrap"><table><tr><th>יום</th><th>חדשים</th><th>התקנות</th><th>פתיחות</th><th>צילומי AI</th></tr>
 ${dayRows.map(([d, v]) => `<tr><td>${esc(d)}</td>${td(v.new)}${td(v.install)}${td(v.open)}${td(v['ai:all'])}</tr>`).join('')}</table></div>
 </body></html>`;

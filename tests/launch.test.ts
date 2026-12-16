@@ -43,3 +43,24 @@ describe('stats summary', () => {
     expect(byChannel.all).toBeUndefined();
   });
 });
+
+import { hourBucket, osOf, returnEvent } from '../src/lib/analytics';
+describe('usage signals', () => {
+  it('reads the phone kind', () => {
+    expect(osOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe('ios');
+    expect(osOf('Mozilla/5.0 (Linux; Android 15; Pixel 7)')).toBe('android');
+    expect(osOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('other');
+  });
+  it('counts each return once', () => {
+    const none = () => false;
+    expect(returnEvent('2026-12-15', '2026-12-16', none)).toBe('ret-d1');
+    expect(returnEvent('2026-12-15', '2026-12-17', none)).toBeNull();
+    expect(returnEvent('2026-12-01', '2026-12-09', none)).toBe('ret-w1');
+    expect(returnEvent('2026-12-01', '2026-12-09', (k) => k === 'w1')).toBeNull();
+    expect(returnEvent('2026-11-01', '2026-12-05', none)).toBe('ret-m1');
+  });
+  it('buckets workout hours', () => {
+    expect(hourBucket(7)).toBe('hr-morning'); expect(hourBucket(13)).toBe('hr-noon');
+    expect(hourBucket(19)).toBe('hr-evening'); expect(hourBucket(23)).toBe('hr-night'); expect(hourBucket(3)).toBe('hr-night');
+  });
+});

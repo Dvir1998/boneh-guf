@@ -1,4 +1,4 @@
-import { track } from './analytics';
+import { trackScreen, track } from './analytics';
 import { syncGymPreset } from './gym';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EX_BY_ID } from '../content/exercises';
@@ -69,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const setTab = (t: Tab) => {
+    trackScreen(t);
     setTabState(t);
     window.scrollTo({ top: 0 });
   };
