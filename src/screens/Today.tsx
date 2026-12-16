@@ -13,6 +13,7 @@ const Body3D = lazy(() => import('../components/Body3D'));
 /** 3D figure is an experiment: shown only with ?3d in the address (the 2D map is the real thing). */
 const TRY_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('3d');
 import { Sheet } from '../components/ui';
+import { ExplainerCard, ExplainerPlayer, explainerQueued, explainerSeen, markExplainerSeen } from '../components/Explainer';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId, Place } from '../content/types';
@@ -85,6 +86,8 @@ export function Today() {
   const [show3d, setShow3d] = useState(false);
   const [quickPick, setQuickPick] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [explainer, setExplainer] = useState(() => explainerQueued());
+  const [showExplainerCard, setShowExplainerCard] = useState(() => !explainerSeen() && !explainerQueued());
   const install = useInstall();
   const hour = useHour();
   const day = useDay(dayKey());
@@ -137,6 +140,9 @@ export function Today() {
           <div className="text-[13px] font-semibold opacity-90 mt-1">הסטודיו שלך. בכיס.</div>
         </div>
       </SkyHero>
+
+      {showExplainerCard && <ExplainerCard onPlay={() => setExplainer(true)} onDismiss={() => { markExplainerSeen(); setShowExplainerCard(false); }} />}
+      <ExplainerPlayer open={explainer} onClose={() => { setExplainer(false); setShowExplainerCard(false); }} />
 
       <header className="space-y-1.5 -mt-2 fade-in">
         <p className="muted">{greeting(hour)}, {profile.name}</p>

@@ -52,8 +52,8 @@ export const GYM_PHOTOS: { file: string; he: string }[] = [
 const NAIM_SPOTS: { equip: string; photo: string; he: string }[] = [
   { equip: 'pullupBar', photo: 'powerTower', he: 'מגדל מתח ומקבילים' },
   { equip: 'kettlebell', photo: 'kettlebells', he: 'פינת הקטלבלים' },
-  { equip: 'bench', photo: 'adjustBench', he: 'ספסל מתכוונן + משקולות יד' },
-  { equip: 'chair', photo: 'adjustBench', he: 'ספסל מתכוונן + משקולות יד' },
+  { equip: 'bench', photo: 'adjustBench', he: 'ספסל מתכוונן' },
+  { equip: 'chair', photo: 'adjustBench', he: 'ספסל מתכוונן' },
   { equip: 'dumbbells', photo: 'dumbbells', he: 'מתלה משקולות היד' },
 ];
 

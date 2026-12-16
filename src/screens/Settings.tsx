@@ -3,6 +3,7 @@ import { ArrowRight, Download, Share2, Upload } from 'lucide-react';
 import { canShareFile, isPersisted, makeBackup, restoreBackup } from '../lib/backupFile';
 import { IosInstallCard } from '../components/PhoneMove';
 import { useEffect, useRef, useState } from 'react';
+import { ExplainerButton, ExplainerPlayer } from '../components/Explainer';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { Chips, NumField, Sheet } from '../components/ui';
 import { EQUIP_HE } from '../content/muscles';
@@ -30,6 +31,7 @@ export function Settings() {
   const { profile, saveProfile, setTab, reload } = useApp();
   const [p, setP] = useState<Profile | null>(profile);
   const [msg, setMsg] = useState('');
+  const [explainer, setExplainer] = useState(false);
   const [lastBackup, setLastBackup] = useState<number | null>(null);
   const [reset, setReset] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -66,6 +68,8 @@ export function Settings() {
         <button className="btn btn-ghost !min-h-0 !p-2" onClick={() => setTab('today')} aria-label="חזרה"><ArrowRight size={20} /></button>
         <h1 className="text-2xl font-extrabold">הגדרות</h1>
       </div>
+      <ExplainerButton onPlay={() => setExplainer(true)} />
+      <ExplainerPlayer open={explainer} onClose={() => setExplainer(false)} />
 
       <section className="card p-4 space-y-3">
         <div className="section-title">פרופיל</div>
@@ -198,7 +202,7 @@ export function Settings() {
         <Credits />
         <p className="text-sm font-bold">עדכון אחרון של האפליקציה בטלפון: <span className="ltr">{__BUILD__}</span></p>
         <UpdateButton />
-        <p className="text-sm muted">סט נעים · גרסה 10.3 (חדש: בכל תרגיל בחדר הכושר רואים לאיזה מכשיר ללכת, עם תמונה מהסטודיו; קודם: שרת חזק יותר לגיבויים ולמאגר הברקודים; גיבוי אוטומטי מוצפן לענן עם קוד שחזור, סיכום שבועי במסך הבית, מונה צילומי AI, מאגר ברקודים משותף; 156 מזונות ומשקאות חדשים — בירות, יינות, קוקטיילים וקפה, חיפוש שמבין טעויות ומנות כמו שליש וחצי ליטר; קודם: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
+        <p className="text-sm muted">סט נעים · גרסה 10.4 (חדש: סרטון הסבר של 2 דקות עם קריינות, והסבר מלא איך מחושבות הקלוריות; קודם: בכל תרגיל בחדר הכושר רואים לאיזה מכשיר ללכת, עם תמונה מהסטודיו; שרת חזק יותר לגיבויים ולמאגר הברקודים; גיבוי אוטומטי מוצפן לענן עם קוד שחזור, סיכום שבועי במסך הבית, מונה צילומי AI, מאגר ברקודים משותף; 156 מזונות ומשקאות חדשים — בירות, יינות, קוקטיילים וקפה, חיפוש שמבין טעויות ומנות כמו שליש וחצי ליטר; קודם: צלם את המנה וקבל ניתוח, סריקת ברקוד גם באייפון, מאמן שמופיע במנוחה עם בדיחות ועובדות, נגן מוזיקה באימון, מעבר לטלפון חדש; קודם: שם ומיתוג חדשים: סט נעים; תחזית יעד: מתי תגיע למשקל היעד לפי הקצב שלך; כפתורי הוספה נקיים בתזונה; מקרבי ירך: מכונה, כבל, גומייה ושכיבה על הצד; 7 מאמנים עם קול אנושי משלהם: אלון, נועה, הסמל צביקה, שקד, מוטי, ליה ורז, תמונות מכשירים מנעים, מסך אימון חדש, משקל במתח ומקבילים, שמיים חיים, מאמן באימון, מפת שרירים, התקדמות ושיאים, תזונה חדשה). תמונות תרגילים: free-exercise-db (נחלת הכלל). ההמלצות באפליקציה כלליות ואינן ייעוץ רפואי או תזונתי.</p>
         <p className="text-xs muted">סטטיסטיקה אנונימית (GoatCounter): נספרים רק ביקורים ופעולות כלליות כמו "התחיל אימון". בלי שם, בלי נתוני אימון, בלי עוגיות.</p>
         <button className="btn btn-danger w-full" onClick={() => setReset(1)}>איפוס כל הנתונים</button>
       </section>

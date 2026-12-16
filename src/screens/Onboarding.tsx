@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { DumbbellEditor } from '../components/DumbbellEditor';
 import { GYMS } from '../content/gyms';
 import { applyGym } from '../lib/gym';
+import { queueExplainer } from '../components/Explainer';
 import { BodyFields, GoalFields } from '../components/GoalFields';
 import { RestoreFromOldPhone } from '../components/PhoneMove';
 
@@ -187,7 +188,7 @@ export function Onboarding() {
       <div className="fixed bottom-0 inset-x-0 p-4 flex gap-3 max-w-lg mx-auto" style={{ paddingBottom: 'calc(1rem + var(--safe-b))' }}>
         {step > 0 && <button className="btn btn-ghost" onClick={() => setStep(step - 1)}>חזרה</button>}
         <button className="btn btn-primary flex-1 text-lg" disabled={!cur.ok}
-          onClick={() => { if (last) { track('onboarding-done'); saveProfile({ ...p, name: p.name.trim() }); } else setStep(step + 1); }}>
+          onClick={() => { if (last) { track('onboarding-done'); queueExplainer(); saveProfile({ ...p, name: p.name.trim() }); } else setStep(step + 1); }}>
           {last ? 'יאללה, מתחילים! 🚀' : 'המשך'}
         </button>
       </div>

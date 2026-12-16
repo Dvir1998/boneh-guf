@@ -29,6 +29,12 @@ async function run(engine, device, tag) {
     await btn('המשך').click(); await btn('המשך').click(); await btn('יאללה, מתחילים').click(); await page.waitForTimeout(800);
     await page.getByRole('navigation').waitFor({ timeout: 5000 });
   });
+  await step('explainer video pops up and closes', async () => {
+    const dlg = page.getByRole('dialog', { name: 'סרטון הסבר על האפליקציה' });
+    await dlg.waitFor({ timeout: 4000 });
+    await page.getByRole('button', { name: 'הבנתי, בוא נתחיל' }).click(); await page.waitForTimeout(300);
+    if (await dlg.isVisible()) throw new Error('still open');
+  });
   for (const t of ['היום', 'אימון', 'תרגילים', 'תזונה', 'התקדמות']) {
     await step(`tab ${t}`, async () => { await nav(t); await page.waitForTimeout(600); const n = await page.locator('#root').innerText(); if (n.trim().length < 40) throw new Error('screen looks empty'); });
   }

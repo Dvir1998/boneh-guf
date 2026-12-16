@@ -1,4 +1,4 @@
-import { GOAL_HE, isTeen, LEVEL_HE, LIFESTYLE_HE, rateRange, type Energy, type Goal, type Lifestyle } from '../engine/nutrition';
+import { GOAL_HE, isTeen, proteinWeight, LEVEL_HE, LIFESTYLE_HE, rateRange, type Energy, type Goal, type Lifestyle } from '../engine/nutrition';
 import type { Profile } from '../engine/model';
 import { energyFor, targetsFor } from '../lib/nutri';
 import { Chips, NumField } from './ui';
@@ -66,11 +66,13 @@ export function EnergyExplain({ p, open = false }: { p: Profile; open?: boolean 
         ...(e.goalDelta ? [['תוספת לבניית שריר', sgn(e.goalDelta)] as [string, string]] : []),
       ]
     : [
-        ['שריפה במנוחה (BMR)', `${e.bmr}`, `נוסחת Mifflin–St Jeor לפי מין, גיל (${p.age}), גובה (${p.heightCm}) ומשקל (${p.weightKg})`],
+        ['שריפה במנוחה (BMR)', `${e.bmr}`, `נוסחת Mifflin–St Jeor לפי מין, גיל (${p.age}), גובה (${p.heightCm}) ומשקל (${p.weightKg}). ${(p.sex ?? 'male') === 'female' ? 'אצל אישה היא נותנת כ־166 קק״ל פחות מאשר לגבר באותו גוף, כי בממוצע יש לנשים פחות מסת שריר' : 'אצל גבר היא נותנת כ־166 קק״ל יותר מאשר לאישה באותו גוף, כי בממוצע יש לגברים יותר מסת שריר'}`],
         [`× ${LEVEL_HE[e.level]}`, `${e.maintenance}`, `${p.lifestyle ? LIFESTYLE_HE[p.lifestyle] : LIFESTYLE_HE.sitting} + ${train} אימונים בשבוע. זה מה שהגוף שורף ביום — במספר הזה המשקל נשאר`],
         ...(e.goalDelta ? [[e.goalDelta < 0 ? 'גירעון לחיטוב' : 'עודף לבניית שריר', sgn(e.goalDelta)] as [string, string]] : []),
       ];
   if (e.adjust) rows.push(['תיקון מהבדיקות השבועיות', sgn(e.adjust), 'לפי איך שהמשקל שלך זז בפועל']);
+  const protRefW = proteinWeight({ heightCm: p.heightCm, weightKg: p.weightKg });
+  const protPerKg = teen ? Math.min(p.proteinPerKg ?? 2, 1.8) : (p.proteinPerKg ?? 2);
   const floored = e.kcal === e.floor && e.maintenance + e.goalDelta + e.adjust < e.floor;
   return (
     <details className="rounded-2xl bg-black/20 p-3" open={open}>
@@ -81,7 +83,11 @@ export function EnergyExplain({ p, open = false }: { p: Profile; open?: boolean 
         ))}
         {floored && <li className="text-xs text-amber-300">היעד לא יורד מתחת ל־<span className="ltr">{e.floor}</span> — {teen ? 'בגיל גדילה' : 'מתחת לשריפה במנוחה'} זה כבר לא בריא.</li>}
         <li className="flex justify-between gap-2 border-t border-white/10 pt-1.5"><span className="font-bold">היעד היומי</span><b className="ltr text-amber-300">{e.kcal}</b></li>
-        <li className="text-xs muted">חלבון <span className="ltr">{t.p}</span> ג׳ · שומן <span className="ltr">{t.f}</span> ג׳ (כרבע מהקלוריות) · פחמימות <span className="ltr">{t.c}</span> ג׳ (השאר).</li>
+        <li className="text-xs muted space-y-0.5">
+          <div><b>חלבון <span className="ltr">{t.p}</span> ג׳</b> — {protRefW !== p.weightKg ? <>לפי <span className="ltr">{protRefW}</span> ק״ג (המשקל ב־BMI 25), כי חלבון נקבע לפי השריר ולא לפי השומן</> : <><span className="ltr">{protPerKg}</span> ג׳ לכל ק״ג משקל גוף</>}. הטווח שהמחקר ממליץ לבניית שריר: 1.6–2.2 ג׳ לק״ג, לגברים ולנשים כאחד.</div>
+          <div><b>שומן <span className="ltr">{t.f}</span> ג׳</b> — רבע מהקלוריות ולא פחות מ־0.6 ג׳ לק״ג, חשוב לאיזון ההורמונלי.</div>
+          <div><b>פחמימות <span className="ltr">{t.c}</span> ג׳</b> — כל השאר: הדלק לאימונים.</div>
+        </li>
         <li className="text-xs muted">אף נוסחה לא קולעת לכל אדם — הטעות הרגילה היא כ־10% לכל כיוון. לכן האפליקציה עוקבת אחרי השקילות שלך ומציעה כל שבוע תיקון קטן, עד שהיעד מדויק לגוף שלך.</li>
         {teen && <li className="text-xs text-amber-300">מתחת לגיל 19: בלי דיאטות. אם יש שאלה על משקל — לרופא/ת המשפחה או לדיאטנית.</li>}
       </ul>
