@@ -13,6 +13,7 @@ export const USAGE = [
   ['חוזרים', [['ret-d1', 'חזרו למחרת'], ['ret-w1', 'חזרו אחרי שבוע'], ['ret-m1', 'חזרו אחרי חודש']]],
   ['מסכים (פתיחות ביום)', [['scr-workout', 'אימון'], ['scr-nutrition', 'תזונה'], ['scr-library', 'תרגילים'], ['scr-progress', 'התקדמות'], ['scr-settings', 'הגדרות']]],
   ['פיצ\'רים', [['workout-finish', 'אימונים שהסתיימו'], ['quick-workout', 'אימון מהיר'], ['ai-photo', 'צילום ארוחה'], ['backup-on', 'הפעילו גיבוי'], ['explainer-open', 'פתחו סרטון הסבר'], ['explainer-done', 'צפו עד הסוף']]],
+  ['סריקות ברקוד', [['scan-shared', 'זוהה מהמאגר שלנו'], ['scan-off', 'זוהה מ־Open Food Facts'], ['scan-ai', 'שם בלבד, הושלם ב־AI'], ['scan-unknown', 'לא זוהה'], ['scan-taught', 'לימדו מוצר חדש']]],
   ['מכשירים (פתיחות ביום)', [['os-ios', 'אייפון'], ['os-android', 'אנדרואיד'], ['os-other', 'מחשב / אחר']]],
   ['מתי מתאמנים', [['hr-morning', 'בוקר 5–11'], ['hr-noon', 'צהריים 11–16'], ['hr-evening', 'ערב 16–21'], ['hr-night', 'לילה']]],
 ];
@@ -21,17 +22,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** rows [{day,k,n}] → { byChannel: {src: {ev: n}}, byDay: {day: {ev: n}} } */
 export function summarize(rows) {
-  const byChannel = {}, byDay = {}, health = {};
+  const byChannel = {}, byDay = {}, health = {}, missed = {};
   for (const { day, k, n } of rows) {
     const i = k.lastIndexOf(':');
     const ev = k.slice(0, i), src = k.slice(i + 1);
     if (ev === 'ai') { (byDay[day] ??= {})[`ai:${src}`] = n; continue; }
+    if (ev === 'miss') { missed[src] = (missed[src] ?? 0) + n; continue; }
     if (ev === 'health-ok' || ev === 'health-fail') { ((health[day] ??= {})[src] ??= { ok: 0, fail: 0 })[ev === 'health-ok' ? 'ok' : 'fail'] += n; continue; }
     const c = (byChannel[src] ??= {}), d = (byDay[day] ??= {});
     c[ev] = (c[ev] ?? 0) + n;
     d[ev] = (d[ev] ?? 0) + n;
   }
-  return { byChannel, byDay, health };
+  return { byChannel, byDay, health, missed };
 }
 
 const HEALTH_HE = { ai: 'צילום AI', barcodes: 'מאגר ברקודים', backup: 'גיבוי לענן' };
@@ -52,8 +54,9 @@ export default async function handler(req, res) {
   const days = Math.min(365, Math.max(1, Number(req.query?.days) || 30));
   const rows = await rpc('stats', { days }).catch(() => null);
   if (!rows) return res.status(502).send('store');
-  const { byChannel, byDay, health } = summarize(rows);
-  if (req.query?.format === 'json') return res.status(200).json({ days, byChannel, byDay, health });
+  const { byChannel, byDay, health, missed } = summarize(rows);
+  if (req.query?.format === 'json') return res.status(200).json({ days, byChannel, byDay, health, missed });
+  const missTop = Object.entries(missed).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 25);
 
   const chans = Object.entries(byChannel).sort((a, b) => (b[1].new ?? 0) - (a[1].new ?? 0));
   const tot = Object.fromEntries(COLS.map(([k]) => [k, chans.reduce((s, [, v]) => s + (v[k] ?? 0), 0)]));
@@ -85,6 +88,7 @@ ${chans.map(([src, v]) => `<tr><td>${esc(CHANNELS[src] ?? src)}</td>${COLS.map((
   return `<div class="u"><b>${esc(title)}</b>${items.map(([, l], i) => `<div class="row"><span>${esc(l)}</span><i style="width:${Math.round((vals[i] / max) * 100)}%"></i><em>${vals[i].toLocaleString('he-IL')}</em></div>`).join('')}</div>`;
 }).join('')}</div>
 <p class="s">"חזרו למחרת" מתוך מי שנכנס לראשונה יום קודם: זה המדד הכי חשוב. מחזירות של 25% ומעלה זה סימן טוב.</p>
+<h2>ברקודים שנסרקו ולא זוהו</h2>${missTop.length ? `<p class="s">כל מוצר כאן כדאי ללמד פעם אחת (צילום התווית) — ומאותו רגע הוא מזוהה אצל כולם.</p><div class="wrap"><table><tr><th>ברקוד</th><th>כמה פעמים</th></tr>${missTop.map(([c, n]) => `<tr><td dir="ltr">${esc(c)}</td><td>${n}</td></tr>`).join('')}</table></div>` : '<p class="s">עוד אין.</p>'}
 <h2>לפי יום</h2><div class="wrap"><table><tr><th>יום</th><th>חדשים</th><th>התקנות</th><th>פתיחות</th><th>צילומי AI</th></tr>
 ${dayRows.map(([d, v]) => `<tr><td>${esc(d)}</td>${td(v.new)}${td(v.install)}${td(v.open)}${td(v['ai:all'])}</tr>`).join('')}</table></div>
 </body></html>`;

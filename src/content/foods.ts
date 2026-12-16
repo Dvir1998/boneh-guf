@@ -416,3 +416,19 @@ export function servings(x: FoodItem): { he: string; g: number }[] {
 export const isLiquid = (x: FoodItem) => x.cat === 'drinks' || x.cat === 'alcohol';
 
 export const FOOD_BY_ID: Record<string, FoodItem> = Object.fromEntries(FOODS.map((x) => [x.id, x]));
+
+/** Edible grams of one egg by the size printed on Israeli cartons (S 43–53, M 53–63, L 63–73, XL 73+ g with shell). */
+const EGG_G: Record<string, number> = { S: 42, M: 51, L: 60, XL: 68 };
+export function eggSize(name: string): keyof typeof EGG_G | null {
+  if (!/ביצ|egg/i.test(name)) return null;
+  const m = name.toUpperCase().match(/(?:^|[^A-Z])(XL|L|M|S)(?![A-Z])/);
+  return (m?.[1] as keyof typeof EGG_G) ?? null;
+}
+/** A scanned egg carton is counted per egg of the right size, never as a whole carton or the wrong size. */
+export function withEggUnit<T extends Partial<FoodItem>>(f: T): T & Pick<FoodItem, 'unit' | 'units'> {
+  const size = eggSize(f.he ?? '');
+  if (!size) return f;
+  const egg = { he: `ביצה ${size}`, g: EGG_G[size] };
+  const rest = [f.unit, ...(f.units ?? [])].filter((u): u is { he: string; g: number } => !!u && !/ביצה/.test(u.he));
+  return { ...f, unit: egg, units: rest.length ? rest : undefined };
+}

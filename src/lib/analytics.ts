@@ -6,7 +6,7 @@
 export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
-export type EventName = 'backup-on' | 'ai-photo' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done';
+export type EventName = 'backup-on' | 'ai-photo' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'backup-on': 'הפעיל גיבוי לענן',
@@ -19,6 +19,11 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'restore-onboarding': 'עבר מטלפון אחר',
   'explainer-open': 'פתח סרטון הסבר',
   'explainer-done': 'צפה בסרטון ההסבר עד הסוף',
+  'scan-shared': 'סריקה: זוהה מהמאגר',
+  'scan-off': 'סריקה: זוהה מ־OFF',
+  'scan-ai': 'סריקה: הושלם ב־AI',
+  'scan-unknown': 'סריקה: לא זוהה',
+  'scan-taught': 'לימד מוצר חדש',
 };
 
 type GoatCounter = { count?: (v: { path: string; title?: string; event?: boolean }) => void };
@@ -46,8 +51,8 @@ export function channelFrom(search: string): string | null {
   return /^[a-z0-9_-]{1,24}$/.test(v) ? v : null;
 }
 
-function beacon(e: string) {
-  const url = `${HIT_URL}?e=${encodeURIComponent(e)}&s=${encodeURIComponent(ls.get('sn-src') || 'direct')}`;
+function beacon(e: string, extra = '') {
+  const url = `${HIT_URL}?e=${encodeURIComponent(e)}&s=${encodeURIComponent(ls.get('sn-src') || 'direct')}${extra}`;
   try { if (navigator.sendBeacon?.(url)) return; } catch { /* fall through */ }
   fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {});
 }
@@ -123,9 +128,9 @@ export function initAnalytics(hasProfile: () => Promise<boolean> = async () => f
   window.addEventListener('appinstalled', () => track('install'));
 }
 
-export function track(name: EventName) {
+export function track(name: EventName, code?: string) {
   if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
-  beacon(name);
+  beacon(name, code && /^\d{8,13}$/.test(code) ? `&c=${code}` : '');
   if (name === 'workout-finish') beacon(hourBucket(new Date().getHours()));
   if (window.goatcounter?.count) send(name);
   else if (pending.length < 20) pending.push(name);

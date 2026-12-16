@@ -56,3 +56,44 @@ export async function readFromPhoto(file: Blob): Promise<string | null> {
     return r.find((x) => validFoodCode(x.rawValue))?.rawValue ?? null;
   } finally { bmp.close?.(); }
 }
+
+/**
+ * Accepts a code only once the same digits were read twice (in a row or within the last few reads).
+ * One misread frame — a smudged bar that still passes the check digit — can't pick the wrong product.
+ */
+export function makeConfirmer(need = 2, window = 6) {
+  const seen: string[] = [];
+  return (code: string | null): string | null => {
+    seen.push(code ?? '');
+    if (seen.length > window) seen.shift();
+    if (!code) return null;
+    return seen.filter((c) => c === code).length >= need ? code : null;
+  };
+}
+
+/** The guide-box band of a video frame, scaled up, so small or distant codes get enough pixels per bar. */
+export function cropBand(v: HTMLVideoElement, canvas: HTMLCanvasElement): HTMLCanvasElement | null {
+  const w = v.videoWidth, h = v.videoHeight;
+  if (!w || !h) return null;
+  const sx = Math.round(w * 0.08), sw = Math.round(w * 0.84);
+  const sy = Math.round(h * 0.25), sh = Math.round(h * 0.5);
+  const scale = Math.min(2, 1600 / sw);
+  canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** iPhone Pro / Android: continuous focus and a little zoom, so the phone can stay far enough to focus. Best effort. */
+export async function tuneCamera(track: MediaStreamTrack): Promise<{ torch: boolean }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const caps: any = (track as any).getCapabilities?.() ?? {};
+  const adv: Record<string, unknown>[] = [];
+  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) adv.push({ focusMode: 'continuous' });
+  if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max >= 1.5) adv.push({ zoom: Math.min(caps.zoom.max, 2) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const a of adv) await track.applyConstraints({ advanced: [a as any] }).catch(() => {});
+  return { torch: !!caps.torch };
+}

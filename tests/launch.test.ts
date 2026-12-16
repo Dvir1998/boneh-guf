@@ -64,3 +64,28 @@ describe('usage signals', () => {
     expect(hourBucket(19)).toBe('hr-evening'); expect(hourBucket(23)).toBe('hr-night'); expect(hourBucket(3)).toBe('hr-night');
   });
 });
+
+import { eggSize, withEggUnit } from '../src/content/foods';
+import { makeConfirmer } from '../src/lib/barcode';
+describe('scanning accuracy', () => {
+  it('egg size from the carton name', () => {
+    expect(eggSize('ביצים L תנובה 12 יח׳')).toBe('L');
+    expect(eggSize('ביצים טריות גודל M')).toBe('M');
+    expect(eggSize('ביצי חופש XL')).toBe('XL');
+    expect(eggSize('ביצים')).toBeNull();
+    expect(eggSize('Milka L')).toBeNull();
+  });
+  it('a scanned egg carton counts per egg of its size', () => {
+    const f = withEggUnit({ he: 'ביצים M', unit: { he: 'אריזה', g: 600 } });
+    expect(f.unit).toEqual({ he: 'ביצה M', g: 51 });
+    expect(f.units).toEqual([{ he: 'אריזה', g: 600 }]);
+    expect(withEggUnit({ he: 'ביצים L' }).unit).toEqual({ he: 'ביצה L', g: 60 });
+  });
+  it('one stray read never picks a product; two matching reads do', () => {
+    const c = makeConfirmer(2, 6);
+    expect(c('7290000000015')).toBeNull();
+    expect(c('7290000000022')).toBeNull();
+    expect(c(null)).toBeNull();
+    expect(c('7290000000015')).toBe('7290000000015');
+  });
+});

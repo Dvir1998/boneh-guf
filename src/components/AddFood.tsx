@@ -1,7 +1,8 @@
+import { track } from '../lib/analytics';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, Search, Trash2 } from 'lucide-react';
+import { Camera, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CAT_HE, FOOD_BY_ID, isLiquid, servings, type FoodCat, type FoodItem } from '../content/foods';
+import { CAT_HE, FOOD_BY_ID, isLiquid, servings, withEggUnit, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
 import { aiLeftText, analyzeByName, analyzeLabel, photoToJpeg, useAiLeft } from '../lib/foodAI';
 import { shareProduct, sharedLookup, type ShareSource } from '../lib/products';
@@ -11,7 +12,7 @@ import { db, type MealId } from '../data/db';
 import { portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
 import { hasRealName, lookupBarcode } from '../lib/off';
-import { getDetector, readFromPhoto, validFoodCode } from '../lib/barcode';
+import { cropBand, getDetector, makeConfirmer, readFromPhoto, tuneCamera, validFoodCode } from '../lib/barcode';
 import { uid } from '../lib/store';
 import { Chips, NumField, Sheet } from './ui';
 
@@ -113,7 +114,9 @@ function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCod
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
-  const [status, setStatus] = useState<'starting' | 'live' | 'reading'>('starting');
+  const [status, setStatus] = useState<'starting' | 'live' | 'reading' | 'confirming'>('starting');
+  const [torch, setTorch] = useState<boolean | null>(null);
+  const torchTrack = useRef<MediaStreamTrack | null>(null);
   const [manual, setManual] = useState('');
   const [slow, setSlow] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => setSlow(true), 7000); return () => clearTimeout(t); }, []);
@@ -134,19 +137,28 @@ function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCod
         v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.muted = true; // iOS shows black without these
         v.srcObject = stream;
         await v.play();
+        const track = stream.getVideoTracks()[0];
+        if (track) tuneCamera(track).then((t) => { if (!stopped) setTorch(t.torch ? false : null); torchTrack.current = track; });
         const det = await getDetector();
         if (stopped) return;
         setStatus('live');
+        const confirm = makeConfirmer(2, 6);
+        const canvas = document.createElement('canvas');
+        let n = 0;
         const tick = async () => {
           if (stopped || !video.current) return;
           try {
             if (video.current.readyState >= 2) {
-              const r = await det.detect(video.current);
-              const hit = r.find((x) => validFoodCode(x.rawValue));
-              if (hit) { navigator.vibrate?.(60); stopped = true; cb.current(hit.rawValue); return; }
+              // alternate: the enlarged guide-box band (small / far codes) and the whole frame (code outside the box)
+              const src = n++ % 3 === 2 ? video.current : cropBand(video.current, canvas) ?? video.current;
+              const r = await det.detect(src);
+              const code = r.find((x) => validFoodCode(x.rawValue))?.rawValue ?? null;
+              const ok = confirm(code);
+              if (code && !ok) setStatus('confirming');
+              if (ok) { navigator.vibrate?.(60); stopped = true; cb.current(ok); return; }
             }
           } catch { /* frame not ready */ }
-          timer = window.setTimeout(tick, 250);
+          timer = window.setTimeout(tick, 120);
         };
         tick();
       } catch (e) {
@@ -175,7 +187,12 @@ function Scanner({ onCode, onNoCode }: { onCode: (code: string) => void; onNoCod
         <div className="relative">
           <video ref={video} className="w-full rounded-2xl bg-black aspect-[4/3] object-cover" muted playsInline autoPlay aria-label="מצלמה לסריקת ברקוד" />
           <div className="absolute inset-x-[12%] top-1/2 -translate-y-1/2 h-[34%] rounded-xl border-2 border-amber-300/90 pointer-events-none" aria-hidden />
-          {status !== 'live' && <div className="absolute inset-0 grid place-items-center text-white text-sm" role="status">{status === 'reading' ? 'קורא את התמונה…' : 'פותח מצלמה…'}</div>}
+          {(status === 'starting' || status === 'reading') && <div className="absolute inset-0 grid place-items-center text-white text-sm" role="status">{status === 'reading' ? 'קורא את התמונה…' : 'פותח מצלמה…'}</div>}
+          {status === 'confirming' && <div className="absolute bottom-2 inset-x-0 text-center text-white text-sm font-bold drop-shadow" role="status">קולט… החזק יציב רגע</div>}
+          {torch !== null && (
+            <button className="absolute top-2 left-2 rounded-full px-3 py-1.5 text-sm font-bold" style={{ background: torch ? '#FFC72C' : 'rgba(0,0,0,.55)', color: torch ? '#1E2447' : '#fff' }}
+              onClick={async () => { const t = !torch; await torchTrack.current?.applyConstraints({ advanced: [{ torch: t } as MediaTrackConstraintSet] }).catch(() => {}); setTorch(t); }}>🔦 {torch ? 'כבה פנס' : 'פנס'}</button>
+          )}
         </div>
       )}
       {!err && <p className="text-sm muted text-center">{slow
@@ -231,7 +248,7 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
       unit: unitName.trim() && unitG ? { he: unitName.trim(), g: unitG } : undefined,
     };
     await db.myFoods.put(food);
-    if (food.barcode) void shareProduct(food, source);
+    if (food.barcode) { void shareProduct(food, source); track('scan-taught'); }
     onSaved(food);
   };
   return (
@@ -308,25 +325,27 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
   const toCustom = (d: Partial<FoodItem>, msg: string, src?: ShareSource) => { setDraft(d); setDraftSrc(src); setMode('custom'); setBusy(msg); };
   const onCode = async (code: string) => {
     const mine = await db.myFoods.where('barcode').equals(code).first();
-    if (mine) { setPicked(mine); return; }
+    if (mine) { setPicked(withEggUnit(mine)); return; }
     setBusy('מחפש את המוצר…');
     if (!navigator.onLine) { toCustom({ barcode: code, src: 'custom' }, 'אין חיבור לאינטרנט — אפשר להוסיף ידנית מהתווית.'); return; }
     // 1. the shared database — products other people already taught
     const shared = await sharedLookup(code);
-    if (shared) { await db.myFoods.put(shared); setBusy(''); setPicked(shared); return; }
+    if (shared) { track('scan-shared'); const f = withEggUnit(shared); await db.myFoods.put(f); setBusy(''); setPicked(f); return; }
     // 2. Open Food Facts
     let off: Awaited<ReturnType<typeof lookupBarcode>> = null;
     try { off = await lookupBarcode(code); } catch { /* offline or slow — fall through */ }
-    if (off?.complete) { await db.myFoods.put(off.food); setBusy(''); setPicked(off.food); return; }
+    if (off?.complete) { track('scan-off'); const f = withEggUnit(off.food); await db.myFoods.put(f); setBusy(''); setPicked(f); return; }
     // 3. known by name but without values → ask the AI for this product's usual label values
     if (off && hasRealName(off.food)) {
+      track('scan-ai');
       setBusy(`מצאתי: ${off.food.he}. משלים את הערכים…`);
       try {
         const r = await analyzeByName(off.food.he, code);
         if (!r.notProduct && (r.per100.kcal > 0 || r.liquid)) { // zero-calorie drinks are real answers
-          toCustom({ ...off.food, he: r.name || off.food.he, cat: r.liquid ? 'drinks' : off.food.cat, src: 'custom', per100: r.per100,
-            unit: off.food.unit ?? (r.size > 0 ? { he: r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: r.size } : undefined) },
-          r.source === 'known' ? `זיהיתי: ${r.name || off.food.he}. מילאתי את הערכים הרגילים שלו — אם יש לך את האריזה, צילום של טבלת הערכים יהיה מדויק עוד יותר.`
+          // keep the product's own Hebrew name ("ביצים L" must stay L) — the AI only fills the values
+          toCustom(withEggUnit({ ...off.food, he: /[\u05d0-\u05ea]/.test(off.food.he) ? off.food.he : r.name || off.food.he, cat: r.liquid ? 'drinks' : off.food.cat, src: 'custom', per100: r.per100,
+            unit: off.food.unit ?? (r.size > 0 ? { he: r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה', g: r.size } : undefined) }),
+          r.source === 'known' ? `זיהיתי: ${/[\u05d0-\u05ea]/.test(off.food.he) ? off.food.he : r.name || off.food.he}. מילאתי את הערכים הרגילים שלו — אם יש לך את האריזה, צילום של טבלת הערכים יהיה מדויק עוד יותר.`
             : `מצאתי: ${off.food.he}, אבל בלי ערכים — מילאתי הערכה לפי סוג המוצר. עדיף לצלם את טבלת הערכים.`, r.source);
           return;
         }
@@ -334,6 +353,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
       toCustom({ ...off.food, src: 'custom' }, `מצאתי: ${off.food.he}, אבל בלי ערכים תזונתיים. צלם את טבלת הערכים ואמלא לבד.`);
       return;
     }
+    track('scan-unknown', code);
     toCustom({ barcode: code, src: 'custom' }, 'הברקוד נקרא ✓ אבל המוצר עוד לא מוכר. צלם אותו (או את טבלת הערכים) ואמלא לבד — ומעכשיו הוא יזוהה בסריקה, גם אצל אחרים.');
   };
 
@@ -348,6 +368,12 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
               <button key={m.id} className={`chip shrink-0 !min-h-[36px] !py-1 !px-3 text-sm ${meal === m.id ? 'chip-on' : ''}`} aria-pressed={meal === m.id} onClick={() => setMeal(m.id)}>{m.icon} {m.he}</button>
             ))}
           </div>
+          {mode !== 'scan' && (
+            <button className="w-full rounded-2xl p-3 flex items-center gap-3 text-right" style={{ background: '#FF6B4A', color: '#fff' }} onClick={() => { setMode('scan'); setBusy(''); setDraft(undefined); }}>
+              <span className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'rgba(255,255,255,.2)' }} aria-hidden><ScanBarcode size={24} /></span>
+              <span className="flex-1"><b className="text-lg block leading-tight">סרוק ברקוד</b><span className="text-sm opacity-90">הכי מהיר — הערכים נכנסים לבד</span></span>
+            </button>
+          )}
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {([['search', '🔎 חיפוש'], ['ideas', '🍽️ ארוחות'], ['quick', '⚡ מהיר'], ['recent', '🕘 אחרונים'], ['saved', '⭐ ארוחות שמורות'], ['scan', '📷 ברקוד'], ['custom', '✍️ ידני']] as [Mode, string][]).map(([m, l]) => (
               <button key={m} className={`chip shrink-0 !min-h-[40px] !py-1.5 text-sm ${mode === m ? 'chip-on' : ''}`} onClick={() => { setMode(m); setBusy(''); setDraft(undefined); }}>{l}</button>
@@ -449,9 +475,6 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
           {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
           {mode === 'scan' && <Scanner onCode={onCode} onNoCode={() => { setDraft({}); setBusy(''); setMode('custom'); }} />}
           {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} initialSource={draftSrc} onSaved={(f) => { setBusy(''); setPicked(f); }} onSearch={() => { setBusy(''); setMode('search'); }} />}
-          {mode !== 'scan' && mode !== 'custom' && mode !== 'quick' && mode !== 'ideas' && (
-            <button className="btn btn-ghost w-full" onClick={() => setMode('scan')}><Camera size={18} /> סרוק ברקוד של מוצר</button>
-          )}
         </div>
       )}
     </Sheet>
