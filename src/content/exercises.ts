@@ -289,8 +289,8 @@ EXERCISES.push(
 const MACHINE_OF: Record<string, Exercise['machine']> = {
   benchPress: 'benchStation', closeBench: 'benchStation', inclineBench: 'inclineStation', machineChestPress: 'chestPress',
   pecDeckFly: 'pecFly', reversePecDeck: 'pecFly', dips: 'powerTower', machineShoulderPress: 'shoulderPress',
-  machineLateral: 'lateralMachine', latPulldown: 'latPulldown', closePulldown: 'latPulldown', cableRow: 'seatedRow',
-  machineRow: 'chestSupportedRow', preacherCurl: 'preacherBench', machineBicepsCurl: 'bicepsCurl', legPress: 'legPress',
+  machineLateral: 'lateralMachine', latPulldown: 'latPulldown', closePulldown: 'latPulldown', cableRow: 'functionalTrainer',
+  machineRow: 'seatedRow' /* Na'im's Matrix seated row has a chest pad */, preacherCurl: 'preacherBench', machineBicepsCurl: 'bicepsCurl', legPress: 'legPress',
   legPressCalf: 'legPress', legExtension: 'legExtension', legCurl: 'legCurl', hackSquat: 'hackSquat', machineCalfRaise: 'calfMachine',
   seatedCalfRaise: 'seatedCalf', absMachine: 'absCrunch', declineCrunch: 'abBench', hipAbduction: 'hipAbAd', hipAdduction: 'hipAbAd', assistedPullup: 'assistedChinDip',
   assistedDip: 'assistedChinDip', backExtension: 'backExtension', smithSquat: 'smith', smithIncline: 'smith',

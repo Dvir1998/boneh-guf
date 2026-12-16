@@ -12,7 +12,7 @@ import { fmtSet } from '../lib/setFormat';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
 import { LineChart } from '../components/LineChart';
 import { Video } from '../components/Video';
-import { MACHINES, gymPhotoFor } from '../content/gyms';
+import { gymPhotoFor, stationFor } from '../content/gyms';
 import { gymName } from '../lib/gym';
 
 export function Library() {
@@ -83,15 +83,19 @@ export function ExerciseView() {
           {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
         </div>
         <ExerciseNote key={ex.id} exerciseId={ex.id} />
-        {ex.machine && (
-          <section className="rounded-2xl bg-black/25 p-3">
-            <div className="font-bold mb-2">📍 {MACHINES[ex.machine].he}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>
-            {gymPhotoFor(ex, profile.gymId)
-              ? <figure><img src={gymPhotoFor(ex, profile.gymId)!.src} alt={`${MACHINES[ex.machine].he} בסטודיו נעים`} className="w-full rounded-xl" loading="lazy" />
-                  {gymPhotoFor(ex, profile.gymId)!.sign && <figcaption className="text-xs muted mt-1">חפש את השלט הזה על המכשיר באולם</figcaption>}</figure>
-              : <p className="text-sm muted">{ex.assist ? 'במכונה הזו משקל גבוה יותר = יותר עזרה = קל יותר.' : 'כוונו את המושב והכריות לפי הגוף שלכם לפני הסט הראשון.'}</p>}
-          </section>
-        )}
+        {(() => {
+          const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);
+          if (!where || !ex.places.includes('gym')) return null;
+          return (
+            <section className="rounded-2xl bg-black/25 p-3">
+              <div className="font-bold mb-2">📍 {where}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>
+              {ph
+                ? <figure><img src={ph.src} alt={`${ph.he} בסטודיו נעים`} className="w-full rounded-xl" loading="lazy" />
+                    {ph.sign && <figcaption className="text-xs muted mt-1">חפש את השלט הזה על המכשיר באולם</figcaption>}</figure>
+                : ex.machine && <p className="text-sm muted">{ex.assist ? 'במכונה הזו משקל גבוה יותר = יותר עזרה = קל יותר.' : 'כוונו את המושב והכריות לפי הגוף שלכם לפני הסט הראשון.'}</p>}
+            </section>
+          );
+        })()}
         <div className="text-sm muted">
           ציוד: {ex.equip.map((q) => EQUIP_HE[q]).join(' + ')} · {ex.places.map((p) => (p === 'home' ? 'בית' : 'חדר כושר')).join(' / ')} · טווח חזרות <span className="ltr">{ex.repRange[0]}–{ex.repRange[1]}</span>
         </div>

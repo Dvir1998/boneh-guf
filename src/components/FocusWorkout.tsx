@@ -1,7 +1,7 @@
 import { Check, Crosshair, Home, List, Minus, Music, Pencil, PlayCircle, Plus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EX_BY_ID } from '../content/exercises';
-import { gymPhotoFor } from '../content/gyms';
+import { gymPhotoFor, stationFor } from '../content/gyms';
 import type { Exercise } from '../content/types';
 import { MUSCLE_FEEL, MUSCLES } from '../content/muscles';
 import { BodyMap } from './BodyMap';
@@ -116,6 +116,7 @@ export function FocusWorkout(p: Props) {
   const owned = active.place === 'home' && ex?.equip.includes('dumbbells') ? profile.dumbbells : null;
   const exNo = step ? step.ei + 1 : active.exercises.length;
   const gymPh = active.place === 'gym' ? gymPhotoFor(ex, profile.gymId) : null;
+  const station = active.place === 'gym' ? stationFor(ex, profile.gymId) : null;
   // First set of an exercise: show the machine at the studio first, so you can find it. Later sets: the movement.
   const [mediaPick, setMediaPick] = useState<{ key: string; v: 'machine' | 'move' } | null>(null);
   const mediaKey = step ? `${step.ei}-${step.si}` : '';
@@ -194,7 +195,7 @@ export function FocusWorkout(p: Props) {
                       onClick={() => setMediaPick({ key: mediaKey, v: k })}>{l}</button>
                   ))}
                 </div>
-                {media === 'machine' && <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: 'rgba(14,20,48,.78)', color: '#fff' }}>{gymPh.sign ? 'חפש את השלט הזה על המכשיר' : 'ככה הוא נראה בסטודיו נעים'}</span>}
+                {media === 'machine' && <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: 'rgba(14,20,48,.78)', color: '#fff' }}>{gymPh.sign ? 'חפש את השלט הזה על המכשיר' : ex.machine ? 'ככה הוא נראה בסטודיו נעים' : 'כאן זה נמצא בסטודיו נעים'}</span>}
               </div>
             )}
             <button className="absolute top-3 right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5" style={{ background: 'rgba(14,20,48,.75)', color: '#fff' }} onClick={() => p.onHow(ex.id)}>
@@ -207,6 +208,7 @@ export function FocusWorkout(p: Props) {
           </div>
 
           <div className="text-center">
+            {station && <div className="inline-block mb-1.5 rounded-full px-3 py-1 text-[14px] font-extrabold" style={{ background: '#FFC72C', color: '#1E2447' }}>📍 {ex.machine ? 'המכשיר' : 'איפה'}: {station}</div>}
             <div className="text-[26px] font-extrabold leading-tight">{ex.he}</div>
             <div className="text-sm opacity-80">
               סט <span className="ltr">{step.si + 1}</span> מתוך <span className="ltr">{cur.sets.length}</span> · יעד <b className="ltr">{targetTxt}</b>

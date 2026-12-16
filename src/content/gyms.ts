@@ -48,9 +48,30 @@ export const GYM_PHOTOS: { file: string; he: string }[] = [
   { file: 'spin', he: 'אופני ספינינג' }, { file: 'climbmill', he: 'מטפס מדרגות' }, { file: 'rower', he: 'חתירה' },
 ];
 
-/** Photo of this exercise's machine at Studio Na'im: the whole machine, or (until one is taken) the name sign on it. */
-export function gymPhotoFor(ex: { machine?: MachineId } | null | undefined, gymId: string | undefined): { src: string; sign: boolean; he: string } | null {
-  if (!ex?.machine || gymId !== 'naim') return null;
+/** Where free-weight work happens at Studio Na'im (no machine of its own): the first matching equipment wins. */
+const NAIM_SPOTS: { equip: string; photo: string; he: string }[] = [
+  { equip: 'pullupBar', photo: 'powerTower', he: 'מגדל מתח ומקבילים' },
+  { equip: 'kettlebell', photo: 'kettlebells', he: 'פינת הקטלבלים' },
+  { equip: 'bench', photo: 'adjustBench', he: 'ספסל מתכוונן + משקולות יד' },
+  { equip: 'chair', photo: 'adjustBench', he: 'ספסל מתכוונן + משקולות יד' },
+  { equip: 'dumbbells', photo: 'dumbbells', he: 'מתלה משקולות היד' },
+];
+
+/** Name of the place to go to in the gym for this exercise (any gym), or null for floor work. */
+export function stationFor(ex: { machine?: MachineId; equip?: string[] } | null | undefined, gymId: string | undefined): string | null {
+  if (!ex) return null;
+  if (ex.machine) return MACHINES[ex.machine].he;
+  if (gymId === 'naim') return NAIM_SPOTS.find((s) => ex.equip?.includes(s.equip))?.he ?? null;
+  return null;
+}
+
+/** Photo of where to go at Studio Na'im: the whole machine, its name sign (until a photo is taken), or the free-weight area. */
+export function gymPhotoFor(ex: { machine?: MachineId; equip?: string[] } | null | undefined, gymId: string | undefined): { src: string; sign: boolean; he: string } | null {
+  if (!ex || gymId !== 'naim') return null;
+  if (!ex.machine) {
+    const spot = NAIM_SPOTS.find((s) => ex.equip?.includes(s.equip));
+    return spot ? { src: `./gym/${spot.photo}.webp`, sign: false, he: spot.he } : null;
+  }
   const m = MACHINES[ex.machine];
   if (m.photo) return { src: `./gym/${m.photo}.webp`, sign: false, he: m.he };
   if (m.sign) return { src: `./gym/sign-${ex.machine}.webp`, sign: true, he: m.he };
