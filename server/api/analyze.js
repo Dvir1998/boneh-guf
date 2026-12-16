@@ -118,7 +118,7 @@ async function callGemini(model, image, mime, hint, kind = 'plate') {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
     generationConfig: { responseMimeType: 'application/json', responseSchema: label ? LABEL_SCHEMA : SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(kind === 'name' ? 12_000 : 20_000),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -205,7 +205,9 @@ export default async function handler(req, res) {
 
   // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
   let last = { error: 'no_model' };
-  for (const model of API_KEY() ? MODELS : []) {
+  // a name lookup is text only: the light model answers in a few seconds, so it goes first (the user is waiting at the scanner)
+  const order = byName ? [...MODELS.filter((m) => /lite/.test(m)), ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
+  for (const model of API_KEY() ? order : []) {
     try {
       const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.retry) continue;
