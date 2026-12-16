@@ -5,6 +5,7 @@ import { LastWeekCard, WeekMini } from '../components/WeekCard';
 import { Download, Flame } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
+import { StudioCard } from '../components/StudioCard';
 import { MuscleSheet } from '../components/MuscleSheet';
 import { Avatar, AvatarPicker } from '../components/Avatar';
 import { requestBuild } from '../components/WorkoutBuilder';
@@ -198,6 +199,8 @@ export function Today() {
 
 
       <GoalRings />
+
+      {profile.gymId === 'naim' && <StudioCard />}
 
       <section className="card p-4">
         <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>

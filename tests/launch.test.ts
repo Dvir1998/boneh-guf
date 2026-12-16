@@ -89,3 +89,17 @@ describe('scanning accuracy', () => {
     expect(c('7290000000015')).toBe('7290000000015');
   });
 });
+
+import { studioStatus } from '../src/components/StudioCard';
+describe('Studio Na\'im hours', () => {
+  const at = (iso: string) => new Date(iso);
+  it('weekday open/closed', () => {
+    expect(studioStatus(at('2026-12-16T10:00:00')).text).toBe('פתוח עכשיו · עד 23:00');   // Wednesday
+    expect(studioStatus(at('2026-12-16T05:00:00')).text).toBe('סגור · נפתח היום ב־6:30');
+    expect(studioStatus(at('2026-12-16T23:30:00')).text).toBe('סגור · נפתח מחר ב־6:30');
+  });
+  it('Friday closes at 18:00, Saturday opens at 9:00', () => {
+    expect(studioStatus(at('2026-12-18T18:30:00')).text).toBe('סגור · נפתח מחר ב־9:00');
+    expect(studioStatus(at('2026-12-19T12:00:00')).today).toBe('9:00–22:00');
+  });
+});
