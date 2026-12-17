@@ -206,8 +206,11 @@ export default async function handler(req, res) {
   // free-tier quotas and overloads are per model, so a busy or missing model falls through to the next one
   let last = { error: 'no_model' };
   // a name lookup is text only: the light model answers in a few seconds, so it goes first (the user is waiting at the scanner)
-  const order = byName ? [...MODELS.filter((m) => /lite/.test(m)), ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
-  for (const model of API_KEY() ? order : []) {
+  // a 503 "high demand" from the free tier usually clears within a second or two, so the light model gets a second try
+  const lite = MODELS.filter((m) => /lite/.test(m));
+  const order = byName ? [...lite, ...lite, ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
+  for (const [k, model] of (API_KEY() ? order : []).entries()) {
+    if (byName && k > 0 && order[k - 1] === model) await new Promise((r) => setTimeout(r, 1500));
     try {
       const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.retry) continue;
