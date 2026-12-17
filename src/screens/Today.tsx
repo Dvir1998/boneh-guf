@@ -1,11 +1,11 @@
 import type { Exercise } from '../content/types';
 import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
-import { LastWeekCard, WeekMini } from '../components/WeekCard';
+import { LastWeekCard } from '../components/WeekCard';
 import { Download, Flame } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
-import { StudioCard } from '../components/StudioCard';
+import { StudioPill } from '../components/StudioCard';
 import { MuscleSheet } from '../components/MuscleSheet';
 import { Avatar, AvatarPicker } from '../components/Avatar';
 import { requestBuild } from '../components/WorkoutBuilder';
@@ -26,7 +26,7 @@ import { useInstall } from '../lib/install';
 import { targetsFor, useDay } from '../lib/nutri';
 import { dayKey } from '../engine/nutrition';
 import { SettingsButton, SkyHero, useHour } from '../components/SkyHero';
-import { ForYouCard, GoalRings, PathBar, StretchSheet } from '../components/HomeParts';
+import { ForYouCard, GoalRings, PathBar, StretchSheet, WeeklySetsCard } from '../components/HomeParts';
 import { homeStatus, heList, plannedPlace } from '../engine/home';
 import { greeting, isNight } from '../lib/sky';
 import { regionOf, REGION_HE, type Region } from '../content/stretches';
@@ -123,8 +123,6 @@ export function Today() {
   const focusHe = heList(status.focus.map((m) => MUSCLES[m].he));
 
 
-  const ranked = [...MUSCLE_IDS].sort((a, b) => MUSCLES[b].priority - MUSCLES[a].priority);
-
   return (
     <div className="space-y-4">
       <SkyHero hour={hour} top={<>
@@ -133,24 +131,30 @@ export function Today() {
           {streak > 0 && <span className="rounded-full px-3 py-1.5 text-sm font-bold flex items-center gap-1" style={{ background: night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.75)', color: night ? '#fff' : '#2B211D', backdropFilter: 'blur(6px)' }}>
             <Flame size={15} className="text-orange-400" /> <span className="ltr">{streak}</span> ברצף</span>}
         </div>
-        <SettingsButton night={night} onClick={() => setTab('settings')} />
-      </>} catLeft>
-        <div className="absolute right-4 bottom-[70px] max-w-[50%] text-right welcome-card fade-in" style={{ color: night ? '#fff' : '#2B211D' }}>
+        <div className="flex items-center gap-2">
+          {profile.gymId === 'naim' && <StudioPill night={night} />}
+          <SettingsButton night={night} onClick={() => setTab('settings')} />
+        </div>
+      </>} catLeft welcome height={268}>
+        <div className="absolute right-4 bottom-[62px] max-w-[52%] text-right welcome-card fade-in" style={{ color: night ? '#fff' : '#2B211D' }}>
           <div className="text-[13px] font-semibold opacity-90">ברוכים הבאים ל</div>
           <div className="text-[30px] leading-none brand-font welcome-brand">סט נעים</div>
           <div className="text-[13px] font-semibold opacity-90 mt-1">הסטודיו שלך. בכיס.</div>
         </div>
       </SkyHero>
 
+      <div className="relative space-y-4" style={{ marginTop: showExplainerCard ? -44 : -18 }}>
       {showExplainerCard && <ExplainerCard onPlay={() => setExplainer(true)} onDismiss={() => { markExplainerSeen(); setShowExplainerCard(false); }} />}
       <ExplainerPlayer open={explainer} onClose={() => { setExplainer(false); setShowExplainerCard(false); }} />
 
-      <header className="space-y-1.5 -mt-2 fade-in">
+      <header className="space-y-1.5 fade-in">
         <p className="muted">{greeting(hour)}, {profile.name}</p>
         <h1 className="text-[28px] font-extrabold leading-tight">{status.headline}</h1>
         <p className="muted leading-relaxed">{status.body}</p>
       </header>
       <PathBar pos={status.pos} load={status.load} />
+
+      {active && <ActiveWorkoutCard />}
 
       {!active && (
         <section aria-label="בשבילך">
@@ -194,33 +198,11 @@ export function Today() {
         })()}
       </section>
 
-      {active && <ActiveWorkoutCard />}
-
-
-
       <GoalRings />
 
-      {profile.gymId === 'naim' && <StudioCard />}
-
-      <section className="card p-4">
-        <div className="section-title">סטים השבוע (7 ימים אחרונים)</div>
-        <div className="space-y-2">
-          {ranked.map((m) => {
-            const [lo, hi] = MUSCLES[m].weekly;
-            const v = weekly[m];
-            return (
-              <div key={m} className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 text-sm">
-                <span>{MUSCLES[m].he}</span>
-                <div className="bar"><i style={{ width: `${Math.min(100, (v / hi) * 100)}%`, background: v >= lo ? 'linear-gradient(90deg,#10b981,#34d399)' : undefined }} /></div>
-                <span className="muted ltr text-left">{Math.round(v)}/{hi}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <WeeklySetsCard weekly={weekly} onPick={setMuscleOpen} />
 
       <LastWeekCard />
-      <WeekMini />
 
       {sessions.length > 0 && <button className="block w-full text-right" onClick={() => setTab('progress')} aria-label="הרמה וההישגים שלי"><LevelCard compact /></button>}
 
@@ -241,6 +223,7 @@ export function Today() {
       )}
 
       <Credits />
+      </div>
 
       <StretchSheet region={stretch} onClose={() => setStretch(null)} />
       <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} profile={profile} onSave={(a) => saveProfile({ ...profile, avatar: a })} />

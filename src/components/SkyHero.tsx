@@ -24,7 +24,7 @@ export function useHour() {
   return h;
 }
 
-export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H, catLeft = false }: { hour: number; top?: ReactNode; children?: ReactNode; bleed?: string; height?: number; catLeft?: boolean }) {
+export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H, catLeft = false, welcome = false }: { hour: number; top?: ReactNode; children?: ReactNode; bleed?: string; height?: number; catLeft?: boolean; welcome?: boolean }) {
   const [c1, c2] = skyColors(hour);
   const sun = sunPos(hour), moon = moonPos(hour), nf = starFactor(hour), pal = skyPalette(hour);
   const sunUp = sun.p > 0 && sun.p < 1, moonUp = moon.p > 0 && moon.p < 1;
@@ -49,8 +49,9 @@ export function SkyHero({ hour, top, children, bleed = '-mx-4 -mt-4', height = H
 
       {/* drifting clouds */}
       <div aria-hidden className="absolute rounded-full sky-drift1" style={{ top: 96, left: px(20), width: 128, height: 34, background: pal.cloud }} />
-      <div aria-hidden className="absolute rounded-full sky-drift2" style={{ top: 132, left: px(230), width: 150, height: 40, background: pal.cloud }} />
-      <div aria-hidden className="absolute rounded-full sky-drift1" style={{ top: 60, left: px(180), width: 80, height: 24, background: pal.cloud, opacity: 0.7 }} />
+      {/* with the welcome text on the right, its cloud floats above the text instead of behind it */}
+      <div aria-hidden className="absolute rounded-full sky-drift2" style={welcome ? { top: 66, left: px(222), width: 118, height: 32, background: pal.cloud } : { top: 132, left: px(230), width: 150, height: 40, background: pal.cloud }} />
+      {!welcome && <div aria-hidden className="absolute rounded-full sky-drift1" style={{ top: 60, left: px(180), width: 80, height: 24, background: pal.cloud, opacity: 0.7 }} />}
 
       {/* hills — the front one melts into the page */}
       <div aria-hidden className="absolute rounded-[50%]" style={{ bottom: -46, left: -60, right: -60, height: 120, background: pal.hillBack, transition: 'background 2s' }} />

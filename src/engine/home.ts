@@ -75,3 +75,29 @@ export function plannedPlace(p: { trainDays?: number[]; dayPlace?: Partial<Recor
   if (!p.trainDays?.includes(wd)) return undefined;
   return p.dayPlace?.[wd];
 }
+
+export type SetsState = 'zero' | 'low' | 'in' | 'over';
+export interface SetsSummary {
+  /** Every muscle, highest priority first, with where it stands against its weekly range [lo, hi]. */
+  rows: { m: MuscleId; v: number; lo: number; hi: number; state: SetsState }[];
+  /** Muscles at or above the bottom of their range. */
+  inRange: number;
+  total: number;
+  /** Under range, biggest gap first (priority breaks ties): what to train next. */
+  missing: { m: MuscleId; left: number }[];
+}
+
+/** The weekly-sets card in one glance: how many muscles are on target and which ones need sets most. */
+export function setsSummary(weekly: Record<MuscleId, number>): SetsSummary {
+  const ids = [...MUSCLE_IDS].sort((a, b) => MUSCLES[b].priority - MUSCLES[a].priority);
+  const rows = ids.map((m) => {
+    const [lo, hi] = MUSCLES[m].weekly;
+    const v = Math.round(weekly[m] ?? 0);
+    const state: SetsState = v <= 0 ? 'zero' : v < lo ? 'low' : v > hi ? 'over' : 'in';
+    return { m, v, lo, hi, state };
+  });
+  const missing = rows.filter((r) => r.v < r.lo)
+    .map((r) => ({ m: r.m, left: r.lo - r.v }))
+    .sort((a, b) => b.left - a.left || MUSCLES[b.m].priority - MUSCLES[a.m].priority);
+  return { rows, inRange: rows.length - missing.length, total: rows.length, missing };
+}

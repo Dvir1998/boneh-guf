@@ -39,12 +39,12 @@ function Strength() {
 
   return (
     <div className="space-y-4">
+      <WeekReportCard />
       <WeekHero sessions={sessions} />
       <ExerciseProgress sessions={sessions} />
       <RecordsList sessions={sessions} />
       <MonthCalendar sessions={sessions} />
       <GroupVolume sessions={sessions} />
-      <WeekReportCard />
 
       <section className="space-y-2">
         <div className="section-title">היסטוריית אימונים</div>

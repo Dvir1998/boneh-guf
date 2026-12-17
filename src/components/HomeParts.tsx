@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../data/db';
 import { dayKey, GLASS_ML, waterTarget } from '../engine/nutrition';
-import type { Load } from '../engine/home';
+import { setsSummary, type Load, type SetsState } from '../engine/home';
+import { MUSCLES } from '../content/muscles';
+import type { MuscleId } from '../content/types';
 import type { Session } from '../engine/model';
 import { r0, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { useApp } from '../lib/store';
@@ -152,5 +154,57 @@ export function StretchSheet({ region, onClose }: { region: Region | null; onClo
         ))}
       </ol>
     </Sheet>
+  );
+}
+
+const SET_COLOR: Record<SetsState, string> = { zero: 'rgba(127,127,127,.25)', low: '#F2A93B', in: '#3FB984', over: '#2FA36B' };
+
+/** Weekly sets at a glance: how many muscles are on target, one segmented bar, and the three that need sets most.
+ *  The full per-muscle list opens on demand. */
+export function WeeklySetsCard({ weekly, onPick }: { weekly: Record<MuscleId, number>; onPick: (m: MuscleId) => void }) {
+  const [all, setAll] = useState(false);
+  const s = setsSummary(weekly);
+  const top = s.missing.slice(0, 3);
+  return (
+    <section className="card p-4 space-y-3" aria-label="סטים השבוע">
+      <div className="flex items-baseline justify-between">
+        <div className="section-title !mb-0">סטים השבוע</div>
+        <span className="text-xs muted">7 ימים אחרונים</span>
+      </div>
+      <div>
+        <p className="text-[15px]"><b className="text-2xl font-black ltr">{s.inRange}</b> <span className="muted">מתוך <span className="ltr">{s.total}</span> שרירים ביעד השבועי</span></p>
+        <div className="flex gap-[3px] mt-2" aria-hidden>
+          {s.rows.map((r) => <i key={r.m} className="h-2.5 flex-1 rounded-full" style={{ background: SET_COLOR[r.state], opacity: r.state === 'low' ? 0.55 + 0.45 * (r.v / r.lo) : 1 }} />)}
+        </div>
+      </div>
+      {top.length ? (
+        <div className="space-y-1.5">
+          <div className="text-sm muted">הכי חסר השבוע:</div>
+          <div className="grid grid-cols-3 gap-2">
+            {top.map((x) => (
+              <button key={x.m} className="rounded-2xl well p-2 text-center min-h-[64px] flex flex-col items-center justify-center" onClick={() => onPick(x.m)}
+                aria-label={`${MUSCLES[x.m].he}: עוד ${x.left} סטים ליעד`}>
+                <b className="text-sm leading-tight">{MUSCLES[x.m].he}</b>
+                <span className="text-xs font-bold mt-0.5" style={{ color: '#D97706' }}>עוד <span className="ltr">{x.left}</span> סטים</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : <p className="text-sm text-center font-bold" style={{ color: '#2FA36B' }}>כל השרירים ביעד השבועי 💪</p>}
+      <button className="text-sm underline text-amber-500 min-h-[40px]" onClick={() => setAll(!all)} aria-expanded={all}>
+        {all ? 'הסתר את הפירוט' : 'כל השרירים'}
+      </button>
+      {all && (
+        <div className="space-y-2">
+          {s.rows.map((r) => (
+            <button key={r.m} className="w-full grid grid-cols-[6.5rem_1fr_4rem] items-center gap-2 text-sm text-right" onClick={() => onPick(r.m)}>
+              <span>{MUSCLES[r.m].he}</span>
+              <div className="bar"><i style={{ width: `${Math.min(100, (r.v / r.hi) * 100)}%`, background: r.state === 'in' || r.state === 'over' ? 'linear-gradient(90deg,#10b981,#34d399)' : undefined }} /></div>
+              <span className="muted ltr text-left">{r.v} / {r.lo}–{r.hi}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

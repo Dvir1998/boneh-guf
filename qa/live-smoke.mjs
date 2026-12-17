@@ -40,6 +40,13 @@ async function run(engine, device, tag) {
     if (await page.getByRole('dialog', { name: 'סרטון הסבר על האפליקציה' }).isVisible()) throw new Error('popup appeared');
     if (!(await page.getByText('סרטון הסבר של 2 דקות').isVisible())) throw new Error('no home card for someone who skipped');
   });
+  await step('home: weekly sets at a glance, week moved to progress', async () => {
+    if (!(await page.getByText(/מתוך 15 שרירים ביעד השבועי/).isVisible())) throw new Error('no weekly sets summary');
+    if (await page.getByText('📅 השבוע שלי').count()) throw new Error('week strip still on home');
+    await nav('התקדמות'); await page.waitForTimeout(400);
+    if (!(await page.getByText('📅 השבוע שלי').isVisible())) throw new Error('no week on progress');
+    await nav('היום'); await page.waitForTimeout(300);
+  });
   await step('build + log a set + finish workout', async () => {
     await nav('אימון'); await page.waitForTimeout(400);
     await btn('בנה לי אימון').click(); await page.waitForTimeout(900);

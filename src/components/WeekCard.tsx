@@ -43,35 +43,15 @@ export function WeekStrip({ days }: { days: ReturnType<typeof weekReport>['days'
   );
 }
 
-/** Compact week strip for the home screen. */
-export function WeekMini() {
-  const { setTab, profile } = useApp();
-  const { r } = useWeek(0);
-  const today = r.days.find((d) => d.today);
-  return (
-    <section className="card p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="section-title !mb-0">📅 השבוע שלי</div>
-        <button className="text-sm underline text-amber-300 min-h-[40px] px-2" onClick={() => setTab('progress')}>דוח שבועי</button>
-      </div>
-      <WeekStrip days={r.days} />
-      <p className="text-sm muted">
-        <span className="ltr">{r.workouts}</span> אימונים · <span className="ltr">{r.sets}</span> סטים{r.cardioMin ? <> · <span className="ltr">{r.cardioMin}</span> דק׳ אירובי</> : null}
-        {today?.planned && !today.trained && <> · <b className="text-amber-300">היום יום אימון לפי הלוח שלך</b></>}
-        {!profile?.trainDays?.length && <> · <button className="underline" onClick={() => setTab('settings')}>קבע ימי אימון</button></>}
-      </p>
-    </section>
-  );
-}
-
 /** Full weekly report (this week / previous weeks). */
 export function WeekReportCard() {
-  const { profile } = useApp();
+  const { profile, setTab } = useApp();
   const [offset, setOffset] = useState(0);
   const { r, wNow, wPrev } = useWeek(offset);
   if (!profile) return null;
   const t = targetsFor(profile);
-  const title = offset === 0 ? 'השבוע' : offset === -1 ? 'שבוע שעבר' : `לפני ${-offset} שבועות`;
+  const title = offset === 0 ? '📅 השבוע שלי' : offset === -1 ? '📊 שבוע שעבר' : `📊 לפני ${-offset} שבועות`;
+  const today = offset === 0 ? r.days.find((d) => d.today) : undefined;
   const range = `${r.days[0].date.slice(8)}/${r.days[0].date.slice(5, 7)}–${r.days[6].date.slice(8)}/${r.days[6].date.slice(5, 7)}`;
   const tips: string[] = [];
   if (r.plannedSoFar && r.plannedDone < r.plannedSoFar) tips.push(`פספסת ${r.plannedSoFar - r.plannedDone} מימי האימון המתוכננים.`);
@@ -81,10 +61,12 @@ export function WeekReportCard() {
     <section className="card p-4 space-y-3">
       <div className="flex items-center justify-between">
         <button className="btn btn-ghost !min-h-[40px] !p-2" onClick={() => setOffset(offset - 1)} aria-label="שבוע קודם"><ChevronRight size={18} /></button>
-        <div className="text-center"><div className="section-title !mb-0">📊 דוח שבועי · {title}</div><div className="text-xs muted ltr">{range}</div></div>
+        <div className="text-center"><div className="section-title !mb-0">{title}</div><div className="text-xs muted ltr">{range}</div></div>
         <button className="btn btn-ghost !min-h-[40px] !p-2" onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label="שבוע הבא"><ChevronLeft size={18} /></button>
       </div>
       <WeekStrip days={r.days} />
+      {today?.planned && !today.trained && <p className="text-sm font-bold text-amber-500">היום יום אימון לפי הלוח שלך</p>}
+      {!profile.trainDays?.length && offset === 0 && <p className="text-sm muted">רוצה לראות כאן את הימים המתוכננים? <button className="underline min-h-[40px]" onClick={() => setTab('settings')}>קבע ימי אימון</button></p>}
       <div className="grid grid-cols-3 gap-2 text-center">
         {([
           [r.workouts, 'אימונים'], [r.sets, 'סטים'], [r.minutes, 'דק׳ כוח'],
