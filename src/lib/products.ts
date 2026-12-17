@@ -46,7 +46,8 @@ export function fromCatalog(h: CatalogHit): FoodItem | null {
 
 const CAT_WORDS: [FoodCat, RegExp][] = [
   ['alcohol', /בירה|יין|וודקה|ערק|ויסקי|ליקר|רום|ג'ין|סיידר/],
-  ['drinks', /משקה|מיץ|קולה|סודה|מים |^מים|תה |קפה|נקטר|לימונדה|שוקו|פריגת|ספרייט|פאנטה|אנרגיה/],
+  // "מים" only as a word of its own: "טונה במים" / "תירס במים" are canned food, not water
+  ['drinks', /משקה|מיץ|קולה|סודה|(?:^|\s)מים(?:\s|$)|תה |קפה|נקטר|לימונדה|שוקו|פריגת|ספרייט|פאנטה|אנרגיה/],
   ['dairy', /חלב|יוגורט|גבינ|קוטג|שמנת|לבן|לבנה|מעדן|יופלה|דנונה|מילקי|חמאה/],
   ['snacks', /חטיף|שוקולד|במבה|ביסלי|עוגי|וופל|ופל|צ'יפס|ממתק|עוגה|סוכרי|גלידה|קרקר|בייגלה|פריכי|מסטיק|דובונים/],
   ['grains', /לחם|פיתה|קמח|אורז|פסטה|ספגטי|דגני|קורנפלקס|לחמני|באגט|טורטיה|קוסקוס|פתיתים|שיבולת|גרנולה/],
@@ -56,9 +57,12 @@ const CAT_WORDS: [FoodCat, RegExp][] = [
   ['fruit', /תפוח|בננה|ענבים|תות|פירות|מנגו|אפרסק|תמרים/],
   ['veg', /ירקות|עגבני|מלפפון|חסה|גזר|תירס|פטריות|כרוב|פלפל/],
 ];
+const SOLID = new Set<FoodCat>(['protein', 'grains', 'legumes', 'fats', 'fruit', 'veg', 'snacks']);
 export function catFromName(name: string, liquid: boolean): FoodCat {
   const hit = CAT_WORDS.find(([, rx]) => rx.test(name))?.[0];
   if (hit === 'alcohol') return 'alcohol';
+  // a solid food named in the title wins over a "liquid" guess (tuna in water, corn in brine, fruit in syrup)
+  if (hit && SOLID.has(hit)) return hit;
   if (liquid) return 'drinks';
   return hit ?? 'dishes';
 }

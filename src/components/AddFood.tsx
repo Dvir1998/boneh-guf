@@ -320,7 +320,8 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   useEffect(() => {
     const term = q.trim();
-    if (mode !== 'search' || term.length < 2 || !navigator.onLine) { setShop([]); return; }
+    setShop([]); // never show the previous word's products under a new search
+    if (mode !== 'search' || term.length < 2 || !navigator.onLine) return;
     const ac = new AbortController();
     const t = window.setTimeout(() => { catalogSearch(term, ac.signal).then((rows) => { setShop(rows); setShopAll(false); }).catch(() => {}); }, 350);
     return () => { clearTimeout(t); ac.abort(); };
