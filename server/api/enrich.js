@@ -4,6 +4,18 @@
 // ranked below anything read from a real label or entered by hand, so a later label photo always replaces them.
 import { rpc } from '../lib/sb.js';
 import { cleanProduct } from '../lib/product.js';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+// The scheduled GitHub workflow of this repository proves who it is with GitHub's own short-lived OIDC token — no stored secret.
+const GH_JWKS = createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'));
+async function fromOurWorkflow(req) {
+  const m = String(req.headers.authorization || '').match(/^Bearer (.+)$/);
+  if (!m) return false;
+  try {
+    const { payload } = await jwtVerify(m[1], GH_JWKS, { issuer: 'https://token.actions.githubusercontent.com', audience: 'boneh-guf-enrich' });
+    return payload.repository === 'Dvir1998/boneh-guf' && payload.event_name !== 'pull_request';
+  } catch { return false; }
+}
 
 const API_KEY = () => process.env.GEMINI_API_KEY || process.env.GEMINI_API_KE;
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean);
@@ -44,9 +56,12 @@ export default async function handler(req, res) {
   if (req.method === 'GET') return res.status(200).json(await rpc('catalog_progress', {}).catch(() => ({})));
   if (req.method !== 'POST') return res.status(405).end();
   const { token, n = 40 } = req.body || {};
-  if (typeof token !== 'string' || !(await rpc('import_token_ok', { p_token: token }).catch(() => false))) return res.status(403).json({ error: 'denied' });
+  const viaWorkflow = await fromOurWorkflow(req);
+  const viaToken = !viaWorkflow && typeof token === 'string' && (await rpc('import_token_ok', { p_token: token }).catch(() => false));
+  if (!viaWorkflow && !viaToken) return res.status(403).json({ error: 'denied' });
   if (!API_KEY()) return res.status(503).json({ error: 'not_configured' });
-  const todo = await rpc('catalog_todo', { p_token: token, p_limit: Math.min(60, Math.max(1, Number(n) || 40)) });
+  const lim = Math.min(60, Math.max(1, Number(n) || 40));
+  const todo = viaToken ? await rpc('catalog_todo', { p_token: token, p_limit: lim }) : await rpc('catalog_todo_open', { p_limit: lim });
   if (!Array.isArray(todo) || !todo.length) return res.status(200).json({ done: true, saved: 0 });
   let out = null, used = '';
   for (const m of ORDER()) { out = await ask(m, todo).catch(() => null); if (out) { used = m; break; } }
@@ -64,6 +79,6 @@ export default async function handler(req, res) {
     const r = await rpc('product_save', { p: product }).catch(() => null);
     if (r?.saved) saved++;
   }
-  await rpc('catalog_mark', { p_token: token, p_codes: marked, p_nonfood: nonfood }).catch(() => {});
+  await (viaToken ? rpc('catalog_mark', { p_token: token, p_codes: marked, p_nonfood: nonfood }) : rpc('catalog_mark_open', { p_codes: marked, p_nonfood: nonfood })).catch(() => {});
   return res.status(200).json({ asked: todo.length, answered: out.length, saved, nonfood: nonfood.length, rejected: bad.length, model: used });
 }
