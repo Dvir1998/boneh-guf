@@ -1,6 +1,6 @@
 // סט נעים — fills values for supermarket products known only by name (from the chains' public price files),
 // so a scan is answered instantly from the shared database instead of waiting for AI at the shelf.
-// Called on a schedule by the GitHub workflow with a secret token; values are typical label values ("guess"),
+// Called every 2 minutes by a pg_cron job in the database (token kept in the database vault; the GitHub workflow is a backup); values are typical label values ("guess"),
 // ranked below anything read from a real label or entered by hand, so a later label photo always replaces them.
 import { rpc } from '../lib/sb.js';
 import { cleanProduct } from '../lib/product.js';
@@ -44,7 +44,7 @@ async function ask(model, items) {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts: [{ text: `${PROMPT}\n\n${list}` }] }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, thinkingConfig: { thinkingLevel: 'low' } } }),
-    signal: AbortSignal.timeout(55_000),
+    signal: AbortSignal.timeout(35_000),
   });
   if (!r.ok) { console.warn('enrich', model, r.status, (await r.text()).slice(0, 160)); return null; }
   const j = await r.json();
@@ -63,8 +63,17 @@ export default async function handler(req, res) {
   const lim = Math.min(60, Math.max(1, Number(n) || 40));
   const todo = viaToken ? await rpc('catalog_todo', { p_token: token, p_limit: lim }) : await rpc('catalog_todo_open', { p_limit: lim });
   if (!Array.isArray(todo) || !todo.length) return res.status(200).json({ done: true, saved: 0 });
+  // the light model takes a full batch; when it is busy, try it once more, then a stronger model on a smaller batch
+  // (the rest stay unmarked and come back next run) so every call finishes well inside the function's time limit
   let out = null, used = '';
-  for (const m of ORDER()) { out = await ask(m, todo).catch(() => null); if (out) { used = m; break; } }
+  const order = ORDER(); const lite = order.filter((m) => /lite/.test(m));
+  const tries = [...lite, ...lite, ...order.filter((m) => !/lite/.test(m))];
+  for (let k = 0; k < tries.length && !out; k++) {
+    const m = tries[k];
+    if (k > 0 && tries[k - 1] === m) await new Promise((r) => setTimeout(r, 2000));
+    out = await ask(m, /lite/.test(m) ? todo : todo.slice(0, 15)).catch(() => null);
+    if (out) used = m;
+  }
   if (!out) return res.status(503).json({ error: 'ai_busy' });
   const marked = [], nonfood = [], bad = [];
   let saved = 0;

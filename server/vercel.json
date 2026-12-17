@@ -1,3 +1,4 @@
 {
-  "crons": [{ "path": "/api/cron", "schedule": "17 3 * * *" }]
+  "crons": [{ "path": "/api/cron", "schedule": "17 3 * * *" }],
+  "functions": { "api/enrich.js": { "maxDuration": 120 } }
 }

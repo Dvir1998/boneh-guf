@@ -289,6 +289,9 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
   );
 }
 
+/** Supermarket products (exact brand and kind) come right after the few best general matches, not after all of them. */
+const SHOP_AFTER = 4;
+
 export function AddFood({ open, onClose, date, meal: initialMeal, startMode, startQuery }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode; startQuery?: string }) {
   const [meal, setMeal] = useState<MealId>(initialMeal);
   const [mode, setMode] = useState<Mode>('search');
@@ -298,6 +301,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [estimate, setEstimate] = useState('');
   const [shop, setShop] = useState<CatalogHit[]>([]);
+  const [shopAll, setShopAll] = useState(false);
   const [draft, setDraft] = useState<Partial<FoodItem> | undefined>();
   const [busy, setBusy] = useState('');
   const foods = useAllFoods();
@@ -318,7 +322,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     const term = q.trim();
     if (mode !== 'search' || term.length < 2 || !navigator.onLine) { setShop([]); return; }
     const ac = new AbortController();
-    const t = window.setTimeout(() => { catalogSearch(term, ac.signal).then((rows) => setShop(rows)).catch(() => {}); }, 350);
+    const t = window.setTimeout(() => { catalogSearch(term, ac.signal).then((rows) => { setShop(rows); setShopAll(false); }).catch(() => {}); }, 350);
     return () => { clearTimeout(t); ac.abort(); };
   }, [q, mode]);
   useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'search'); setPicked(null); setQ(startQuery ?? ''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode, startQuery]);
@@ -434,7 +438,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                 </div>
               )}
               <ul className="space-y-1.5">
-                {results.map((x) => {
+                {results.slice(0, SHOP_AFTER).map((x) => {
                   const u = servings(x)[0];
                   const liq = isLiquid(x);
                   return (
@@ -451,9 +455,9 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                   );
                 })}
                 {shop.length > 0 && (
-                  <li className="pt-2"><div className="text-xs muted mb-1.5">🛒 מוצרים מהסופר</div>
+                  <li className="pt-1 pb-1"><div className="text-xs muted mb-1.5">🛒 מוצרים מהסופר — בחר את המותג והסוג המדויק</div>
                     <ul className="space-y-1.5">
-                      {shop.slice(0, 8).map((h) => (
+                      {shop.slice(0, shopAll ? 30 : 10).map((h) => (
                         <li key={h.code}>
                           <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { setAdded(''); track('search-catalog'); if (!(await fillByName(h))) toCustom({ he: h.name, barcode: h.code, src: 'custom' }, 'לא הצלחתי להשלים ערכים — צלם את טבלת הערכים ואמלא לבד.'); }}>
                             <div className="font-semibold">{h.name}</div>
@@ -462,8 +466,25 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                         </li>
                       ))}
                     </ul>
+                    {shop.length > 10 && !shopAll && <button className="w-full mt-1.5 text-sm underline text-amber-500 min-h-[40px]" onClick={() => setShopAll(true)}>הצג עוד <span className="ltr">{shop.length - 10}</span> מוצרים מהסופר</button>}
                   </li>
                 )}
+                {results.slice(SHOP_AFTER).map((x) => {
+                  const u = servings(x)[0];
+                  const liq = isLiquid(x);
+                  return (
+                    <li key={x.id}>
+                      <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={() => { setAdded(''); setPicked(x); }}>
+                        <div className="font-semibold">{x.he} {x.src !== 'usda' && x.src !== 'label' && <span className="text-xs muted">· שלי</span>}</div>
+                        <div className="text-xs muted">
+                          {u ? <>{u.he} (<span className="ltr">{u.g}</span> {liq ? 'מ״ל' : 'ג׳'}): <b className="text-amber-300 ltr">{r0(portion(x.per100, u.g).kcal)}</b> קק״ל</>
+                            : <>ל-100 {liq ? 'מ״ל' : 'ג׳'}: <b className="text-amber-300 ltr">{x.per100.kcal}</b> קק״ל</>}
+                          {' · '}חלבון <span className="ltr">{r1(u ? portion(x.per100, u.g).p : x.per100.p)}</span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
                 {!results.length && !shop.length && <li className="muted text-sm p-2">לא מצאתי &quot;{q}&quot;. נסה מילה אחרת, <button className="underline" onClick={() => setMode('scan')}>ברקוד</button>, <button className="underline" onClick={() => setMode('quick')}>מהיר (רק קלוריות)</button> או <button className="underline" onClick={() => { setDraft({ he: q }); setMode('custom'); }}>הוסף ידנית</button>.</li>}
               </ul>
             </>

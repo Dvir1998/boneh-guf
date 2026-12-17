@@ -421,8 +421,15 @@ export const FOOD_BY_ID: Record<string, FoodItem> = Object.fromEntries(FOODS.map
 const EGG_G: Record<string, number> = { S: 42, M: 51, L: 60, XL: 68 };
 export function eggSize(name: string): keyof typeof EGG_G | null {
   if (!/ביצ|egg/i.test(name)) return null;
+  if (/איטרי|אטרי|נודלס|פסטה|לוקשן|noodle|pasta/i.test(name)) return null; // egg noodles are not egg cartons
   const m = name.toUpperCase().match(/(?:^|[^A-Z])(XL|L|M|S)(?![A-Z])/);
-  return (m?.[1] as keyof typeof EGG_G) ?? null;
+  if (m) return m[1] as keyof typeof EGG_G;
+  // shelf names in Hebrew, sometimes cut short: "גדול", "גדו", "בינוני", "בינו", "גדול מאוד" / "ענק"
+  if (/גדול(?:ות|ים)?\s+מאוד|ענק/.test(name)) return 'XL';
+  if (/(?:^|\s)גדו(?:ל|לות|לים)?(?:\s|$|['"׳])/.test(name)) return 'L';
+  if (/(?:^|\s)בינו(?:ני|ניות|נים)?(?:\s|$|['"׳])/.test(name)) return 'M';
+  if (/(?:^|\s)קטנ?(?:ות|ים)?(?:\s|$)/.test(name)) return 'S';
+  return null;
 }
 /** A scanned egg carton is counted per egg of the right size, never as a whole carton or the wrong size. */
 export function withEggUnit<T extends Partial<FoodItem>>(f: T): T & Pick<FoodItem, 'unit' | 'units'> {

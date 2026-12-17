@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     // name search across every supermarket product (public price files), with values where someone already taught them
     const q = String(req.query.q).slice(0, 60);
     if (limited(`s${ip}`, 900)) return res.status(429).json({ error: 'rate' });
-    const rows = await rpc('catalog_search', { p_q: q, p_limit: 15 }).catch(() => null);
+    const rows = await rpc('catalog_search', { p_q: q, p_limit: 30 }).catch(() => null);
     if (!rows) return res.status(502).json({ error: 'store' });
     res.setHeader('Cache-Control', 'public, max-age=300');
     return res.status(200).json(rows);
