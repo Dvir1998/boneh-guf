@@ -3,7 +3,6 @@
 // at most one request per branch every 5 minutes however many people open the screen. Nothing is stored.
 const SRC = 'https://timetable.naim.org.il/api/apps/69bc10704d19f6368fcacf20/entities/ScheduleClass';
 const APP_ID = '69bc10704d19f6368fcacf20';
-const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
 // location ids of the studio's branches (as the timetable lists them)
 export const BRANCHES = new Set([21511, 13988, 13985, 13979, 18629, 13989, 17212, 13987, 13986, 17577, 13980, 18013, 13961, 13984, 13983]);
 const FIELDS = ['schedule_id', 'session_name', 'location_id', 'location_name', 'date', 'start_time', 'end_time', 'max_participants', 'registration_count', 'waiting_list_count', 'coach_name', 'is_cancelled'];
@@ -57,8 +56,9 @@ async function load(loc, days) {
 }
 
 export default async function handler(req, res) {
-  const origin = req.headers.origin;
-  if (origin && ORIGINS.has(origin)) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
+  // public data, cached at the edge: the same answer for every origin (an origin-specific header would be cached
+  // for the first caller only and block everyone else)
+  res.setHeader('Access-Control-Allow-Origin', '*');
   if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'GET'); return res.status(204).end(); }
   if (req.method !== 'GET') return res.status(405).json({ error: 'method' });
   const loc = Number(req.query.loc);
