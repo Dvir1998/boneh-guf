@@ -57,9 +57,9 @@ export function ReminderSettings({ p, set }: { p: Profile; set: <K extends keyof
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <label className="block"><span className="text-sm muted">שעת אימון</span>
+        <label className="block min-w-0"><span className="text-sm muted">⏰ שעת אימון</span>
           <input className="field mt-1 ltr text-center" type="time" value={p.remindAt?.workout ?? '18:00'} onChange={(e) => setTime('workout', e.target.value)} /></label>
-        <label className="block"><span className="text-sm muted">שעת קריאטין</span>
+        <label className="block min-w-0"><span className="text-sm muted">💊 שעת קריאטין</span>
           <input className="field mt-1 ltr text-center" type="time" value={p.remindAt?.creatine ?? '09:00'} onChange={(e) => setTime('creatine', e.target.value)} /></label>
       </div>
       <p className="text-xs muted">אפליקציית רשת לא יכולה לצלצל בשעה קבועה כשהיא סגורה. לכן התזכורות נכנסות ליומן גוגל, שמתריע תמיד. לחץ על כל אחת ← "שמור" ביומן. (שמור קודם את השינויים למטה.)</p>

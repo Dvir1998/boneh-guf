@@ -307,6 +307,14 @@ body {
 .chip-on { background: linear-gradient(180deg, #FF8C70, #FF6B4A 55%, #F2552F); color: #1E2447; border-color: #FFB49F; }
 .bar > i { background: linear-gradient(90deg, #FF6B4A, #FF9A5C 55%, #FFC72C); }
 .field:focus { border-color: #FF6B4A; }
+/* iOS Safari gives time/date inputs a native minimum width wider than half a phone screen — they spilled out of
+   their column. Let them shrink to the column, keep the native picker, and centre the value. */
+input.field[type='time'], input.field[type='date'] {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: center;
+}
+input.field[type='time']:not(.\!w-auto), input.field[type='date']:not(.\!w-auto) { min-height: 52px; font-size: 1.125rem; font-weight: 700; }
+input.field[type='time']::-webkit-date-and-time-value, input.field[type='date']::-webkit-date-and-time-value { text-align: center; margin: 0; }
+input.field[type='time']::-webkit-calendar-picker-indicator, input.field[type='date']::-webkit-calendar-picker-indicator { margin: 0; }
 .cal-on { background: linear-gradient(180deg, #FF8C70, #FF6B4A 55%, #F2552F); color: #1E2447; box-shadow: 0 3px 8px rgba(255, 107, 74, .35); }
 .av-on { box-shadow: 0 0 0 3px #FF6B4A; }
 .add-pill { color: #B83A1C; background: rgba(255, 107, 74, .12); border-color: rgba(255, 107, 74, .38); }
