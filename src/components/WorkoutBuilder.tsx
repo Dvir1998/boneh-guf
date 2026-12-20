@@ -1,4 +1,6 @@
 import { Repeat, Sparkles } from 'lucide-react';
+import { ProgramToday } from './ProgramToday';
+import { ProgramEditor } from './ProgramEditor';
 import { useEffect, useState } from 'react';
 import { BodyMap } from './BodyMap';
 import { CardioLogger } from './CardioLogger';
@@ -35,6 +37,7 @@ export function WorkoutBuilder() {
   const [cardio, setCardio] = useState(false);
   const [only, setOnly] = useState<MuscleId[]>([]);
   const [changePlace, setChangePlace] = useState(false);
+  const [own, setOwn] = useState(false);
   const planned = profile ? plannedPlace(profile, new Date()) : undefined;
 
   const build = (force = false, muscles?: MuscleId[], o: { place?: Place; minutes?: number } = {}) => {
@@ -77,6 +80,10 @@ export function WorkoutBuilder() {
         <h1 className="text-[28px] font-extrabold leading-tight">בונים אימון</h1>
         <p className="muted">בחר איפה ולכמה זמן — ואני בונה לך אימון לפי השרירים שמוכנים היום.</p>
       </header>
+      <ProgramToday place={place} />
+      {profile.program && !profile.program.active && (
+        <button className="w-full rounded-2xl well p-3 text-right text-sm" onClick={() => saveProfile({ ...profile, program: { ...profile.program!, active: true } })}>📋 <b>{profile.program.name}</b> מושהית — לחץ כדי לחזור אליה</button>
+      )}
       {!profile.gymId && (
         <section className="card p-4 !border-amber-400 border-2 space-y-2">
           <b>🏋️ איפה אתה מתאמן?</b>
@@ -119,8 +126,10 @@ export function WorkoutBuilder() {
           <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
           <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setCardio(true)}>🏃 רק אירובי? רשום כאן</button>
         </div>
+        {!profile.program && <button className="text-sm underline w-full min-h-[40px] text-amber-500" onClick={() => setOwn(true)}>📋 יש לך תוכנית ממאמן או משלך? הכנס אותה</button>}
       </section>
       <CardioLogger open={cardio} onClose={() => setCardio(false)} />
+      <ProgramEditor open={own} onClose={() => setOwn(false)} />
 
       {plan && (
         <section id="plan" className="card p-4 space-y-3 pop-in scroll-mt-4" aria-live="polite">

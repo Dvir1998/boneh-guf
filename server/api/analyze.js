@@ -80,6 +80,34 @@ const num = (v, max) => { const n = Number(v); return Number.isFinite(n) ? Math.
 const str = (v, max = 80) => (typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, max) : '');
 
 /** Never trust model output: clamp numbers, drop broken references, cap counts. */
+const PROGRAM_PROMPT = `This image is a gym training program (a table, a list, a screenshot or a handwritten page), most likely in Hebrew.
+Transcribe it exactly: every training day in order, and for each exercise its name as written, the number of sets and the rep range.
+Keep exercise names in the original language and wording. If reps are a single number, repLo = repHi = that number. If sets are missing, use 3.
+Ignore warm-ups, notes and everything that is not an exercise line. Do not invent exercises. If the image is not a training program, return notProgram=true.`;
+const PROGRAM_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    notProgram: { type: 'BOOLEAN' },
+    days: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      name: { type: 'STRING' },
+      items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, sets: { type: 'NUMBER' }, repLo: { type: 'NUMBER' }, repHi: { type: 'NUMBER' } }, required: ['name', 'sets', 'repLo', 'repHi'] } },
+    }, required: ['name', 'items'] } },
+  },
+  required: ['notProgram', 'days'],
+};
+/** Bounded, plain numbers and short strings only. */
+export function cleanProgram(r) {
+  const n = (v, lo, hi, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  const days = (Array.isArray(r?.days) ? r.days : []).slice(0, 7).map((d) => ({
+    name: String(d?.name ?? '').slice(0, 30),
+    items: (Array.isArray(d?.items) ? d.items : []).slice(0, 15).map((i) => {
+      const lo = n(i?.repLo, 1, 50, 10), hi = n(i?.repHi, 1, 50, lo);
+      return { name: String(i?.name ?? '').slice(0, 60), sets: n(i?.sets, 1, 10, 3), repLo: Math.min(lo, hi), repHi: Math.max(lo, hi) };
+    }).filter((i) => i.name),
+  })).filter((d) => d.items.length);
+  return { notProgram: !!r?.notProgram || !days.length, days };
+}
+
 export function clean(r) {
   const items = (Array.isArray(r?.items) ? r.items : []).slice(0, 10).map((x) => ({
     name: str(x.name_he, 40) || 'רכיב', grams: num(x.grams, 2000), kcal: num(x.kcal, 4000), p: num(x.protein, 300), c: num(x.carbs, 500), f: num(x.fat, 300),
@@ -112,13 +140,13 @@ async function callGemini(model, image, mime, hint, kind = 'plate') {
   const label = kind === 'label' || kind === 'name';
   const parts = kind === 'name'
     ? [{ text: `${NAME_PROMPT}\nProduct: ${hint}` }]
-    : [{ text: (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
+    : [{ text: (kind === 'program' ? PROGRAM_PROMPT : label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
-    generationConfig: { responseMimeType: 'application/json', responseSchema: label ? LABEL_SCHEMA : SCHEMA, temperature: 0.2, thinkingConfig: { thinkingLevel: 'low' } } }),
-    signal: AbortSignal.timeout(kind === 'name' ? 12_000 : 20_000),
+    generationConfig: { responseMimeType: 'application/json', responseSchema: kind === 'program' ? PROGRAM_SCHEMA : label ? LABEL_SCHEMA : SCHEMA, temperature: 0.1, thinkingConfig: { thinkingLevel: 'low' } } }),
+    signal: AbortSignal.timeout(kind === 'name' ? 12_000 : kind === 'program' ? 40_000 : 20_000),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -193,12 +221,13 @@ export default async function handler(req, res) {
 
   const { image, mime = 'image/jpeg', hint = '', kind = 'plate' } = req.body || {};
   const byName = kind === 'name';
+  const program = kind === 'program';
   const label = kind === 'label' || byName;
   if (byName ? (typeof hint !== 'string' || hint.trim().length < 2) : false) return res.status(400).json({ error: 'name' });
   if (!byName && (typeof image !== 'string' || image.length < 1000 || image.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200)))) return res.status(400).json({ error: 'image' });
   if (!byName && !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return res.status(400).json({ error: 'mime' });
 
-  const kindKey = byName ? 'name' : label ? 'label' : 'plate';
+  const kindKey = byName ? 'name' : program ? 'program' : label ? 'label' : 'plate';
   const [mine, all] = await Promise.all([bump(ipKey(ip, 'ai')), bump('ai:all'), bump(`ai:${kindKey}`)]);
   if (mine > IP_DAY) return res.status(429).json({ error: 'daily' });
   if (all > AI_DAY) return res.status(429).json({ error: 'quota', reason: 'DAY_CAP' });
@@ -212,21 +241,21 @@ export default async function handler(req, res) {
   for (const [k, model] of (API_KEY() ? order : []).entries()) {
     if (byName && k > 0 && order[k - 1] === model) await new Promise((r) => setTimeout(r, 1500));
     try {
-      const r = await callGemini(model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
+      const r = await callGemini(model, image, mime, str(hint, 200), kindKey);
       if (r.retry) continue;
       if (r.error) {
         last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason, message: r.message, model };
         if ([403, 429, 500, 503, 504].includes(r.error)) continue; // 403: this model isn't open to the key — try the next
         return res.status(r.error === 429 ? 429 : 502).json(last);
       }
-      return res.status(200).json({ ...(label ? cleanLabel(r.data) : clean(r.data)), model });
+      return res.status(200).json({ ...(program ? cleanProgram(r.data) : label ? cleanLabel(r.data) : clean(r.data)), model });
     } catch (e) {
       last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream' };
     }
   }
   // Google directly didn't work (billing problem, quota, outage) → the same family of models through the gateway
   const token = gatewayToken(req);
-  for (const model of token ? GATEWAY_MODELS : []) {
+  for (const model of token && !program ? GATEWAY_MODELS : []) {
     try {
       const r = await callGateway(token, model, image, mime, str(hint, 200), byName ? 'name' : label ? 'label' : 'plate');
       if (r.error) { last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason, message: r.message, model }; continue; }

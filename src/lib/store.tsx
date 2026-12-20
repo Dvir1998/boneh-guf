@@ -86,11 +86,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     async startWorkout(plan, place) {
       const s: Session = {
-        id: uid(), start: Date.now(), place, light: plan.light, restSec: plan.quickRest,
+        id: uid(), start: Date.now(), place, light: plan.light, restSec: plan.quickRest, programDay: plan.programDay,
         exercises: plan.items.map((it) => ({
           exerciseId: it.exerciseId,
           target: it.target,
           group: it.group,
+          range: it.range,
           sets: Array.from({ length: it.sets }, () => ({ weight: it.target.weight, reps: it.target.reps, done: false })),
         })),
       };

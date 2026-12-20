@@ -59,6 +59,18 @@ async function run(engine, device, tag) {
     await btn('חזרה למסך הבית').click(); await page.waitForTimeout(400);
     if (!(await page.getByRole('button', { name: /^התהליך שלי: יום 1/ }).count())) throw new Error('no plan card on home');
   });
+  await step('own program: paste, review, it appears in the workout tab', async () => {
+    await nav('אימון'); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: /יש לך תוכנית ממאמן/ }).click(); await page.waitForTimeout(300);
+    await btn(/הדבק טקסט/).click();
+    await page.getByLabel('טקסט התוכנית').fill('אימון A\nלחיצת חזה במשקולות 4 8-12\nפולי עליון 3x10\nאימון B\nלחיצת רגליים 3 10-15');
+    await btn('קרא את התוכנית').click(); await page.waitForTimeout(300);
+    await btn('שמור והפעל את התוכנית').click(); await page.waitForTimeout(500);
+    const card = page.getByLabel('התוכנית שלי');
+    if (!(await card.getByText('לחיצת חזה במשקולות על ספסל').count())) throw new Error('program day not shown');
+    await card.getByRole('button', { name: /להשהות את התוכנית/ }).click(); await page.waitForTimeout(300);
+    await nav('היום'); await page.waitForTimeout(300);
+  });
   await step('build + log a set + finish workout', async () => {
     await nav('אימון'); await page.waitForTimeout(400);
     await btn('בנה לי אימון').click(); await page.waitForTimeout(900);

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NumField, Sheet } from '../components/ui';
+import { ProgramEditor } from '../components/ProgramEditor';
 import { db } from '../data/db';
 import { EX_BY_ID } from '../content/exercises';
 import { dayKey, suggestAdjust, weeklyRate } from '../engine/nutrition';
@@ -183,6 +184,7 @@ function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onE
   const photos = useLiveQuery(() => db.photos.orderBy('date').toArray(), []) ?? [];
   const [checkin, setCheckin] = useState(false);
   const [allSteps, setAllSteps] = useState(false);
+  const [ownProgram, setOwnProgram] = useState(false);
   const now = Date.now();
   const pd = planDay(plan, now);
   const t = targetsFor(profile);
@@ -275,7 +277,12 @@ function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onE
           <b className="ltr">{tpw}</b> אימונים בשבוע{profile.trainDays?.length ? <> · ימים {profile.trainDays.map((d) => DAYS_HE[d]).join(' ')}</> : ''}.
           {' '}כל אימון נבנה לפי מה שכל שריר צריך השבוע{plan.areas.length ? <>, עם דגש על {plan.areas.map((a) => AREAS[a].he).join(', ')}</> : ''}. כ־10–18 סטים לשריר בשבוע, רוב הסטים כשנשארות עוד כשתי חזרות בטנק.
         </p>
-        <button className="btn btn-primary w-full !min-h-[46px]" onClick={() => setTab('workout')}>לבניית האימון של היום</button>
+        {profile.program?.active
+          ? <p className="text-sm rounded-2xl well p-3">📋 אתה מתאמן לפי <b>{profile.program.name}</b> — <span className="ltr">{profile.program.days.length}</span> ימים. האפליקציה מריצה אותה עם העמסה הדרגתית בטווח החזרות שלך.</p>
+          : null}
+        <button className="btn btn-primary w-full !min-h-[46px]" onClick={() => setTab('workout')}>{profile.program?.active ? 'לאימון של היום מהתוכנית' : 'לבניית האימון של היום'}</button>
+        <button className="text-sm underline w-full min-h-[40px] text-amber-500" onClick={() => setOwnProgram(true)}>{profile.program ? 'עריכת התוכנית שלי' : '📋 יש לי תוכנית משלי — להכניס אותה'}</button>
+        <ProgramEditor open={ownProgram} onClose={() => setOwnProgram(false)} />
       </section>
 
       <section className="card p-4 space-y-3" aria-label="יום אכילה לדוגמה">

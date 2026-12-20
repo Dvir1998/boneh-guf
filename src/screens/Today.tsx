@@ -1,4 +1,5 @@
 import type { Exercise } from '../content/types';
+import { programNext } from '../engine/program';
 import { nutritionDay } from '../engine/timing';
 import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
@@ -161,7 +162,10 @@ export function Today() {
         <section aria-label="בשבילך">
           <h2 className="text-xl font-extrabold mb-2">בשבילך</h2>
           <div className="foryou flex gap-2.5 overflow-x-auto -mx-4 px-4 pb-1">
-            {status.load === 'over'
+            {profile.program?.active && profile.program.days.length
+              ? (() => { const nx = programNext(profile.program, sessions); const d = profile.program.days[nx.idx];
+                  return <ForYouCard kicker={nx.when === 'upcoming' ? 'התוכנית שלך · הבא' : 'התוכנית שלך · היום'} icon="dumbbell" title={d.name} tag={`● ${d.items.length} תרגילים`} tone="orange" onClick={() => setTab('workout')} />; })()
+              : status.load === 'over'
               ? <ForYouCard kicker="מומלץ להיום" icon="stretch" title="יום קל ומתיחות" tag="● התאוששות" tone="purple" onClick={() => setStretch(tiredRegion)} />
               : <ForYouCard kicker="מומלץ להיום" icon="dumbbell" title={focusHe ? `${focusHe}${place === 'gym' ? ' בחדר כושר' : ' בבית'}` : 'אימון מאוזן'} tag={`● ${minutes}′`} tone="orange"
                   onClick={() => build(true, status.focus)} />}

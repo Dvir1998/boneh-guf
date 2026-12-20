@@ -310,7 +310,7 @@ export function Workout() {
               <button onClick={() => openExercise(ex.id)} aria-label={`איך מבצעים ${ex.he}`}><ExImage img={ex.img} alt={ex.he} className="w-14 h-14 rounded-xl" /></button>
               <div className="flex-1 min-w-0">
                 <h3 className="font-extrabold text-lg leading-tight">{allDone && '✅ '}{ex.he}</h3>
-                <div className="text-xs muted">{ex.primary.map((m) => MUSCLES[m].he).join(' · ')} · טווח <span className="ltr">{ex.repRange[0]}–{ex.repRange[1]}</span></div>
+                <div className="text-xs muted">{ex.primary.map((m) => MUSCLES[m].he).join(' · ')} · טווח <span className="ltr">{(e.range ?? ex.repRange)[0]}–{(e.range ?? ex.repRange)[1]}</span></div>
               </div>
             </div>
             <div className="text-sm space-y-0.5 mb-2">

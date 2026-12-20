@@ -69,7 +69,7 @@ const ERR: Record<string, string> = {
   image: 'התמונה לא תקינה — נסה לצלם שוב.',
 };
 
-async function callAI(b64: string, hint: string, kind: 'plate' | 'label' | 'name') {
+async function callAI(b64: string, hint: string, kind: 'plate' | 'label' | 'name' | 'program') {
   if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} צילומים היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
   let res: Response;
@@ -114,4 +114,11 @@ export function foodAIStatus(): Promise<{ ready: boolean; paid: boolean }> {
   ready ??= fetch(FOOD_AI_URL, { method: 'GET' }).then((r) => r.json()).then((j) => ({ ready: !!j.ready, paid: !!j.paid }))
     .catch(() => { ready = null; return { ready: false, paid: false }; });
   return ready;
+}
+
+export interface ProgramPhoto { notProgram: boolean; days: { name: string; items: { name: string; sets: number; repLo: number; repHi: number }[] }[] }
+/** Photo or screenshot of a training program → its days and lines, as written (names are matched in the app). */
+export async function analyzeProgram(b64: string): Promise<ProgramPhoto> {
+  const j = await callAI(b64, '', 'program');
+  return { notProgram: !!j.notProgram, days: Array.isArray(j.days) ? j.days : [] };
 }

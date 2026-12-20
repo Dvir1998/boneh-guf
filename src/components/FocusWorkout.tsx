@@ -144,7 +144,7 @@ export function FocusWorkout(p: Props) {
   else if (step.si === 0) say = line('start', seed, coach);
   else say = line('rep', seed, coach);
 
-  const targetTxt = ex && cur ? (cur.target ? fmtSet(cur.target, ex) : `${ex.repRange[0]}–${ex.repRange[1]}`) : '';
+  const targetTxt = ex && cur ? (cur.target ? fmtSet(cur.target, ex) : `${(cur.range ?? ex.repRange)[0]}–${(cur.range ?? ex.repRange)[1]}`) : '';
 
   return (
     <div className="focus-root fixed inset-0 z-40 flex flex-col text-[#F6F1E4]" style={{ background: 'radial-gradient(120% 80% at 50% 0%, #1F2A52 0%, #0E1430 55%, #080C22 100%)' }} role="region" aria-label="מצב אימון ממוקד">

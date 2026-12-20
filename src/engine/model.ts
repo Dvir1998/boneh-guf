@@ -58,6 +58,8 @@ export interface Profile {
   sleepAt?: string;
   /** "My 90-day process" — aim, focus areas, track, milestones, weekly check-ins. */
   plan?: import('./plan').Plan;
+  /** The person's own training program (typed in or pasted), run instead of the built workouts when active. */
+  program?: import('./program').Program;
 }
 
 export interface SetLog {
@@ -75,6 +77,8 @@ export interface SessionExercise {
   target?: Target;
   /** Superset group — exercises sharing a number alternate sets. */
   group?: number;
+  /** The person's own rep range (from their program), instead of the exercise's default. */
+  range?: [number, number];
 }
 
 export interface Session {
@@ -86,6 +90,8 @@ export interface Session {
   /** Rest override for quick workouts (seconds). */
   restSec?: number;
   exercises: SessionExercise[];
+  /** Index of the day in the person's own program, when the workout came from it. */
+  programDay?: number;
 }
 
 export interface Target {
@@ -99,6 +105,7 @@ export interface PlanItem {
   sets: number;
   target: Target;
   group?: number;
+  range?: [number, number];
 }
 
 export interface Plan {
@@ -109,6 +116,9 @@ export interface Plan {
   warmup?: string;
   /** Quick workout (≤15 min): fixed short rest between sets, in seconds. */
   quickRest?: number;
+  /** From the person's own program: which day, and its name. */
+  programDay?: number;
+  programName?: string;
 }
 
 export const HOUR = 3_600_000;
