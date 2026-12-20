@@ -237,9 +237,10 @@ export default async function handler(req, res) {
   // a name lookup is text only: the light model answers in a few seconds, so it goes first (the user is waiting at the scanner)
   // a 503 "high demand" from the free tier usually clears within a second or two, so the light model gets a second try
   const lite = MODELS.filter((m) => /lite/.test(m));
-  const order = byName ? [...lite, ...lite, ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
+  // reading a program photo is transcription, not judgement — the light model does it in seconds
+  const order = byName || program ? [...lite, ...lite, ...MODELS.filter((m) => !/lite/.test(m))] : MODELS;
   for (const [k, model] of (API_KEY() ? order : []).entries()) {
-    if (byName && k > 0 && order[k - 1] === model) await new Promise((r) => setTimeout(r, 1500));
+    if ((byName || program) && k > 0 && order[k - 1] === model) await new Promise((r) => setTimeout(r, 1500));
     try {
       const r = await callGemini(model, image, mime, str(hint, 200), kindKey);
       if (r.retry) continue;
