@@ -8,6 +8,8 @@ import { Download, Flame } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
 import { StudioPill } from '../components/StudioCard';
+import { NaimClassesSheet, useBestClass } from '../components/NaimClasses';
+import { classify, KIND_HE, spot, spotHe, title as classTitle } from '../engine/classes';
 import { MuscleSheet } from '../components/MuscleSheet';
 import { Avatar, AvatarPicker } from '../components/Avatar';
 import { requestBuild } from '../components/WorkoutBuilder';
@@ -85,6 +87,8 @@ export function Today() {
   const { profile, sessions, active, setTab, saveProfile } = useApp();
   const [place, setPlace] = useState<Place>('gym');
   const [stretch, setStretch] = useState<Region | null>(null);
+  const [classesOpen, setClassesOpen] = useState(false);
+  const bestClass = useBestClass(profile?.gymId === 'naim');
   const [muscleOpen, setMuscleOpen] = useState<MuscleId | null>(null);
   const [show3d, setShow3d] = useState(false);
   const [quickPick, setQuickPick] = useState(false);
@@ -147,6 +151,7 @@ export function Today() {
 
       <div className="relative space-y-4" style={{ marginTop: showExplainerCard ? -44 : -18 }}>
       {showExplainerCard && <ExplainerCard onPlay={() => setExplainer(true)} onDismiss={() => { markExplainerSeen(); setShowExplainerCard(false); }} />}
+      <NaimClassesSheet open={classesOpen} onClose={() => setClassesOpen(false)} />
       <ExplainerPlayer open={explainer} onClose={() => { setExplainer(false); setShowExplainerCard(false); }} />
 
       <header className="space-y-1.5 fade-in">
@@ -169,6 +174,9 @@ export function Today() {
               ? <ForYouCard kicker="מומלץ להיום" icon="stretch" title="יום קל ומתיחות" tag="● התאוששות" tone="purple" onClick={() => setStretch(tiredRegion)} />
               : <ForYouCard kicker="מומלץ להיום" icon="dumbbell" title={focusHe ? `${focusHe}${place === 'gym' ? ' בחדר כושר' : ' בבית'}` : 'אימון מאוזן'} tag={`● ${minutes}′`} tone="orange"
                   onClick={() => build(true, status.focus)} />}
+            {bestClass && (() => { const s = spot(bestClass.c, Date.now()); return (
+              <ForYouCard kicker={`${KIND_HE[classify(bestClass.c.name).kind].icon} שיעור בנעים`} icon="calendar" title={`${classTitle(bestClass.c.name)} ${bestClass.c.start}`} tone="purple"
+                tag={`● ${s.state === 'open' && bestClass.c.max ? `${s.left} מקומות` : spotHe(s, bestClass.c)}`} onClick={() => setClassesOpen(true)} />); })()}
             <ForYouCard kicker="אין זמן?" icon="home" title="אימון בית מהיר" tag="● 5 · 10 · 15′" tone="blue" onClick={() => setQuickPick(true)} />
             <ForYouCard kicker="טיפ תזונה" icon="egg" green tone="green" onClick={() => setTab('nutrition')}
               title={proteinLeft > 0 ? `חסרים לך ${proteinLeft} ג׳ חלבון` : 'יעד החלבון הושג 💪'} tag={proteinLeft > 0 ? 'רעיונות לארוחה' : 'כל הכבוד'} />

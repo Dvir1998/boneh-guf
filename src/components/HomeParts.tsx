@@ -44,6 +44,7 @@ const ICONS = {
   home: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>,
   egg: <><ellipse cx="12" cy="13" rx="6" ry="8" /><path d="M12 9v4" /></>,
   stretch: <><circle cx="12" cy="5" r="2" /><path d="M4 20l4-6 4 2 4-2 4 6" /><path d="M12 7v9" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
 };
 export type CardIcon = keyof typeof ICONS;
 
