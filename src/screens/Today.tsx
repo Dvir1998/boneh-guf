@@ -1,4 +1,5 @@
 import type { Exercise } from '../content/types';
+import { nutritionDay } from '../engine/timing';
 import { makeBackup } from '../lib/backupFile';
 import { Credits } from '../components/Credits';
 import { LastWeekCard } from '../components/WeekCard';
@@ -91,7 +92,7 @@ export function Today() {
   const [showExplainerCard, setShowExplainerCard] = useState(() => !explainerSeen() && !explainerQueued());
   const install = useInstall();
   const hour = useHour();
-  const day = useDay(dayKey());
+  const day = useDay(nutritionDay());
   const now = Date.now();
 
   const [backupStale, setBackupStale] = useState(false);

@@ -11,6 +11,8 @@ import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
 import { portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
+import { atOn, clockOf, getDayClock, mealAt, nutritionDay, typicalTime } from '../engine/timing';
+import type { FoodEntry } from '../data/db';
 import { hasRealName, lookupBarcode } from '../lib/off';
 import { cropBand, getDetector, makeConfirmer, readFromPhoto, tuneCamera, validFoodCode } from '../lib/barcode';
 import { uid } from '../lib/store';
@@ -34,7 +36,28 @@ function MacroLine({ kcal, p, c, f }: { kcal: number; p: number; c: number; f: n
   );
 }
 
-function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void; estimate?: boolean; onExact?: () => void }) {
+/** "When did you eat it?" — now by default; any time of the food day, so the day, the meal and the advice follow it. */
+function WhenRow({ stamp, custom, onTime }: { stamp: number; custom: boolean; onTime: (t: string | null) => void }) {
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span aria-hidden>🕐</span><span className="muted">מתי אכלת?</span>
+      {edit ? (
+        <>
+          <input type="time" className="field !min-h-[38px] !py-1 !w-auto text-center ltr" defaultValue={clockOf(stamp)} autoFocus aria-label="שעת האכילה"
+            onChange={(e) => e.target.value && onTime(e.target.value)} />
+          {custom && <button className="underline muted min-h-[36px]" onClick={() => { onTime(null); setEdit(false); }}>עכשיו</button>}
+        </>
+      ) : (
+        <button className="chip !min-h-[36px] !py-1 !px-3" onClick={() => setEdit(true)} aria-label={`שעת האכילה ${clockOf(stamp)}, לחץ לשינוי`}>
+          {custom ? <span className="ltr">{clockOf(stamp)}</span> : <>עכשיו · <span className="ltr">{clockOf(stamp)}</span></>} ✎
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact, when }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void; estimate?: boolean; onExact?: () => void; when?: React.ReactNode }) {
   const servs = servings(food);
   const liquid = isLiquid(food);
   const gUnit = liquid ? 'מ״ל' : 'גרם';
@@ -64,6 +87,7 @@ function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact }: { food
             <button key={x.id} className={`chip !min-h-[40px] !py-1.5 text-sm ${meal === x.id ? 'chip-on' : ''}`} aria-pressed={meal === x.id} onClick={() => onMeal(x.id)}>{x.icon} {x.he}</button>
           ))}
         </div>
+        {when && <div className="mt-2">{when}</div>}
       </div>
       <div className="flex gap-1.5 flex-wrap" role="group" aria-label="איך למדוד">
         {servs.map((u, i) => (
@@ -292,8 +316,26 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
 /** Supermarket products (exact brand and kind) come right after the few best general matches, not after all of them. */
 const SHOP_AFTER = 4;
 
-export function AddFood({ open, onClose, date, meal: initialMeal, startMode, startQuery }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode; startQuery?: string }) {
+export function AddFood({ open, onClose, date, meal: initialMeal, startMode, startQuery, onLogged }: { open: boolean; onClose: () => void; date: string; meal: MealId; startMode?: Mode; startQuery?: string; onLogged?: (e: FoodEntry) => Promise<string> }) {
   const [meal, setMeal] = useState<MealId>(initialMeal);
+  const [when, setWhen] = useState<string | null>(null);
+  const { wake } = getDayClock();
+  // eaten when: the chosen time; otherwise now (today) or the meal's usual time (a past day)
+  const stamp = () => (when ? atOn(date, when) : date === nutritionDay() ? Date.now() : atOn(date, typicalTime(meal, wake)));
+  const onTime = (t: string | null) => {
+    const before = stamp();
+    const next = t ? atOn(date, t) : Date.now();
+    setWhen(t);
+    // the meal follows the time, unless the user already chose a different meal than the clock would
+    const { sleep } = getDayClock();
+    if (meal === mealAt(before, wake, sleep)) setMeal(mealAt(next, wake, sleep));
+  };
+  const whenRow = <WhenRow stamp={stamp()} custom={!!when} onTime={onTime} />;
+  /** Log, then let the screen answer with timing feedback ("protein before sleep ✓"). */
+  const log = async (e: Omit<FoodEntry, 'id' | 'at'>) => {
+    const entry = await addEntry({ ...e, at: stamp() });
+    return onLogged ? onLogged(entry).catch(() => '') : Promise.resolve('');
+  };
   const [mode, setMode] = useState<Mode>('search');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<FoodCat | null>(null);
@@ -326,7 +368,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     const t = window.setTimeout(() => { catalogSearch(term, ac.signal).then((rows) => { setShop(rows); setShopAll(false); }).catch(() => {}); }, 350);
     return () => { clearTimeout(t); ac.abort(); };
   }, [q, mode]);
-  useEffect(() => { if (open) { setMeal(initialMeal); setMode(startMode ?? 'search'); setPicked(null); setQ(startQuery ?? ''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode, startQuery]);
+  useEffect(() => { if (open) { setMeal(initialMeal); setWhen(null); setMode(startMode ?? 'search'); setPicked(null); setQ(startQuery ?? ''); setCat(null); setAdded(''); setBusy(''); } }, [open, initialMeal, startMode, startQuery]);
 
   const results = useMemo(() => {
     if (q.trim() || cat) return searchFoods(foods, q, { freq, cat, limit: 80 });
@@ -336,9 +378,9 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
   }, [foods, q, cat, meal, freq]);
 
   const add = async (food: FoodItem, grams: number, more = false) => {
-    await addEntry({ date, meal, name: food.he, grams, macros: portion(food.per100, grams), foodId: food.id });
+    const fb = await log({ date, meal, name: food.he, grams, macros: portion(food.per100, grams), foodId: food.id, alc: food.alc ? Math.round(food.alc * grams) / 100 : undefined });
     if (!more) { onClose(); return; }
-    setPicked(null); setQ(''); setAdded(`${food.he} נוסף ✓ — מה עוד?`);
+    setPicked(null); setQ(''); setAdded(`${food.he} נוסף ✓ ${fb || '— מה עוד?'}`);
   };
 
   const [draftSrc, setDraftSrc] = useState<ShareSource | undefined>();
@@ -391,7 +433,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} onBack={() => { setPicked(null); setEstimate(''); }} onAdd={(g, more) => add(picked, g, more)}
+      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} when={whenRow} onBack={() => { setPicked(null); setEstimate(''); }} onAdd={(g, more) => add(picked, g, more)}
         estimate={estimate === picked.id} onExact={() => { const f = picked; setPicked(null); setEstimate(''); toCustom({ ...f, src: 'custom' }, 'צלם את טבלת הערכים שעל האריזה — ואעדכן את המוצר לכולם.', 'label'); }} /> : (
         <div className="space-y-3">
           <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="לאיזו ארוחה">
@@ -399,6 +441,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
               <button key={m.id} className={`chip shrink-0 !min-h-[36px] !py-1 !px-3 text-sm ${meal === m.id ? 'chip-on' : ''}`} aria-pressed={meal === m.id} onClick={() => setMeal(m.id)}>{m.icon} {m.he}</button>
             ))}
           </div>
+          {whenRow}
           {mode !== 'scan' && (
             <button className="w-full rounded-2xl p-3 flex items-center gap-3 text-right" style={{ background: '#FF6B4A', color: '#fff' }} onClick={() => { setMode('scan'); setBusy(''); setDraft(undefined); }}>
               <span className="w-11 h-11 rounded-xl grid place-items-center shrink-0" style={{ background: 'rgba(255,255,255,.2)' }} aria-hidden><ScanBarcode size={24} /></span>
@@ -431,7 +474,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                   <div className="text-xs muted mb-1.5">🕘 שוב אותו דבר? לחיצה אחת ומוסיפים</div>
                   <div className="flex gap-1.5 overflow-x-auto pb-1">
                     {recent.slice(0, 8).map((e) => (
-                      <button key={e.id} className="chip shrink-0 !min-h-[36px] !py-1 !px-3 text-xs" onClick={async () => { await addEntry({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId }); setAdded(`${e.name} נוסף ✓ — מה עוד?`); }}>
+                      <button key={e.id} className="chip shrink-0 !min-h-[36px] !py-1 !px-3 text-xs" onClick={async () => { const fb = await log({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId, alc: e.alc }); setAdded(`${e.name} נוסף ✓ ${fb || '— מה עוד?'}`); }}>
                         ＋ {e.name} <span className="muted ltr">{r0(e.macros.kcal)}</span>
                       </button>
                     ))}
@@ -493,7 +536,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
           {mode === 'ideas' && (
             <MealIdeas slot={IDEA_FOR[meal]} onAdd={async (idea) => {
-              for (const [fid, g] of idea.items) { const f = FOOD_BY_ID[fid]; await addEntry({ date, meal, name: f.he, grams: g, macros: portion(f.per100, g), foodId: fid }); }
+              for (const [fid, g] of idea.items) { const f = FOOD_BY_ID[fid]; await log({ date, meal, name: f.he, grams: g, macros: portion(f.per100, g), foodId: fid }); }
               onClose();
             }} />
           )}
@@ -503,7 +546,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
               {!recent.length && <li className="muted text-sm">עוד לא הוספת מזונות.</li>}
               {recent.map((e) => (
                 <li key={e.id}>
-                  <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { await addEntry({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId }); onClose(); }}>
+                  <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { await log({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId, alc: e.alc }); onClose(); }}>
                     <div className="font-semibold">{e.name} {e.grams > 0 && <span className="muted text-xs">· <span className="ltr">{r0(e.grams)}</span> ג׳</span>}</div>
                     <MacroLine {...e.macros} />
                   </button>
@@ -521,7 +564,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                 return (
                   <li key={s.id} className="flex gap-2">
                     <button className="flex-1 text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => {
-                      for (const i of s.items) await addEntry({ date, meal, ...i });
+                      for (const i of s.items) await log({ date, meal, ...i });
                       onClose();
                     }}>
                       <div className="font-semibold">{s.name}</div>
@@ -534,7 +577,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
             </ul>
           )}
 
-          {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await addEntry({ date, meal, name, grams: 0, macros }); onClose(); }} />}
+          {mode === 'quick' && <QuickAdd onAdd={async (name, macros) => { await log({ date, meal, name, grams: 0, macros }); onClose(); }} />}
           {mode === 'scan' && <Scanner onCode={onCode} onNoCode={() => { setDraft({}); setBusy(''); setMode('custom'); }} />}
           {mode === 'custom' && <CustomFood key={JSON.stringify(draft ?? {})} initial={draft} initialSource={draftSrc} onSaved={(f) => { setBusy(''); setPicked(f); }} onSearch={() => { setBusy(''); setMode('search'); }} />}
         </div>

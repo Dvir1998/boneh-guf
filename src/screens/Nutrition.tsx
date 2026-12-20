@@ -1,13 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { PlatePhoto } from '../components/PlatePhoto';
 import { ChevronLeft, ChevronRight, Flame, Plus, ScanBarcode, Star, Trash2, Pencil } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AddFood } from '../components/AddFood';
 import { LineChart } from '../components/LineChart';
 import { GoalForecast } from '../components/GoalForecast';
 import { Sheet } from '../components/ui';
 import { db, type FoodEntry, type MealId } from '../data/db';
 import { EditFoodEntry } from '../components/EditFoodEntry';
+import { TimingCard } from '../components/TimingCard';
+import { entryFeedback, nutritionDay } from '../engine/timing';
+import { timingInput } from '../lib/mealtime';
 import { dayKey, GLASS_ML, GOAL_HE, movingAvg, portion, rateRange, streak, suggestAdjust, waterTarget, weeklyRate } from '../engine/nutrition';
 import { FOOD_BY_ID } from '../content/foods';
 import { IDEA_FOR, type IdeaMeal, type MealIdea } from '../content/meals';
@@ -42,7 +45,7 @@ const MACRO = [
 function DayStrip({ date, onPick, logged }: { date: string; onPick: (d: string) => void; logged: Set<string> }) {
   const sel = new Date(`${date}T12:00:00`);
   const start = new Date(sel); start.setDate(sel.getDate() - sel.getDay());
-  const today = dayKey();
+  const today = nutritionDay();
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const shiftWeek = (n: number) => { const d = new Date(sel); d.setDate(sel.getDate() + n * 7); const k = dayKey(d); onPick(k > today ? today : k); };
   return (
@@ -68,7 +71,9 @@ function DayStrip({ date, onPick, logged }: { date: string; onPick: (d: string) 
 
 export function Nutrition() {
   const { profile, saveProfile } = useApp();
-  const [date, setDate] = useState(dayKey());
+  const [date, setDate] = useState(() => nutritionDay());
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const pendingFb = useRef<string | null>(null);
   const [adding, setAdding] = useState<MealId | null>(null);
   const [editing, setEditing] = useState<FoodEntry | null>(null);
   const [scanFirst, setScanFirst] = useState(false);
@@ -87,11 +92,12 @@ export function Nutrition() {
   const [ideas, setIdeas] = useState(false);
   const [ideaSlot, setIdeaSlot] = useState<IdeaMeal>(IDEA_FOR[mealNow()]);
   const [added, setAdded] = useState<string | null>(null);
-  const { sessions } = useApp();
+  const { sessions, active } = useApp();
+  useEffect(() => { if (!feedback) return; const t = setTimeout(() => setFeedback(null), 15000); return () => clearTimeout(t); }, [feedback]);
   if (!profile) return null;
 
   const t = targetsFor(profile);
-  const isToday = date === dayKey();
+  const isToday = date === nutritionDay();
   const creatineG = profile.creatineG ?? 5;
   const cStreak = streak(creatineDays.map((x) => x.date));
 
@@ -111,6 +117,13 @@ export function Nutrition() {
     setAdded(idea.id);
   };
   const leftP = Math.max(0, t.p - total.p);
+  /** Right after logging: one or two sentences judged by when it was eaten. */
+  const onLogged = async (e: FoodEntry) => {
+    const list = await db.food.where('date').equals(e.date).toArray();
+    const txt = entryFeedback({ at: e.at, macros: e.macros, name: e.name, alc: e.alc }, timingInput(profile, list, sessions, active));
+    pendingFb.current = txt;
+    return txt;
+  };
 
   const rate = weeklyRate(weights);
   const goal = profile.goal ?? 'bulk';
@@ -171,6 +184,8 @@ export function Nutrition() {
           );
         })}
       </div>
+
+      {isToday && <TimingCard entries={entries} />}
 
       {(!profile.sex || !profile.lifestyle) && (
         <section className="card p-3.5 space-y-2" aria-label="השלמת פרטים">
@@ -296,7 +311,13 @@ export function Nutrition() {
       <p className="text-[11px] muted text-center px-4">היעדים מחושבים לפי נוסחת Mifflin-St Jeor והמטרה שבחרת (מסה, שמירה או חיטוב — משנים בהגדרות). הערכים במאגר הם ממוצעים — למוצר ארוז, סרוק ברקוד או העתק מהתווית. אינו ייעוץ תזונתי.</p>
 
       <EditFoodEntry entry={editing} onClose={() => setEditing(null)} />
-      <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); setStartQuery(undefined); }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} startQuery={startQuery} />
+      <AddFood open={adding !== null} onClose={() => { setAdding(null); setScanFirst(false); setStartQuery(undefined); if (pendingFb.current) { setFeedback(pendingFb.current); pendingFb.current = null; } }} date={date} meal={adding ?? mealNow()} startMode={scanFirst ? 'scan' : undefined} startQuery={startQuery} onLogged={onLogged} />
+      {feedback && (
+        <div className="fixed inset-x-3 bottom-24 z-40 rounded-3xl p-3.5 flex items-start gap-2 fade-in" role="status" style={{ background: 'var(--card-solid)', border: '2px solid var(--border)', color: 'var(--text)', boxShadow: '0 10px 30px rgba(0,0,0,.3)' }}>
+          <p className="flex-1 text-sm leading-relaxed">{feedback}</p>
+          <button className="muted px-1 text-lg min-h-[36px]" aria-label="סגור" onClick={() => setFeedback(null)}>✕</button>
+        </div>
+      )}
 
       <Sheet open={ideas} onClose={() => setIdeas(false)} title="רעיונות לארוחות">
         <MealIdeas slot={ideaSlot} onSlot={(v) => { setIdeaSlot(v); setAdded(null); }} onAdd={addIdea} added={added} leftP={leftP} />

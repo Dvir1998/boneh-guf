@@ -16,7 +16,10 @@ export interface FoodEntry {
   grams: number;
   macros: Macros;
   foodId?: string;
+  /** When it was eaten (ms) — the user can set it; the food day and the timing advice use it. */
   at: number;
+  /** Grams of pure alcohol in this entry, for the night-out count. */
+  alc?: number;
 }
 
 export interface SavedMeal {

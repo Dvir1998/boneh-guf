@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { nutritionDay } from '../engine/timing';
 import { useEffect, useState } from 'react';
 import { db } from '../data/db';
 import { dayKey, GLASS_ML, waterTarget } from '../engine/nutrition';
@@ -68,7 +69,7 @@ const trainedOn = (sessions: Session[], date: string) =>
 
 export function GoalRings() {
   const { profile, sessions, active, setTab } = useApp();
-  const date = dayKey();
+  const date = nutritionDay();
   const { total, creatine } = useDay(date);
   const water = useLiveQuery(() => db.water.get(date), [date]);
   const cardio = useCardio(date);

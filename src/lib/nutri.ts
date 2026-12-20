@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { FOODS, type FoodItem } from '../content/foods';
 import { db, type FoodEntry, type MealId } from '../data/db';
 import type { Profile } from '../engine/model';
-import { dayKey, energy, sum, targets, type Macros, type NutriProfile } from '../engine/nutrition';
+import { energy, sum, targets, type Macros, type NutriProfile } from '../engine/nutrition';
 import { uid } from './store';
+import { getDayClock, mealAt, nutritionDay } from '../engine/timing';
 
 export const MEALS: { id: MealId; he: string; icon: string }[] = [
   { id: 'breakfast', he: 'בוקר', icon: '☀️' },
@@ -14,8 +15,8 @@ export const MEALS: { id: MealId; he: string; icon: string }[] = [
 
 /** Meal that fits the current hour — the default when adding food. */
 export function mealNow(): MealId {
-  const h = new Date().getHours();
-  return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snacks';
+  const { wake, sleep } = getDayClock();
+  return mealAt(Date.now(), wake, sleep);
 }
 
 export function nutriProfile(p: Profile): NutriProfile {
@@ -41,8 +42,11 @@ export function useAllFoods(): FoodItem[] {
   return [...mine, ...FOODS];
 }
 
-export async function addEntry(e: Omit<FoodEntry, 'id' | 'at'>) {
-  await db.food.put({ ...e, id: uid(), at: Date.now() });
+export async function addEntry(e: Omit<FoodEntry, 'id' | 'at'> & { at?: number }): Promise<FoodEntry> {
+  const entry: FoodEntry = { ...e, id: uid(), at: e.at ?? Date.now() };
+  if (!entry.alc) delete entry.alc;
+  await db.food.put(entry);
+  return entry;
 }
 
 export async function toggleCreatine(date: string, g: number) {
@@ -50,7 +54,8 @@ export async function toggleCreatine(date: string, g: number) {
   if (cur) await db.creatine.delete(date); else await db.creatine.put({ date, g });
 }
 
-export const today = () => dayKey();
+/** Today's food day — after midnight it is still last night until the user's cutoff. */
+export const today = () => nutritionDay();
 
 export const r0 = (x: number) => Math.round(x);
 export const r1 = (x: number) => Math.round(x * 10) / 10;

@@ -4,6 +4,7 @@ import { isLiquid, type FoodItem } from '../content/foods';
 import { db, type FoodEntry, type MealId } from '../data/db';
 import { portion, type Macros } from '../engine/nutrition';
 import { MEALS, r0, r1, useAllFoods } from '../lib/nutri';
+import { atOn, clockOf } from '../engine/timing';
 import { NumField, Sheet } from './ui';
 
 /** Macros for a logged entry at a new amount: from the food itself when we still have it, otherwise scaled from what was logged. */
@@ -23,17 +24,18 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
   const [grams, setGrams] = useState<number | undefined>(0);
   const [quick, setQuick] = useState<Macros>({ kcal: 0, p: 0, c: 0, f: 0 });
   const [name, setName] = useState('');
+  const [time, setTime] = useState('');
   useEffect(() => {
     if (!entry) return;
-    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name);
+    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name); setTime(clockOf(entry.at));
   }, [entry]);
   if (!entry) return null;
   const byWeight = entry.grams > 0;
   const unit = food && isLiquid(food) ? 'מ״ל' : 'גרם';
   const m = byWeight ? rescale(entry, grams ?? 0, food) : quick;
-  const changed = meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
+  const changed = time !== clockOf(entry.at) || meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
   const save = async () => {
-    await db.food.update(entry.id, { meal, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m });
+    await db.food.update(entry.id, { meal, at: time && time !== clockOf(entry.at) ? atOn(entry.date, time) : entry.at, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m });
     onClose();
   };
   const remove = async () => { await db.food.delete(entry.id); onClose(); };
@@ -53,6 +55,10 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
             ))}
           </div>
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <span aria-hidden>🕐</span><span className="muted">מתי אכלת?</span>
+          <input type="time" className="field !min-h-[40px] !py-1 !w-auto text-center ltr" value={time} onChange={(e) => setTime(e.target.value)} aria-label="שעת האכילה" />
+        </label>
         {byWeight ? (
           <>
             <NumField label={`כמה ${unit}?`} step={10} value={grams} onChange={setGrams} />

@@ -53,6 +53,9 @@ export interface Profile {
   coach?: import('../content/coaches').CoachId;
   /** Workout screen layout: big focus mode (default) or the classic list. */
   workoutView?: 'focus' | 'list';
+  /** Usual wake-up and bedtime "HH:MM" — when the food day ends and which meal is when. */
+  wakeAt?: string;
+  sleepAt?: string;
 }
 
 export interface SetLog {

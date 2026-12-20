@@ -73,7 +73,11 @@ async function run(engine, device, tag) {
     await nav('תזונה'); await page.waitForTimeout(400);
     await page.getByRole('button', { name: /^נסה:/ }).first().click(); await page.waitForTimeout(700);
     await page.locator('ul li button').first().click(); await page.waitForTimeout(500);
-    await btn('הוסף ✓').click(); await page.waitForTimeout(600);
+    if (!(await page.getByRole('button', { name: /^שעת האכילה/ }).count())) throw new Error('no "when did you eat" row');
+    await btn('הוסף ✓').click(); await page.waitForTimeout(900);
+    if (!(await page.locator('.fixed[role=status]').count())) throw new Error('no timing feedback after logging');
+    if (!(await page.getByLabel('מה נכון לאכול עכשיו').isVisible())) throw new Error('no timing card');
+    await page.locator('.fixed[role=status]').getByRole('button', { name: 'סגור' }).click().catch(() => {});
   });
   await step('edit a logged food: amount + move to another meal', async () => {
     const pen = page.getByRole('button', { name: /^ערוך או העבר/ }).first();

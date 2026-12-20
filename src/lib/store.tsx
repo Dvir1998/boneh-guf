@@ -1,5 +1,6 @@
 import { trackScreen, track } from './analytics';
 import { syncGymPreset } from './gym';
+import { setDayClock } from '../engine/timing';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EX_BY_ID } from '../content/exercises';
 import type { Place } from '../content/types';
@@ -49,6 +50,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Session | null>(null);
   const [tab, setTabState] = useState<Tab>('today');
   const [exerciseOpen, openExercise] = useState<string | null>(null);
+
+  // the food day ends at the user's bedtime, not at midnight — set before any screen asks what "today" is
+  setDayClock(profile?.wakeAt, profile?.sleepAt);
 
   const reload = useCallback(async () => {
     const [p0, s, a] = await Promise.all([data.getProfile(), data.listSessions(), data.getActive()]);
