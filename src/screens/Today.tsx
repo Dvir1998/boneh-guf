@@ -27,7 +27,7 @@ import { useInstall } from '../lib/install';
 import { targetsFor, useDay } from '../lib/nutri';
 import { dayKey } from '../engine/nutrition';
 import { SettingsButton, SkyHero, useHour } from '../components/SkyHero';
-import { ForYouCard, GoalRings, PathBar, StretchSheet, WeeklySetsCard } from '../components/HomeParts';
+import { ForYouCard, GoalRings, PathBar, PlanCard, StretchSheet, WeeklySetsCard } from '../components/HomeParts';
 import { homeStatus, heList, plannedPlace } from '../engine/home';
 import { greeting, isNight } from '../lib/sky';
 import { regionOf, REGION_HE, type Region } from '../content/stretches';
@@ -172,6 +172,8 @@ export function Today() {
           </div>
         </section>
       )}
+
+      <PlanCard />
 
       <section className="card p-4" aria-label="השרירים שלך עכשיו">
         <div className="flex items-center justify-between mb-1">

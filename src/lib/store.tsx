@@ -9,7 +9,7 @@ import { historyFor } from '../engine/generator';
 import type { Plan, Profile, Session } from '../engine/model';
 import { bestE1rm } from '../engine/progression';
 
-export type Tab = 'today' | 'workout' | 'library' | 'nutrition' | 'progress' | 'settings';
+export type Tab = 'today' | 'workout' | 'library' | 'nutrition' | 'progress' | 'settings' | 'plan';
 
 export interface FinishSummary {
   session: Session;

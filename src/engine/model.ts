@@ -56,6 +56,8 @@ export interface Profile {
   /** Usual wake-up and bedtime "HH:MM" — when the food day ends and which meal is when. */
   wakeAt?: string;
   sleepAt?: string;
+  /** "My 90-day process" — aim, focus areas, track, milestones, weekly check-ins. */
+  plan?: import('./plan').Plan;
 }
 
 export interface SetLog {

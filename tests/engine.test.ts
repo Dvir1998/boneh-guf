@@ -225,3 +225,19 @@ describe('quick workouts (5/10/15 min)', async () => {
     expect(p.quickRest).toBeUndefined();
   });
 });
+
+describe('90-day process focus areas', () => {
+  it('chosen areas get more volume in the generated workout', () => {
+    const count = (p: Profile, ids: string[]) => {
+      let n = 0;
+      for (let d = 0; d < 6; d++) {
+        const plan = generateWorkout({ place: 'gym', minutes: 60, profile: p, sessions: [], now: NOW + d * 864e5 });
+        n += plan.items.filter((it) => ids.some((m) => EX_BY_ID[it.exerciseId].primary.includes(m as never))).reduce((a, it) => a + it.sets, 0);
+      }
+      return n;
+    };
+    const arms = ['biceps', 'triceps'];
+    const focused: Profile = { ...profile, plan: { start: '2026-12-01', aim: 'grow', areas: ['arms'], blockers: [], track: 'bulk', startKg: 70, milestones: [71, 72], unit: 'kg', checkins: [] } };
+    expect(count(focused, arms)).toBeGreaterThan(count(profile, arms));
+  });
+});

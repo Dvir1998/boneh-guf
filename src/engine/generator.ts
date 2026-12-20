@@ -1,4 +1,5 @@
 import { EXERCISES, EX_BY_ID } from '../content/exercises';
+import { AREAS } from './plan';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { Equip, Exercise, MuscleId, Place } from '../content/types';
 import type { Plan, PlanItem, Profile, Session, SetLog } from './model';
@@ -116,10 +117,13 @@ export function generateWorkout(input: GenInput): Plan {
   }
 
   const candidates = (input.only ?? MUSCLE_IDS).filter((m) => pool.some((x) => x.primary.includes(m)));
+  // muscles the person chose to grow in their 90-day process get ~25% more weekly volume and come first
+  const focus = new Set(profile.plan?.areas.flatMap((a) => AREAS[a].muscles) ?? []);
   const scored = candidates.map((m) => {
-    const hi = MUSCLES[m].weekly[1];
+    const boost = focus.has(m) ? 1.25 : 1;
+    const hi = Math.round(MUSCLES[m].weekly[1] * boost);
     const need = Math.max(0, hi - weekly[m]);
-    const score = (need / hi + 0.05) * ready[m] * MUSCLES[m].priority;
+    const score = (need / hi + 0.05) * ready[m] * MUSCLES[m].priority * (focus.has(m) ? 1.3 : 1);
     return { m, need, score };
   }).filter((x) => input.only || ready[x.m] >= 0.5)
     .sort((a, b) => b.score - a.score);

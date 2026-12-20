@@ -1,4 +1,5 @@
 import { Apple, BookOpen, Dumbbell, Home, LineChart } from 'lucide-react';
+import { PlanScreen } from './screens/Plan';
 import { ExerciseView, Library } from './screens/Library';
 import { Nutrition } from './screens/Nutrition';
 import { Onboarding } from './screens/Onboarding';
@@ -23,7 +24,7 @@ export default function App() {
   if (!ready) return <div className="min-h-screen grid place-items-center text-4xl">💪</div>;
   if (!profile) return <Onboarding />;
 
-  const screen = { today: <Today />, workout: <Workout />, library: <Library />, nutrition: <Nutrition />, progress: <Progress />, settings: <Settings /> }[tab];
+  const screen = { today: <Today />, workout: <Workout />, library: <Library />, nutrition: <Nutrition />, progress: <Progress />, settings: <Settings />, plan: <PlanScreen /> }[tab];
 
   return (
     <div className="min-h-screen">
@@ -31,7 +32,7 @@ export default function App() {
       <nav className="fixed bottom-0 inset-x-0 z-30" style={{ background: 'var(--nav-bg)', borderTop: '1px solid var(--border)', paddingBottom: 'var(--safe-b)', backdropFilter: 'blur(10px)' }} aria-label="ניווט ראשי">
         <ul className="max-w-lg mx-auto grid grid-cols-5">
           {NAV.map(({ t, l, I }) => {
-            const on = tab === t || (t === 'today' && tab === 'settings');
+            const on = tab === t || (t === 'today' && (tab === 'settings' || tab === 'plan'));
             return (
               <li key={t}>
                 <button className="w-full flex flex-col items-center gap-0.5 py-2.5 relative" onClick={() => setTab(t)} aria-current={on ? 'page' : undefined}
