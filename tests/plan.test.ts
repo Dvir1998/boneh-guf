@@ -123,3 +123,40 @@ describe('sample day adds up', () => {
     expect(d.meals[3].time).toBe('20:30');
   });
 });
+
+import { planLength, MAX_WEEKS } from '../src/engine/plan';
+describe('personal length', () => {
+  const base = { heightCm: 178, age: 30, now: new Date('2026-12-21T12:00:00').getTime() };
+  it('a small cut is short, a big cut is split into chapters', () => {
+    const small = planLength({ ...base, aim: 'lean', track: 'cut', weightKg: 80, goalKg: 77 });
+    expect(small.weeks).toBeGreaterThanOrEqual(4); expect(small.weeks).toBeLessThanOrEqual(7); expect(small.totalWeeks).toBeUndefined();
+    const big = planLength({ ...base, aim: 'lean', track: 'cut', weightKg: 110, goalKg: 85 });
+    expect(big.weeks).toBe(12); expect(big.totalWeeks!).toBeGreaterThan(30); expect(big.why).toContain('פרק 1');
+  });
+  it('blocks by aim: strength 8, bulk 16, recomp 12, health 8', () => {
+    expect(planLength({ ...base, aim: 'strength', track: 'bulk', weightKg: 70 }).weeks).toBe(8);
+    expect(planLength({ ...base, aim: 'grow', track: 'bulk', weightKg: 70 }).weeks).toBe(16);
+    expect(planLength({ ...base, aim: 'tone', track: 'recomp', weightKg: 75 }).weeks).toBe(12);
+    expect(planLength({ ...base, aim: 'health', track: 'maintain', weightKg: 75 }).weeks).toBe(8);
+  });
+  it('a date sets the length, and an unsafe goal for it is said honestly', () => {
+    const r = planLength({ ...base, aim: 'lean', track: 'cut', weightKg: 90, goalKg: 78, eventDate: '2027-02-08' });
+    expect(r.weeks).toBe(7); expect(r.warn).toMatch(/1\.71 ק״ג בשבוע/); expect(r.goalKg!).toBeGreaterThan(85);
+    expect(planLength({ ...base, aim: 'lean', track: 'cut', weightKg: 90, goalKg: 88, eventDate: '2027-02-08' }).warn).toBeUndefined();
+    expect(planLength({ ...base, aim: 'health', track: 'maintain', weightKg: 75, eventDate: '2026-12-28' }).weeks).toBe(3);
+  });
+  it('every length gets a step a week, with peak and summary last', () => {
+    for (const weeks of [3, 6, 8, 12, MAX_WEEKS]) {
+      const s = weekSteps({ blockers: ['sleep'], track: 'cut', areas: [], weeks });
+      expect(s).toHaveLength(weeks); expect(s[weeks - 1]).toContain('סיכום'); expect(s.every(Boolean)).toBe(true);
+      if (weeks >= 5) expect(s[weeks - 2]).toContain('שיא');
+    }
+    expect(weekSteps({ blockers: [], track: 'cut', areas: [], weeks: 12, chapter: 1, totalWeeks: 30 })[11]).toContain('הפרק הבא');
+  });
+  it('plan day, check-in and milestones follow the length', () => {
+    const p = { start: '2026-12-01', weeks: 6, checkins: [] };
+    expect(planDay(p, new Date('2027-01-11T12:00:00').getTime())).toMatchObject({ total: 42, done: false, day: 42 });
+    expect(planDay(p, new Date('2027-01-12T12:00:00').getTime()).done).toBe(true);
+    expect(planTargets('cut', 80, 30, undefined, 6, 77).milestones).toEqual([78.5, 77]);
+  });
+});

@@ -7,7 +7,7 @@ import { db } from '../data/db';
 import { EX_BY_ID } from '../content/exercises';
 import { dayKey, suggestAdjust, weeklyRate } from '../engine/nutrition';
 import {
-  AIMS, AREAS, BLOCKERS, careMessage, checkinDue, PLAN_DAYS, planDay, planTargets, RULES, suggestTrack, TRACKS, weekSteps,
+  AIMS, AREAS, BLOCKERS, careMessage, checkinDue, lengthHe, MAX_WEEKS, MIN_WEEKS, planDay, planLength, planTargets, planWeeks, RULES, suggestTrack, TRACKS, weekSteps,
   type Aim, type Area, type Blocker, type Plan, type PlanCheckin, type Track,
 } from '../engine/plan';
 import { sampleDay } from '../engine/sampleDay';
@@ -29,7 +29,7 @@ function weekAvg(ws: { date: string; kg: number }[], now = Date.now()): number |
 
 export function PlanScreen() {
   const { profile, setTab } = useApp();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<false | 'edit' | 'next'>(false);
   if (!profile) return null;
   return (
     <div className="space-y-4 pb-4">
@@ -37,40 +37,62 @@ export function PlanScreen() {
         <button className="w-11 h-11 rounded-full grid place-items-center well" aria-label="חזרה למסך הבית" onClick={() => (editing ? setEditing(false) : setTab('today'))}><ChevronRight size={22} /></button>
         <h1 className="text-2xl font-black">התהליך שלי</h1>
       </header>
-      {!profile.plan || editing ? <PlanWizard profile={profile} onDone={() => setEditing(false)} /> : <PlanView profile={profile} plan={profile.plan} onEdit={() => setEditing(true)} />}
+      {!profile.plan || editing ? <PlanWizard profile={profile} next={editing === 'next'} onDone={() => setEditing(false)} /> : <PlanView profile={profile} plan={profile.plan} onEdit={() => setEditing('edit')} onNext={() => setEditing('next')} />}
     </div>
   );
 }
 
 /* ───────────────────────── wizard ───────────────────────── */
 
-function PlanWizard({ profile, onDone }: { profile: Profile; onDone: () => void }) {
+function PlanWizard({ profile, next, onDone }: { profile: Profile; next?: boolean; onDone: () => void }) {
   const { saveProfile } = useApp();
-  const old = profile.plan;
+  // a finished plan starts the next process fresh (new start, new numbers); otherwise this edits the current one
+  const prev = profile.plan;
+  const old = next ? undefined : prev;
+  const seed = old ?? prev;
   const [step, setStep] = useState(0);
-  const [aim, setAim] = useState<Aim | null>(old?.aim ?? null);
-  const [areas, setAreas] = useState<Area[]>(old?.areas ?? []);
-  const [blockers, setBlockers] = useState<Blocker[]>(old?.blockers ?? []);
+  const [aim, setAim] = useState<Aim | null>(seed?.aim ?? null);
+  const [areas, setAreas] = useState<Area[]>(seed?.areas ?? []);
+  const [blockers, setBlockers] = useState<Blocker[]>(seed?.blockers ?? []);
   const lastWaist = useLiveQuery(() => db.measures.orderBy('date').reverse().filter((m) => !!m.waist).first(), []);
   const [waist, setWaist] = useState<number | undefined>(old?.startWaist);
-  const [why, setWhy] = useState(old?.why ?? '');
+  const [why, setWhy] = useState(seed?.why ?? '');
   const [track, setTrack] = useState<Track | null>(old?.track ?? null);
+  const [goalKg, setGoalKg] = useState<number | undefined>(old?.goalKg ?? (next ? undefined : profile.targetKg));
+  const [hasDate, setHasDate] = useState(!!old?.eventDate);
+  const [eventDate, setEventDate] = useState(old?.eventDate ?? '');
+  const [eventName, setEventName] = useState(old?.eventName ?? '');
+  // an older 90-day plan keeps its length unless the person changes it
+  const [weeksSet, setWeeksSet] = useState<number | null>(old ? planWeeks(old) : null);
   const w = waist ?? lastWaist?.waist;
 
   const sug = aim ? suggestTrack({ aim, sex: profile.sex, heightCm: profile.heightCm, weightKg: profile.weightKg, waistCm: w, age: profile.age }) : null;
   const chosen: Track = track ?? sug?.track ?? 'maintain';
-  const tg = planTargets(chosen, profile.weightKg, profile.age, w);
+  const moving = chosen === 'cut' || chosen === 'bulk';
+  const goalOk = moving && goalKg !== undefined && (chosen === 'cut' ? goalKg < profile.weightKg : goalKg > profile.weightKg) ? goalKg : undefined;
+  const len = aim ? planLength({ aim, track: chosen, weightKg: profile.weightKg, heightCm: profile.heightCm, age: profile.age, goalKg: goalOk, eventDate: hasDate && eventDate ? eventDate : undefined }) : null;
+  const weeks = weeksSet ?? len?.weeks ?? 12;
+  const maxW = hasDate ? 26 : MAX_WEEKS;
+  const tg = planTargets(chosen, profile.weightKg, profile.age, w, weeks, len?.goalKg ?? goalOk);
+  const short = moving && goalOk !== undefined && !len?.warn && Math.abs(tg.milestones[1] - goalOk) >= 0.5;
   const kcal = targetsFor({ ...profile, goal: TRACKS[chosen].goal });
   const toggle = <T,>(list: T[], x: T, max = 99) => (list.includes(x) ? list.filter((y) => y !== x) : list.length < max ? [...list, x] : list);
-  const steps = ['המטרה', 'איפה', 'מה עצר', 'הלמה', 'התהליך'];
+  const steps = ['המטרה', 'איפה', 'מה עצר', 'הלמה', 'המסלול', 'הזמן'];
+  const unitHe = tg.unit === 'cm' ? 'ס״מ' : 'ק״ג';
+  const legacy = !!old && !old.weeks && weeks === 13;
+  const chapterNext = next && prev?.totalWeeks && prev.totalWeeks > planWeeks(prev) ? (prev.chapter ?? 1) + 1 : undefined;
 
   const commit = async () => {
     const plan: Plan = {
       start: old?.start ?? dayKey(), aim: aim!, areas, blockers, why: why.trim() || undefined, track: chosen,
       startKg: old?.startKg ?? profile.weightKg, startWaist: old?.startWaist ?? w, milestones: tg.milestones, unit: tg.unit,
       checkins: old?.checkins ?? [], celebrated: old?.celebrated,
+      weeks: legacy ? undefined : weeks, goalKg: goalOk,
+      eventDate: hasDate && eventDate ? eventDate : undefined, eventName: hasDate && eventName.trim() ? eventName.trim() : undefined,
+      chapter: chapterNext ?? (len?.totalWeeks ? old?.chapter ?? 1 : undefined),
+      totalWeeks: len?.totalWeeks && weeks < len.totalWeeks ? len.totalWeeks : undefined,
     };
-    await saveProfile({ ...profile, plan, goal: TRACKS[chosen].goal, targetKg: tg.unit === 'kg' && (chosen === 'bulk' || chosen === 'cut') ? tg.milestones[1] : profile.targetKg });
+    await saveProfile({ ...profile, plan, goal: TRACKS[chosen].goal, targetKg: tg.unit === 'kg' && moving ? goalOk ?? tg.milestones[1] : profile.targetKg });
     if (waist && waist !== lastWaist?.waist) {
       const today = dayKey();
       const cur = await db.measures.get(today);
@@ -88,8 +110,8 @@ function PlanWizard({ profile, onDone }: { profile: Profile; onDone: () => void 
 
       {step === 0 && (
         <div className="space-y-3">
-          <h2 className="text-xl font-extrabold">מה אתה הכי רוצה שיקרה ב־90 הימים הקרובים?</h2>
-          <p className="text-sm muted">לכל אחד מטרה אחרת — והתהליך נבנה סביב שלך.</p>
+          <h2 className="text-xl font-extrabold">{next ? 'סיימת תהליך. מה הלאה?' : 'מה אתה הכי רוצה שיקרה?'}</h2>
+          <p className="text-sm muted">לכל אחד מטרה אחרת — והתהליך נבנה סביב שלך, כולל כמה זמן הוא יימשך.</p>
           {(Object.keys(AIMS) as Aim[]).map((a) => (
             <button key={a} className={card(aim === a)} aria-pressed={aim === a} onClick={() => { setAim(a); setTrack(null); }}>
               <div className="font-bold text-lg">{AIMS[a].icon} {AIMS[a].he}</div>
@@ -150,26 +172,66 @@ function PlanWizard({ profile, onDone }: { profile: Profile; onDone: () => void 
             {(Object.keys(TRACKS) as Track[]).map((t) => <button key={t} className={`chip !min-h-[38px] text-sm ${chosen === t ? 'chip-on' : ''}`} aria-pressed={chosen === t} onClick={() => setTrack(t)}>{TRACKS[t].he}</button>)}
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Stat label="עכשיו" value={tg.unit === 'cm' ? `${w} ס״מ` : `${profile.weightKg} ק״ג`} />
-            <Stat label="יעד 6 שבועות" value={`${tg.milestones[0]} ${tg.unit === 'cm' ? 'ס״מ' : 'ק״ג'}`} />
-            <Stat label="יעד 90 יום" value={`${tg.milestones[1]} ${tg.unit === 'cm' ? 'ס״מ' : 'ק״ג'}`} />
             <Stat label="קלוריות ביום" value={`${r0(kcal.kcal)}`} />
             <Stat label="חלבון ביום" value={`${r0(kcal.p)} ג׳`} />
-            <Stat label="קצב בחודש" value={tg.unit === 'cm' || chosen === 'maintain' || chosen === 'recomp' ? 'משקל יציב' : `${Math.abs(tg.monthly[0])}–${Math.abs(tg.monthly[1])} ק״ג`} />
+            <Stat label="קצב בחודש" value={chosen === 'maintain' || chosen === 'recomp' ? 'משקל יציב' : `${Math.abs(tg.monthly[0])}–${Math.abs(tg.monthly[1])} ק״ג`} />
           </div>
           <p className="text-xs muted">ההערכה הראשונית מתעדכנת כל שבוע לפי המשקל והמותניים שלך בצ׳ק־אין. זו לא המלצה רפואית.</p>
         </div>
       )}
 
+      {step === 5 && len && (
+        <div className="space-y-3">
+          <h2 className="text-xl font-extrabold">כמה זמן ולאן</h2>
+          {moving && (
+            <div className="space-y-1.5">
+              <p className="text-sm muted">{chosen === 'cut' ? 'לאיזה משקל אתה רוצה להגיע? אפשר לדלג — נציע יעד בריא.' : 'יש משקל שאתה רוצה להגיע אליו? אפשר לדלג.'}</p>
+              <NumField label="משקל יעד" suffix="ק״ג" value={goalKg} onChange={(v) => { setGoalKg(v); setWeeksSet(null); }} step={0.5} />
+              {goalKg !== undefined && goalOk === undefined && <p className="text-xs text-amber-500">{chosen === 'cut' ? 'במסלול חיטוב היעד צריך להיות נמוך מהמשקל של היום.' : 'במסלול מסה היעד צריך להיות גבוה מהמשקל של היום.'}</p>}
+            </div>
+          )}
+          <label className="flex items-center gap-2 min-h-[44px]">
+            <input type="checkbox" className="w-5 h-5" checked={hasDate} onChange={(e) => { setHasDate(e.target.checked); setWeeksSet(null); }} />
+            <span className="font-bold">יש לי תאריך יעד</span><span className="text-sm muted">(חתונה, חופשה, תחרות…)</span>
+          </label>
+          {hasDate && (
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" className="field ltr" value={eventDate} min={dayKey()} onChange={(e) => { setEventDate(e.target.value); setWeeksSet(null); }} aria-label="תאריך היעד" />
+              <input className="field" value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="מה התאריך?" maxLength={30} aria-label="מה התאריך" />
+            </div>
+          )}
+          <div className="card p-4 space-y-3" style={{ borderColor: '#FFB020' }}>
+            <div className="flex items-center justify-between gap-2">
+              <button className="w-12 h-12 rounded-full well text-2xl font-black" aria-label="שבוע פחות" disabled={weeks <= MIN_WEEKS} onClick={() => setWeeksSet(Math.max(MIN_WEEKS, weeks - 1))}>−</button>
+              <div className="text-center"><div className="text-3xl font-black"><span className="ltr">{weeks}</span> שבועות</div><div className="text-xs muted">עד {fmtEnd(old?.start ?? dayKey(), weeks)}</div></div>
+              <button className="w-12 h-12 rounded-full well text-2xl font-black" aria-label="שבוע יותר" disabled={weeks >= maxW} onClick={() => setWeeksSet(Math.min(maxW, weeks + 1))}>+</button>
+            </div>
+            {weeksSet === null || weeksSet === len.weeks
+              ? <p className="text-sm leading-relaxed">{len.why}</p>
+              : <p className="text-sm">המלצתי: <b>{len.weeks} שבועות</b> — {len.why} <button className="underline text-amber-500" onClick={() => setWeeksSet(null)}>חזור להמלצה</button></p>}
+            {len.warn && <p className="text-sm text-amber-500 leading-relaxed">{len.warn}</p>}
+            {weeks < 6 && !hasDate && <p className="text-xs muted">פחות מ־6 שבועות זה מעט כדי לראות שינוי בגוף — אבל מספיק כדי לבנות שגרה.</p>}
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <Stat label="עכשיו" value={tg.unit === 'cm' ? `${w} ס״מ` : `${profile.weightKg} ק״ג`} />
+            <Stat label={`יעד שבוע ${Math.floor(weeks / 2)}`} value={`${tg.milestones[0]} ${unitHe}`} />
+            <Stat label="יעד בסוף" value={`${tg.milestones[1]} ${unitHe}`} />
+          </div>
+          {short && <p className="text-sm muted">בקצב המתוכנן תהיה בסוף התהליך בערך ב־{tg.milestones[1]} ק״ג. ל־{goalOk} ק״ג ממשיכים בפרק הבא — או מוסיפים שבועות.</p>}
+        </div>
+      )}
+
       <div className="flex gap-2 pt-1">
         {step > 0 && <button className="btn btn-ghost !min-h-[50px]" onClick={() => setStep(step - 1)}>הקודם</button>}
-        {step < 4
+        {step < 5
           ? <button className="btn btn-primary flex-1 !min-h-[50px]" disabled={step === 0 && !aim} onClick={() => setStep(step + 1)}>{step === 3 && !why && !(waist ?? lastWaist?.waist) ? 'דלג' : 'המשך'}</button>
-          : <button className="btn btn-primary flex-1 !min-h-[54px] text-lg" onClick={commit}>{old ? 'שמור את השינויים' : 'אני מתחייב ל־90 יום 🤝'}</button>}
+          : <button className="btn btn-primary flex-1 !min-h-[54px] text-lg" onClick={commit}>{old ? 'שמור את השינויים' : `אני מתחייב ל־${legacy ? '90 יום' : `${weeks} שבועות`} 🤝`}</button>}
       </div>
     </section>
   );
 }
+
+const fmtEnd = (start: string, weeks: number) => new Date(new Date(`${start}T12:00:00`).getTime() + (weeks * 7 - 1) * DAY).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
 
 function Stat({ label, value }: { label: string; value: string }) {
   return <div className="rounded-2xl well p-2.5"><div className="font-black text-lg leading-tight">{value}</div><div className="text-[11px] muted mt-0.5">{label}</div></div>;
@@ -177,7 +239,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /* ───────────────────────── the plan ───────────────────────── */
 
-function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onEdit: () => void }) {
+function PlanView({ profile, plan, onEdit, onNext }: { profile: Profile; plan: Plan; onEdit: () => void; onNext: () => void }) {
   const { sessions, setTab, saveProfile } = useApp();
   const weights = useLiveQuery(() => db.weights.toArray(), []) ?? [];
   const measures = useLiveQuery(() => db.measures.orderBy('date').toArray(), []) ?? [];
@@ -214,17 +276,18 @@ function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onE
   const celebrate = async (idx: number) => saveProfile({ ...profile, plan: { ...plan, celebrated: [...(plan.celebrated ?? []), idx] } });
   const careTone = care.tone === 'go' ? 'rgba(63,185,132,.12)' : care.tone === 'warn' ? 'rgba(255,176,32,.14)' : 'rgba(120,140,255,.10)';
 
-  if (pd.done) return <PlanDone profile={profile} plan={plan} kg={kg} waist={waist} onNew={onEdit} />;
+  if (pd.done) return <PlanDone profile={profile} plan={plan} kg={kg} waist={waist} onNew={onNext} />;
 
   return (
     <div className="space-y-4">
       <section className="card p-4 space-y-2" aria-label="ההתקדמות בתהליך">
         <div className="flex items-baseline justify-between">
-          <div className="text-lg font-black">יום <span className="ltr">{pd.day}</span> מתוך <span className="ltr">{PLAN_DAYS}</span></div>
-          <div className="text-sm muted">שבוע {pd.week} · {pd.phase}</div>
+          <div className="text-lg font-black">יום <span className="ltr">{pd.day}</span> מתוך <span className="ltr">{pd.total}</span></div>
+          <div className="text-sm muted">שבוע {pd.week} מתוך {pd.weeks} · {pd.phase}</div>
         </div>
-        <div className="h-3 rounded-full overflow-hidden" style={{ background: 'rgba(127,127,127,.2)' }} role="progressbar" aria-valuenow={pd.day} aria-valuemin={1} aria-valuemax={PLAN_DAYS}>
-          <i className="block h-full rounded-full" style={{ width: `${(pd.day / PLAN_DAYS) * 100}%`, background: 'linear-gradient(90deg,#FF6B4A,#FFB020)' }} />
+        {(plan.eventName || plan.chapter) && <p className="text-sm muted">{plan.chapter ? `פרק ${plan.chapter}${plan.totalWeeks ? ` · הדרך כולה כ־${plan.totalWeeks} שבועות` : ''}` : ''}{plan.chapter && plan.eventName ? ' · ' : ''}{plan.eventName ? `🎯 ${plan.eventName}` : ''}</p>}
+        <div className="h-3 rounded-full overflow-hidden" style={{ background: 'rgba(127,127,127,.2)' }} role="progressbar" aria-valuenow={pd.day} aria-valuemin={1} aria-valuemax={pd.total}>
+          <i className="block h-full rounded-full" style={{ width: `${(pd.day / pd.total) * 100}%`, background: 'linear-gradient(90deg,#FF6B4A,#FFB020)' }} />
         </div>
       </section>
 
@@ -251,8 +314,8 @@ function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onE
         {plan.areas.length > 0 && <div className="flex gap-1.5 flex-wrap">{plan.areas.map((a) => <span key={a} className="chip !min-h-[32px] !py-0.5 text-sm">{AREAS[a].icon} {AREAS[a].he}</span>)}</div>}
         <div className="grid grid-cols-3 gap-2 text-center">
           <Stat label="התחלה" value={`${plan.unit === 'cm' ? plan.startWaist : plan.startKg} ${unit}`} />
-          <Stat label="יעד 6 שבועות" value={`${plan.milestones[0]} ${unit}`} />
-          <Stat label="יעד 90 יום" value={`${plan.milestones[1]} ${unit}`} />
+          <Stat label={`יעד שבוע ${Math.floor(pd.weeks / 2)}`} value={`${plan.milestones[0]} ${unit}`} />
+          <Stat label="יעד בסוף" value={`${plan.milestones[1]} ${unit}`} />
           <Stat label="עכשיו" value={plan.unit === 'cm' ? (waist ? `${waist} ס״מ` : '—') : kg ? `${kg} ק״ג` : '—'} />
           <Stat label="קלוריות" value={`${r0(t.kcal)}`} />
           <Stat label="חלבון" value={`${r0(t.p)} ג׳`} />
@@ -263,7 +326,7 @@ function PlanView({ profile, plan, onEdit }: { profile: Profile; plan: Plan; onE
       <section className="card p-4 space-y-2" aria-label="הצעד של השבוע">
         <div className="section-title !mb-0">👣 הצעד של שבוע {pd.week}</div>
         <p className="text-[15px] leading-relaxed">{steps[pd.week - 1]}</p>
-        <button className="text-sm underline text-amber-500 min-h-[40px]" onClick={() => setAllSteps(!allSteps)} aria-expanded={allSteps}>{allSteps ? 'הסתר' : 'כל 13 השבועות'}</button>
+        <button className="text-sm underline text-amber-500 min-h-[40px]" onClick={() => setAllSteps(!allSteps)} aria-expanded={allSteps}>{allSteps ? 'הסתר' : `כל ${pd.weeks} השבועות`}</button>
         {allSteps && (
           <ol className="space-y-1.5 text-sm">
             {steps.map((s, i) => <li key={i} className={`flex gap-2 ${i + 1 < pd.week ? 'muted line-through' : i + 1 === pd.week ? 'font-bold' : ''}`}><span className="ltr w-6 shrink-0">{i + 1}.</span><span>{s}</span></li>)}
@@ -425,18 +488,20 @@ function CheckinSheet({ open, onClose, profile, plan, week, kg, waist }: { open:
 function PlanDone({ plan, kg, waist, onNew }: { profile: Profile; plan: Plan; kg?: number; waist?: number; onNew: () => void }) {
   const dKg = kg !== undefined ? r1(kg - plan.startKg) : null;
   const dW = waist !== undefined && plan.startWaist ? r1(waist - plan.startWaist) : null;
+  const more = !!plan.totalWeeks && plan.totalWeeks > planWeeks(plan);
   return (
-    <section className="card p-5 space-y-3 text-center" aria-label="סיכום 90 יום">
+    <section className="card p-5 space-y-3 text-center" aria-label={`סיכום ${lengthHe(plan)}`}>
       <div className="text-5xl" aria-hidden>🏁</div>
-      <h2 className="text-2xl font-black">סיימת 90 יום</h2>
+      <h2 className="text-2xl font-black">{more ? `סיימת את פרק ${plan.chapter ?? 1}` : `סיימת ${lengthHe(plan)}`}</h2>
       <p className="text-sm muted">רוב האנשים מוותרים בשבוע השלישי. אתה לא.</p>
       <div className="grid grid-cols-3 gap-2">
         <Stat label="משקל" value={dKg === null ? '—' : `${dKg > 0 ? '+' : ''}${dKg} ק״ג`} />
         <Stat label="מותניים" value={dW === null ? '—' : `${dW > 0 ? '+' : ''}${dW} ס״מ`} />
-        <Stat label="צ׳ק־אינים" value={`${plan.checkins.length}/13`} />
+        <Stat label="צ׳ק־אינים" value={`${plan.checkins.length}/${planWeeks(plan)}`} />
       </div>
       <p className="text-sm">השוו את התמונה של יום 1 לתמונה של היום — שם רואים את מה שהמשקל לא מראה.</p>
-      <button className="btn btn-primary w-full !min-h-[50px]" onClick={onNew}>לבנות את 90 הימים הבאים</button>
+      {more && <p className="text-sm font-bold">עכשיו שבוע שמירה: אוכלים בקלוריות שמירה וממשיכים להתאמן. אחר כך — הפרק הבא.</p>}
+      <button className="btn btn-primary w-full !min-h-[50px]" onClick={onNew}>{more ? `לבנות את פרק ${(plan.chapter ?? 1) + 1}` : 'לבנות את התהליך הבא'}</button>
     </section>
   );
 }

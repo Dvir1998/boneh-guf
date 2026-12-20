@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { careMessage, PLAN_DAYS, planDay } from '../engine/plan';
+import { careMessage, lengthHe, planDay } from '../engine/plan';
 import { nutritionDay } from '../engine/timing';
 import { useEffect, useState } from 'react';
 import { db } from '../data/db';
@@ -225,7 +225,7 @@ export function PlanCard() {
         <button className="absolute top-2 left-2 w-9 h-9 muted text-lg" aria-label="הסתר את הכרטיס" onClick={() => { try { localStorage.setItem('sn-plan-invite-off', '1'); } catch { /* */ } setOff(true); }}>✕</button>
         <div className="flex items-start gap-3 pl-8">
           <span className="text-3xl" aria-hidden>🗺️</span>
-          <div><div className="font-extrabold">תהליך אישי של 90 יום</div><p className="text-sm muted mt-0.5">מטרה שלך, מסלול שמתאים לגוף שלך, צעד אחד בכל שבוע — ומישהו ששם לב.</p></div>
+          <div><div className="font-extrabold">תהליך אישי, במידה שלך</div><p className="text-sm muted mt-0.5">מטרה שלך, מסלול שמתאים לגוף שלך, אורך שמתאים ליעד — צעד אחד בכל שבוע, ומישהו ששם לב.</p></div>
         </div>
         <button className="btn btn-primary w-full mt-3 !min-h-[46px]" onClick={() => setTab('plan')}>בנה לי תהליך (2 דקות)</button>
       </section>
@@ -238,17 +238,17 @@ export function PlanCard() {
   const workouts = sessions.filter((s) => s.exercises.some((e) => e.sets.some((x) => x.done))).map((s) => s.end ?? s.start);
   const care = careMessage({ now, name: profile.name, plan, workouts, trainPerWeek: profile.trainDays?.length || profile.trainPerWeek || 3, currentKg: kg, prsThisWeek: 0, proteinDays: 0 });
   return (
-    <button className="card p-4 w-full text-right space-y-2" onClick={() => setTab('plan')} aria-label={`התהליך שלי: יום ${pd.day} מתוך ${PLAN_DAYS}. ${care.title}`}>
+    <button className="card p-4 w-full text-right space-y-2" onClick={() => setTab('plan')} aria-label={`התהליך שלי: יום ${pd.day} מתוך ${pd.total}. ${care.title}`}>
       <div className="flex items-baseline justify-between">
         <span className="font-black">🗺️ התהליך שלי</span>
-        <span className="text-sm muted">יום <span className="ltr">{pd.done ? PLAN_DAYS : pd.day}</span>/<span className="ltr">{PLAN_DAYS}</span></span>
+        <span className="text-sm muted">יום <span className="ltr">{pd.day}</span>/<span className="ltr">{pd.total}</span></span>
       </div>
       <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(127,127,127,.2)' }} aria-hidden>
-        <i className="block h-full rounded-full" style={{ width: `${(pd.day / PLAN_DAYS) * 100}%`, background: 'linear-gradient(90deg,#FF6B4A,#FFB020)' }} />
+        <i className="block h-full rounded-full" style={{ width: `${(pd.day / pd.total) * 100}%`, background: 'linear-gradient(90deg,#FF6B4A,#FFB020)' }} />
       </div>
       <div className="flex items-start gap-2">
         <span className="text-xl leading-none" aria-hidden>{pd.done ? '🏁' : care.icon}</span>
-        <div className="flex-1 min-w-0"><div className="font-bold text-sm">{pd.done ? 'סיימת 90 יום — בוא נסכם' : care.title}</div>{!pd.done && <p className="text-sm muted line-clamp-2">{care.text}</p>}</div>
+        <div className="flex-1 min-w-0"><div className="font-bold text-sm">{pd.done ? `סיימת ${lengthHe(plan)} — בוא נסכם` : care.title}</div>{!pd.done && <p className="text-sm muted line-clamp-2">{care.text}</p>}</div>
       </div>
     </button>
   );

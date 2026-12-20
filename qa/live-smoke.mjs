@@ -47,13 +47,15 @@ async function run(engine, device, tag) {
     if (!(await page.getByText('📅 השבוע שלי').isVisible())) throw new Error('no week on progress');
     await nav('היום'); await page.waitForTimeout(300);
   });
-  await step('90-day process: build it, open it, home card', async () => {
+  await step('personal process: build it (length step), open it, home card', async () => {
     await page.getByRole('button', { name: /בנה לי תהליך/ }).click(); await page.waitForTimeout(400);
     await btn(/לגדול ולבנות שריר/).click(); await btn('המשך').click();
     await btn('🛡️ חזה').click(); await btn('המשך').click();
     await btn(/אין לי זמן/).click(); await btn('המשך').click();
     await btn('דלג').click(); await page.waitForTimeout(300);
-    await btn(/אני מתחייב/).click(); await page.waitForTimeout(700);
+    await btn('המשך').click(); await page.waitForTimeout(300);
+    if (!(await page.getByText('כמה זמן ולאן').isVisible())) throw new Error('no length step');
+    await btn(/אני מתחייב ל־\d+ שבועות/).click(); await page.waitForTimeout(700);
     if (!(await page.getByLabel('הודעה מהמאמן').isVisible())) throw new Error('no coach message');
     if (!(await page.getByLabel('יום אכילה לדוגמה').isVisible())) throw new Error('no sample day');
     await btn('חזרה למסך הבית').click(); await page.waitForTimeout(400);
