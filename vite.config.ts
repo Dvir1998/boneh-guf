@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // installs are timed by src/lib/update.ts (never mid-workout)
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,webp,png,woff2,mp3}'], maximumFileSizeToCacheInBytes: 4_000_000 },

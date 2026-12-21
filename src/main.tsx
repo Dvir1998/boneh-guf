@@ -21,14 +21,13 @@ import '@fontsource/rubik/latin-900.css';
 import './index.css';
 import { initAnalytics } from './lib/analytics';
 import { registerSW } from 'virtual:pwa-register';
-import { updateIfStale } from './lib/update';
 import { autoBackup } from './lib/cloudBackup';
 import { getProfile } from './data/db';
 
 initAnalytics(async () => !!(await getProfile()));
 
-// Phones keep the old app until they notice a new one. Look for an update whenever the app is opened
-// or comes back to the front; with autoUpdate the page reloads into it at that moment (the workout itself is saved).
+// The service worker keeps the app working offline. New versions are found and installed by useAutoUpdate (App),
+// at a moment that interrupts nothing — never in the middle of a workout or while typing.
 registerSW({
   immediate: true,
   onRegisteredSW(_url, reg) {
@@ -37,8 +36,6 @@ registerSW({
   },
 });
 
-// belt and braces for phones stuck on an old copy
-if (navigator.onLine) setTimeout(() => { void updateIfStale(); }, 1500);
 // the daily encrypted cloud backup (if turned on) — quietly, a few seconds after opening and whenever the app comes back
 setTimeout(() => { void autoBackup(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { void autoBackup(); }, 3000); });
