@@ -178,8 +178,8 @@ export function FocusWorkout(p: Props) {
         </div>
       </div>
       {music && <MusicPanel onClose={() => setMusic(false)} />}
-      {camOpen && ex && step && specFor(ex.id) && (
-        <CameraCoach spec={specFor(ex.id)!} exName={ex.he} target={targetTxt}
+      {camOpen && ex && step && (
+        <CameraCoach spec={specFor(ex.id)} exName={ex.he} target={targetTxt}
           onClose={(r) => { setCamOpen(false); if (r?.reps) p.onPatch(step.ei, step.si, { reps: r.reps }); }} />
       )}
       {ex && <MuscleInfo ex={ex} open={musclesOpen} onClose={() => setMusclesOpen(false)} onHow={() => { setMusclesOpen(false); p.onHow(ex.id); }} />}
@@ -208,11 +208,10 @@ export function FocusWorkout(p: Props) {
             <button className="absolute top-3 right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5" style={{ background: 'rgba(14,20,48,.75)', color: '#fff' }} onClick={() => p.onHow(ex.id)}>
               <PlayCircle size={18} /> {ex.video ? 'סרטון ואיך עושים' : 'איך עושים'}
             </button>
-            {specFor(ex.id) && (
-              <button className="absolute top-[60px] right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5 shadow-lg" style={{ background: "#FF6B4A", color: "#fff" }} onClick={() => setCamOpen(true)} aria-label="מאמן מצלמה: בודק את הטכניקה וסופר חזרות">
-                <Camera size={18} /> מאמן מצלמה
-              </button>
-            )}
+            <button className="absolute top-[60px] right-3 rounded-full px-3 py-2 text-sm font-bold flex items-center gap-1.5 shadow-lg" style={{ background: '#FF6B4A', color: '#fff' }} onClick={() => setCamOpen(true)}
+              aria-label={specFor(ex.id) ? 'מאמן מצלמה: בודק את הטכניקה וסופר חזרות' : 'מצלמה: מראה וספירת חזרות'}>
+              <Camera size={18} /> {specFor(ex.id) ? 'בדוק טכניקה' : 'מצלמה'}
+            </button>
             <div className="absolute bottom-3 right-3 left-3 flex items-center gap-2" role="status" aria-live="polite">
               <img src={faceSrc(coach)} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
               <span key={say} className="coach-bubble bubble-in !text-[13px] !py-1.5">{say}</span>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { angle, FormCoach, L, SPECS, specFor, type P, type PoseFrame } from '../src/engine/form';
+import { angle, FormCoach, L, MirrorCounter, SPECS, specFor, type P, type PoseFrame } from '../src/engine/form';
+import { EXERCISES } from '../src/content/exercises';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const pt = (x: number, y: number, z = 0, v = 0.99): P => ({ x, y, z, visibility: v });
@@ -131,11 +132,45 @@ describe('setup', () => {
   });
   it('maps the app exercises', () => {
     expect(specFor('dbCurl')?.id).toBe('curl'); expect(specFor('gobletSquat')?.id).toBe('squat');
-    expect(specFor('dbRdl')?.id).toBe('rdl'); expect(specFor('legPress')).toBeUndefined();
+    expect(specFor('dbRdl')?.id).toBe('rdl'); expect(specFor('calfRaise')).toBeUndefined();
   });
   it('nobody in the picture', () => {
     const c = new FormCoach(SPECS.curl);
     const outs = Array.from({ length: 25 }, (_, i) => c.update({ world: [], img: [], t: i * 33, aspect: 0.56 }));
     expect(outs[24].status).toBe('noPerson'); expect(outs.some((o) => o.cue?.text.includes('לא רואה'))).toBe(true);
+  });
+});
+
+describe('coverage and the counting mirror', () => {
+  it('most exercises have technique checks', () => {
+    const covered = EXERCISES.filter((e) => specFor(e.id));
+    expect(covered.length).toBeGreaterThanOrEqual(80);
+    for (const id of ['machineChestPress', 'latPulldown', 'cableRow', 'legPress', 'pushdown', 'benchPress', 'dbLunge', 'hipThrust', 'legExtension', 'legCurl', 'dips', 'machineShoulderPress'])
+      expect(specFor(id), id).toBeTruthy();
+  });
+  it('pulldown: pulls counted, a short pull called out', () => {
+    const c = new FormCoach(SPECS.pulldown);
+    // arms overhead: abduction ~170, elbow straight → bent
+    const { last, outs } = run(c, reps(2, 70, 165, 900), (e) => front({ eL: e, eR: e, aL: 165, aR: 165 }));
+    expect(last.reps).toBe(2);
+    const short = run(new FormCoach(SPECS.pulldown), reps(1, 92, 165, 900), (e) => front({ eL: e, eR: e, aL: 165, aR: 165 }));
+    expect(short.outs.some((o) => o.cue?.text.includes('משוך עד הסוף'))).toBe(true);
+    expect(outs.length).toBeGreaterThan(10);
+  });
+  it('the mirror counts reps of an exercise without rules, from what moves most', () => {
+    const m = new MirrorCounter();
+    let t = 0, last = m.update(frame(front({ eL: 170, eR: 170 }), t));
+    for (let rep = 0; rep < 4; rep++) for (let k = 0; k <= 50; k++) {
+      t += 33; const e = 170 - 110 * Math.sin((Math.PI * k) / 50);
+      last = m.update(frame(front({ eL: e, eR: e }), t));
+    }
+    expect(last.reps).toBeGreaterThanOrEqual(3); expect(last.reps).toBeLessThanOrEqual(4);
+    expect(last.segs.every((s) => s.state === 'idle')).toBe(true);
+  });
+  it('the mirror does not count standing still', () => {
+    const m = new MirrorCounter();
+    let last = m.update(frame(front(), 0));
+    for (let k = 1; k < 200; k++) last = m.update(frame(front({ eL: 170 + Math.sin(k) * 2 }), k * 33));
+    expect(last.reps).toBe(0);
   });
 });

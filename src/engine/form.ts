@@ -227,18 +227,138 @@ const RDL: FormSpec = {
   draw: (s) => [...leg(s), ...torso(s)],
 };
 
-export const SPECS: Record<string, FormSpec> = { curl: CURL, squat: SQUAT, pushup: PUSHUP, lateral: LATERAL, press: PRESS, row: ROW, overheadExt: OVERHEAD_EXT, rdl: RDL };
+const clone = (base: FormSpec, patch: Partial<FormSpec>): FormSpec => ({ ...base, ...patch });
+const SIDE_ON = 'הצב את הטלפון בצד, 1.5–2.5 מטר ממך, בגובה המותניים — שיראו את הכתף, המרפק והיד שעובדים.';
+
+const CURL_SUPPORTED: FormSpec = clone(CURL, {
+  id: 'curlSupported', setup: 'הצב את הטלפון בצד, 1.5–2 מטר ממך — שיראו את הכתף, המרפק וכף היד.', metric: undefined, checks: [],
+  end: [
+    { cue: 'עלה עד הסוף — כווץ את היד למעלה', bad: (r) => r.min > 62 },
+    { cue: 'ישר את היד כמעט עד הסוף', bad: (r) => r.max < 140 },
+    { cue: 'לאט יותר, במיוחד בירידה', bad: (r) => r.ms < 1100 },
+  ],
+});
+const CHEST_PRESS: FormSpec = {
+  id: 'chestPress', he: 'לחיצת חזה', view: 'side', sides: 'best', setup: SIDE_ON,
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr]; },
+  primary: elbowAng, rest: 150, work: 100, restIsHigh: true, checks: [],
+  end: [
+    { cue: 'רד עד הסוף — המרפקים מעט מתחת לקו הגוף', bad: (r) => r.min > 95 },
+    { cue: 'ישר את הידיים עד הסוף', bad: (r) => r.max < 150 },
+    { cue: 'לאט יותר בירידה — שתי שניות', bad: (r) => r.ms < 1000 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+const ELBOW_PRESS: FormSpec = clone(CHEST_PRESS, { id: 'elbowPress', he: 'לחיצה' });
+const PULLDOWN: FormSpec = {
+  id: 'pulldown', he: 'משיכה מלמעלה', view: 'front', sides: 'both',
+  setup: 'הצב את הטלפון מולך, 2–3 מטר, שיראו אותך מהידיים למעלה ועד המותניים.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr]; },
+  primary: elbowAng, rest: 135, work: 100, restIsHigh: true,
+  checks: [{ id: 'leanBack', cue: 'בלי להישען אחורה — רק נטייה קלה', segs: torso, live: (c) => c.dTrunk > 25 }],
+  end: [
+    { cue: 'משוך עד הסוף — מרפקים למטה, ליד הגוף', bad: (r) => r.min > 85 },
+    { cue: 'ישר את הידיים למעלה בכל חזרה', bad: (r) => r.max < 140 },
+    { cue: 'לאט יותר בעלייה — שליטה', bad: (r) => r.ms < 1200 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+const SEATED_ROW: FormSpec = {
+  id: 'seatedRow', he: 'חתירה', view: 'side', sides: 'best', setup: SIDE_ON,
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: elbowAng, rest: 140, work: 100, restIsHigh: true,
+  checks: [{ id: 'swing', cue: 'בלי להתנדנד עם הגוף — הגב יציב, הידיים מושכות', segs: torso, live: (c) => c.dTrunk > 18 }],
+  end: [
+    { cue: 'משוך עד הבטן — מרפקים אחורה', bad: (r) => r.min > 95 },
+    { cue: 'שחרר את הידיים קדימה עד הסוף', bad: (r) => r.max < 145 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+const PUSHDOWN: FormSpec = {
+  id: 'pushdown', he: 'פשיטת מרפקים', view: 'side', sides: 'best', setup: SIDE_ON,
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr]; },
+  primary: elbowAng, rest: 100, work: 150, restIsHigh: false,
+  checks: [{ id: 'elbowsMove', cue: 'המרפקים צמודים לגוף — רק האמה זזה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => { const j = J(c.s); return 180 - fromVertical(c.w[j.sh], c.w[j.el]) > 32; } }],
+  end: [{ cue: 'ישר את הידיים עד הסוף למטה', bad: (r) => r.max < 158 }],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+const frontKnee = (c: Ctx) => Math.min(angle(c.w[L.lHip], c.w[L.lKn], c.w[L.lAn]), angle(c.w[L.rHip], c.w[L.rKn], c.w[L.rAn]));
+const LUNGE: FormSpec = {
+  id: 'lunge', he: 'מכרעים', view: 'side', sides: 'best',
+  setup: 'הצב את הטלפון בצד, 2–3 מטר ממך, בגובה המותניים — שיראו את כל הגוף כולל כפות הרגליים.',
+  need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
+  primary: frontKnee, rest: 150, work: 112, restIsHigh: true,
+  checks: [{ id: 'chest', cue: 'גב זקוף — חזה למעלה', segs: torso, live: (c) => trunk(c) > 32 }],
+  end: [{ cue: 'רד עמוק יותר — הברך האחורית קרוב לרצפה', bad: (r) => r.min > 100 }],
+  draw: (s) => [...leg(s), ...torso(s)],
+};
+const LEG_PRESS: FormSpec = {
+  id: 'legPress', he: 'לחיצת רגליים', view: 'side', sides: 'best',
+  setup: 'הצב את הטלפון בצד המכונה, 1.5–2.5 מטר — שיראו ירך, ברך וקרסול.',
+  need: (s) => { const j = J(s); return [j.hip, j.kn, j.an]; },
+  primary: kneeAng, rest: 118, work: 92, restIsHigh: true, checks: [],
+  end: [
+    { cue: 'רד עמוק יותר — ברכיים לכיוון החזה', bad: (r) => r.min > 90 },
+    { cue: 'ישר כמעט עד הסוף — בלי לנעול את הברכיים', bad: (r) => r.max < 125 },
+    { cue: 'לאט יותר בירידה', bad: (r) => r.ms < 1100 },
+  ],
+  draw: (s) => [...leg(s), ...torso(s)],
+};
+const LEG_EXT: FormSpec = {
+  id: 'legExt', he: 'פשיטת ברכיים', view: 'side', sides: 'best', setup: 'הצב את הטלפון בצד המכונה, 1.5–2 מטר — שיראו ירך, ברך וקרסול.',
+  need: (s) => { const j = J(s); return [j.hip, j.kn, j.an]; },
+  primary: kneeAng, rest: 110, work: 150, restIsHigh: false, checks: [],
+  end: [{ cue: 'ישר את הרגל עד הסוף', bad: (r) => r.max < 160 }, { cue: 'לאט יותר — החזק רגע למעלה', bad: (r) => r.ms < 1100 }],
+  draw: (s) => [...leg(s)],
+};
+const LEG_CURL: FormSpec = clone(LEG_EXT, {
+  id: 'legCurl', he: 'כפיפת ברכיים', rest: 150, work: 100, restIsHigh: true,
+  end: [{ cue: 'כופף עד הסוף', bad: (r) => r.min > 90 }, { cue: 'לאט יותר בחזרה', bad: (r) => r.ms < 1100 }],
+});
+const HIP_THRUST: FormSpec = {
+  id: 'hipThrust', he: 'הרמת אגן', view: 'side', sides: 'best', setup: 'הצב את הטלפון בצד, על הרצפה, 1.5–2 מטר — שיראו כתף, אגן וברך.',
+  need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn]; },
+  primary: hipAng, rest: 140, work: 160, restIsHigh: false, checks: [],
+  end: [{ cue: 'דחוף את האגן עד הסוף — קו ישר מהברכיים לכתפיים', bad: (r) => r.max < 165 }, { cue: 'החזק רגע למעלה וכווץ את הישבן', bad: (r) => r.ms < 900 }],
+  draw: (s) => [[J(s).sh, J(s).hip], [J(s).hip, J(s).kn], [J(s).kn, J(s).an]],
+};
+const DIPS: FormSpec = clone(CHEST_PRESS, {
+  id: 'dips', he: 'מקבילים', rest: 150, work: 105,
+  end: [{ cue: 'רד עד שהמרפקים בזווית ישרה', bad: (r) => r.min > 95 }, { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 150 }],
+});
+const FRONT_RAISE: FormSpec = clone(LATERAL, {
+  id: 'frontRaise', he: 'הרחקה קדמית', view: 'side', sides: 'best', setup: SIDE_ON,
+});
+const SKULL: FormSpec = clone(OVERHEAD_EXT, { id: 'skull', he: 'לחיצה צרפתית', view: 'side', checks: [], setup: SIDE_ON });
+
+export const SPECS: Record<string, FormSpec> = {
+  curl: CURL, squat: SQUAT, pushup: PUSHUP, lateral: LATERAL, press: PRESS, row: ROW, overheadExt: OVERHEAD_EXT, rdl: RDL,
+  curlSupported: CURL_SUPPORTED, chestPress: CHEST_PRESS, elbowPress: ELBOW_PRESS, pulldown: PULLDOWN, seatedRow: SEATED_ROW, pushdown: PUSHDOWN,
+  lunge: LUNGE, legPress: LEG_PRESS, legExt: LEG_EXT, legCurl: LEG_CURL, hipThrust: HIP_THRUST, dips: DIPS, frontRaise: FRONT_RAISE, skull: SKULL,
+};
 
 /** Which camera-coach spec fits an exercise of the app. */
 const BY_EXERCISE: Record<string, string> = {
   dbCurl: 'curl', hammerCurl: 'curl', bbCurl: 'curl', cableCurl: 'curl',
-  gobletSquat: 'squat', squat: 'squat', kbGoblet: 'squat', smithSquat: 'squat',
-  pushup: 'pushup', diamondPushup: 'pushup', pushupDecline: 'pushup',
-  lateralRaise: 'lateral', bandLateral: 'lateral',
-  dbOhp: 'press', bbOhp: 'press', bandShoulderPress: 'press',
-  dbRow: 'row', dbBentRow: 'row', bbRow: 'row', kbRow: 'row',
+  preacherCurl: 'curlSupported', inclineCurl: 'curlSupported', concentrationCurl: 'curlSupported', machineBicepsCurl: 'curlSupported',
+  gobletSquat: 'squat', squat: 'squat', kbGoblet: 'squat', smithSquat: 'squat', hackSquat: 'squat',
+  pushup: 'pushup', diamondPushup: 'pushup', pushupDecline: 'pushup', pushupArcher: 'pushup', trxPushup: 'pushup',
+  benchPress: 'chestPress', dbBenchPress: 'chestPress', inclineDbPress: 'chestPress', inclineBench: 'chestPress', smithIncline: 'chestPress',
+  closeBench: 'chestPress', dbFloorPress: 'chestPress', machineChestPress: 'chestPress',
+  pikePushup: 'elbowPress', pikePushupElevated: 'elbowPress',
+  lateralRaise: 'lateral', bandLateral: 'lateral', cableLateral: 'lateral', machineLateral: 'lateral', leanLateral: 'lateral',
+  frontRaise: 'frontRaise',
+  dbOhp: 'press', bbOhp: 'press', bandShoulderPress: 'press', machineShoulderPress: 'press', kbPress: 'press',
+  dbRow: 'row', dbBentRow: 'row', bbRow: 'row', kbRow: 'row', rearDeltRow: 'row',
+  cableRow: 'seatedRow', machineRow: 'seatedRow', trxRow: 'seatedRow', invertedRow: 'seatedRow',
+  latPulldown: 'pulldown', closePulldown: 'pulldown', assistedPullup: 'pulldown', pullup: 'pulldown', chinup: 'pulldown', bandAssistedPullup: 'pulldown', pullupNegative: 'pulldown',
   dbOverheadExt: 'overheadExt', bandOverheadTri: 'overheadExt', kbOverheadTri: 'overheadExt', cableOverheadExt: 'overheadExt',
-  dbRdl: 'rdl', bbRdl: 'rdl',
+  dbSkullcrusher: 'skull', pushdown: 'pushdown',
+  dips: 'dips', chairDips: 'dips', barDips: 'dips', assistedDip: 'dips',
+  dbLunge: 'lunge', bulgarian: 'lunge', stepUp: 'lunge',
+  legPress: 'legPress', legExtension: 'legExt', legCurl: 'legCurl',
+  hipThrust: 'hipThrust', dbHipThrust: 'hipThrust', gluteBridge: 'hipThrust',
+  dbRdl: 'rdl', bbRdl: 'rdl', singleLegRdl: 'rdl', kbSingleLegRdl: 'rdl', backExtension: 'rdl', bandGoodMorning: 'rdl',
 };
 export const specFor = (exerciseId: string): FormSpec | undefined => SPECS[BY_EXERCISE[exerciseId]];
 
@@ -272,6 +392,7 @@ export class FormCoach {
   private missing = 0;
   private repFaults = new Set<string>();
   private trunkBase?: number;
+  private bestSide?: Side;
 
   constructor(readonly spec: FormSpec) {}
 
@@ -298,9 +419,11 @@ export class FormCoach {
       return { ...base, status: 'partial', segs: [], cue: this.missing > 15 ? this.say(sp.view === 'side' || sp.id === 'squat' || sp.id === 'rdl' ? 'התרחק קצת — צריך לראות את כל הגוף' : 'התרחק קצת — צריך לראות את הידיים והמותניים', 'setup', t) : undefined };
     }
     this.missing = 0;
-    if (sp.sides === 'best' && sides.length === 2) {
+    if (sp.sides === 'best') {
+      // keep following the same side: switching mid-set would split reps between two counters
       const score = (s: Side) => sp.need(s).reduce((a, i) => a + vis(f.img[i]), 0);
-      sides = [score('L') >= score('R') ? 'L' : 'R'];
+      if (sides.length === 2) { if (!this.bestSide) this.bestSide = score('L') >= score('R') ? 'L' : 'R'; sides = [this.bestSide]; }
+      else if (!this.bestSide || !this.side[this.bestSide].stats) this.bestSide = sides[0];
     }
 
     // which way the person faces: shoulder width against torso height, in the picture
@@ -413,4 +536,75 @@ export class FormCoach {
       now: firstFault?.cue, good: this.good, total: this.total, angles: prims,
     };
   }
+}
+
+/* ---------- any other exercise: a mirror that counts ---------- */
+
+const BODY_SEGS: [number, number][] = [[L.lSh, L.rSh], [L.lSh, L.lEl], [L.lEl, L.lWr], [L.rSh, L.rEl], [L.rEl, L.rWr], [L.lSh, L.lHip], [L.rSh, L.rHip], [L.lHip, L.rHip], [L.lHip, L.lKn], [L.lKn, L.lAn], [L.rHip, L.rKn], [L.rKn, L.rAn]];
+
+/** No technique rules for this exercise: show the body and count reps from whatever moves the most —
+ *  an elbow, knee or hip angle, an arm lifting, or the body rising (calf raises, shrugs). */
+export class MirrorCounter {
+  private hist = new Map<string, number[]>();
+  private ema = new Map<string, number>();
+  private chosen: string | null = null;
+  private zone: 'lo' | 'hi' | null = null;
+  private start: 'lo' | 'hi' | null = null;
+  private away = false;
+  private reps = 0;
+  private lastCueAt = -1e9;
+  private missing = 0;
+
+  update(f: PoseFrame): CoachOut {
+    const base = { reps: this.reps, repsL: this.reps, repsR: this.reps, good: 0, total: 0 };
+    if (!f.img?.length || !f.world?.length) {
+      this.missing++;
+      return { ...base, status: 'noPerson', segs: [], cue: this.missing === 25 ? { text: 'לא רואה אותך — היכנס לפריים', kind: 'setup' } : undefined };
+    }
+    this.missing = 0;
+    const w = f.world, im = f.img;
+    const ok = (...i: number[]) => i.every((k) => vis(im[k]) >= 0.5);
+    const c: Record<string, number> = {};
+    if (ok(L.lSh, L.lEl, L.lWr)) { c.elL = angle(w[L.lSh], w[L.lEl], w[L.lWr]); }
+    if (ok(L.rSh, L.rEl, L.rWr)) { c.elR = angle(w[L.rSh], w[L.rEl], w[L.rWr]); }
+    if (ok(L.lHip, L.lSh, L.lEl)) c.shL = angle(w[L.lHip], w[L.lSh], w[L.lEl]);
+    if (ok(L.rHip, L.rSh, L.rEl)) c.shR = angle(w[L.rHip], w[L.rSh], w[L.rEl]);
+    if (ok(L.lHip, L.lKn, L.lAn)) c.knL = angle(w[L.lHip], w[L.lKn], w[L.lAn]);
+    if (ok(L.rHip, L.rKn, L.rAn)) c.knR = angle(w[L.rHip], w[L.rKn], w[L.rAn]);
+    if (ok(L.lSh, L.lHip, L.lKn)) c.hipL = angle(w[L.lSh], w[L.lHip], w[L.lKn]);
+    if (ok(L.lSh, L.rSh, L.lHip, L.rHip)) {
+      // heights in the picture, scaled so a few centimetres of rise counts like a few degrees
+      const sh = (im[L.lSh].y + im[L.rSh].y) / 2, hip = (im[L.lHip].y + im[L.rHip].y) / 2, torsoLen = Math.abs(hip - sh) || 1e-6;
+      c.rise = (-hip / torsoLen) * 60;
+      if (ok(L.nose)) c.shrug = ((im[L.nose].y - sh) / torsoLen) * 160;
+    }
+    const MIN: Record<string, number> = { rise: 4.5, shrug: 9 };
+    let best: { k: string; score: number; lo: number; hi: number } | null = null;
+    for (const [k, raw] of Object.entries(c)) {
+      const e = this.ema.has(k) ? this.ema.get(k)! * 0.5 + raw * 0.5 : raw;
+      this.ema.set(k, e);
+      const h = this.hist.get(k) ?? [];
+      h.push(e); if (h.length > 120) h.shift();
+      this.hist.set(k, h);
+      const lo = Math.min(...h), hi = Math.max(...h), score = (hi - lo) / (MIN[k] ?? 28);
+      if (h.length > 20 && score >= 1 && (!best || score > best.score)) best = { k, score, lo, hi };
+    }
+    // stick with the measure that is counting unless another moves clearly more
+    if (best && (!this.chosen || (this.chosen !== best.k && best.score > 2 * this.scoreOf(this.chosen)))) {
+      if (this.chosen !== best.k) { this.chosen = best.k; this.zone = null; this.start = null; this.away = false; }
+    }
+    let cue: CoachOut['cue'];
+    if (this.chosen && this.ema.has(this.chosen)) {
+      const h = this.hist.get(this.chosen)!, lo = Math.min(...h), hi = Math.max(...h), v = this.ema.get(this.chosen)!;
+      const z = v > lo + 0.68 * (hi - lo) ? 'hi' : v < lo + 0.32 * (hi - lo) ? 'lo' : null;
+      if (z) {
+        if (!this.start) this.start = z;
+        if (z !== this.start) this.away = true;
+        else if (this.away) { this.away = false; this.reps++; if (f.t - this.lastCueAt > 800) { this.lastCueAt = f.t; cue = { text: String(this.reps), kind: 'rep' }; } }
+        this.zone = z;
+      }
+    }
+    return { ...base, reps: this.reps, repsL: this.reps, repsR: this.reps, status: 'tracking', segs: BODY_SEGS.filter(([a, b]) => ok(a, b)).map(([a, b]) => ({ a, b, state: 'idle' as const })), cue };
+  }
+  private scoreOf(k: string): number { const h = this.hist.get(k) ?? [0]; return (Math.max(...h) - Math.min(...h)) / (({ rise: 4.5, shrug: 9 } as Record<string, number>)[k] ?? 28); }
 }

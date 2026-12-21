@@ -86,13 +86,13 @@ export function ExerciseView() {
           <button className={`chip ${fav ? 'chip-on' : ''}`} onClick={toggleFav} aria-pressed={fav}><Star size={16} className="inline -mt-0.5" /> {fav ? 'במועדפים' : 'הוסף למועדפים'}</button>
           {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
         </div>
-        {formSpec && (
-          <button className="w-full rounded-2xl p-3 flex items-center gap-3 text-right" style={{ background: 'rgba(255,107,74,.14)', border: '1.5px solid rgba(255,107,74,.5)' }} onClick={() => setCam(true)}>
-            <span className="text-2xl" aria-hidden>📷</span>
-            <span className="flex-1"><span className="block font-extrabold">תרגל עם מאמן מצלמה</span><span className="block text-sm muted">מסמן בירוק ובאדום מה נכון ומה לתקן, ואומר לך בקול</span></span>
-          </button>
-        )}
-        {cam && formSpec && <CameraCoach spec={formSpec} exName={ex.he} onClose={() => setCam(false)} />}
+        <button className="w-full rounded-2xl p-3 flex items-center gap-3 text-right" style={{ background: 'rgba(255,107,74,.14)', border: '1.5px solid rgba(255,107,74,.5)' }} onClick={() => setCam(true)}>
+          <span className="text-2xl" aria-hidden>📷</span>
+          <span className="flex-1">{formSpec
+            ? <><span className="block font-extrabold">תרגל עם מאמן מצלמה</span><span className="block text-sm muted">מסמן בירוק ובאדום מה נכון ומה לתקן, ואומר לך בקול</span></>
+            : <><span className="block font-extrabold">תרגל מול המצלמה</span><span className="block text-sm muted">מראה עם שלד וספירת חזרות (בדיקת טכניקה לתרגיל הזה בדרך)</span></>}</span>
+        </button>
+        {cam && <CameraCoach spec={formSpec} exName={ex.he} onClose={() => setCam(false)} />}
         <ExerciseNote key={ex.id} exerciseId={ex.id} />
         {(() => {
           const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);

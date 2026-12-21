@@ -87,6 +87,12 @@ async function run(engine, device, tag) {
     await nav('אימון'); await page.waitForTimeout(400);
     await btn('בנה לי אימון').click(); await page.waitForTimeout(900);
     await page.getByRole('button', { name: /יאללה, מתחילים/ }).last().click(); await page.waitForTimeout(900);
+    // the camera is offered on the exercise in the middle of the workout
+    const cam = page.getByRole('button', { name: /^(מאמן מצלמה|מצלמה): / }).first();
+    if (!(await cam.isVisible())) throw new Error('no camera button in the workout');
+    await cam.click(); await page.waitForTimeout(300);
+    if (!(await page.getByText('איך להעמיד את הטלפון:').first().isVisible())) throw new Error('camera intro missing');
+    await btn('לא עכשיו').click(); await page.waitForTimeout(300);
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /^הוסף משקל/ }).first().click().catch(() => {});
     await page.getByRole('button', { name: /^סמן סט 1 של/ }).first().click(); await page.waitForTimeout(600);
     const skip = page.getByRole('button', { name: /^(דלג|סגור)$/ }).first();

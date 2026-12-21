@@ -1,6 +1,6 @@
 import { isLoadable } from '../engine/progression';
 import { fmtSet } from '../lib/setFormat';
-import { Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Camera, Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ExerciseNote } from '../components/ExerciseNote';
 import { CardioLogger } from '../components/CardioLogger';
@@ -12,6 +12,8 @@ import { warmupSets } from '../engine/warmup';
 import { useRestCountdown, type Rest } from '../lib/restClock';
 import { isLivePR } from '../engine/stats';
 import { FocusWorkout } from '../components/FocusWorkout';
+import { CameraCoach } from '../components/CameraCoach';
+import { specFor } from '../engine/form';
 import { WorkoutBuilder } from '../components/WorkoutBuilder';
 import type { Session, SetLog } from '../engine/model';
 import { compatible, groupLabel, isSupersetHop, nextStep, SUPERSET_GAP_SEC, type Step } from '../engine/superset';
@@ -83,6 +85,7 @@ export function Workout() {
   const { active, profile, sessions, updateActive, finishWorkout, discardWorkout, openExercise, setTab, saveProfile } = useApp();
   const [rest, setRest] = useState<Rest | null>(null);
   const [focus, setFocus] = useState<Step | null>(null);
+  const [cam, setCam] = useState<number | null>(null);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
@@ -288,6 +291,10 @@ export function Workout() {
               {profile.voice ? <Volume2 size={20} /> : <VolumeX size={20} />}
             </button>
             <button className="btn btn-ghost !py-2 !px-3" onClick={() => setView('focus')} aria-label="מצב פוקוס עם המאמן"><Maximize2 size={20} /></button>
+            {cam !== null && active.exercises[cam] && (() => {
+              const ce = active.exercises[cam], cx = EX_BY_ID[ce.exerciseId], si = ce.sets.findIndex((x) => !x.done);
+              return <CameraCoach spec={specFor(ce.exerciseId)} exName={cx.he} onClose={(r) => { setCam(null); if (r?.reps && si >= 0) patchSet(cam, si, { reps: r.reps }); }} />;
+            })()}
             <button className="btn btn-primary !py-2" onClick={() => finish()}>סיים</button>
           </div>
         </div>
@@ -312,6 +319,12 @@ export function Workout() {
                 <h3 className="font-extrabold text-lg leading-tight">{allDone && '✅ '}{ex.he}</h3>
                 <div className="text-xs muted">{ex.primary.map((m) => MUSCLES[m].he).join(' · ')} · טווח <span className="ltr">{(e.range ?? ex.repRange)[0]}–{(e.range ?? ex.repRange)[1]}</span></div>
               </div>
+              {!allDone && (
+                <button className="shrink-0 rounded-2xl px-2.5 min-h-[44px] flex flex-col items-center justify-center text-[11px] font-bold" style={{ background: 'rgba(255,107,74,.16)', color: '#FF6B4A' }}
+                  onClick={() => setCam(ei)} aria-label={specFor(ex.id) ? `בדוק טכניקה במצלמה: ${ex.he}` : `מצלמה וספירת חזרות: ${ex.he}`}>
+                  <Camera size={20} />{specFor(ex.id) ? 'טכניקה' : 'מצלמה'}
+                </button>
+              )}
             </div>
             <div className="text-sm space-y-0.5 mb-2">
               {prev && <div className="muted">פעם שעברה: <span className="ltr">{prev.map((x) => fmtSet(x, ex)).join(', ')}</span></div>}

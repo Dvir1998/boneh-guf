@@ -1,6 +1,6 @@
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FormCoach, L, type CoachOut, type FormSpec, type P } from '../engine/form';
+import { FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P } from '../engine/form';
 import { speak } from '../lib/voice';
 
 /** Result handed back when the person finishes. */
@@ -30,11 +30,13 @@ async function landmarker(): Promise<Landmarker> {
   return shared;
 }
 
-export function CameraCoach({ spec, exName, target, onClose }: { spec: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void }) {
+/** spec: the technique rules for this exercise; without one the camera is a mirror that shows the body and counts reps. */
+export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
-  const coach = useRef(new FormCoach(spec));
+  const make = () => (spec ? new FormCoach(spec) : new MirrorCounter());
+  const coach = useRef<{ update: FormCoach['update'] }>(make());
   const raf = useRef(0);
   const [phase, setPhase] = useState<Phase>('intro');
   const [err, setErr] = useState('');
@@ -68,7 +70,7 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec: FormSpec;
       v.srcObject = s; v.muted = true; v.playsInline = true;
       await v.play();
       const lm = await landmarker();
-      coach.current = new FormCoach(spec);
+      coach.current = make();
       setPhase('live');
       loop(lm);
     } catch (e) {
@@ -125,18 +127,19 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec: FormSpec;
     const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 120);
     for (const s of o.segs) {
       const p = at(s.a), q = at(s.b);
-      const bad = s.state === 'bad';
-      g.strokeStyle = bad ? '#ef4444' : '#22c55e'; g.shadowColor = bad ? 'rgba(239,68,68,.9)' : 'rgba(34,197,94,.8)'; g.shadowBlur = bad ? 18 * pulse : 10;
-      g.lineWidth = bad ? 11 : 9;
+      const bad = s.state === 'bad', idle = s.state === 'idle';
+      g.strokeStyle = bad ? '#ef4444' : idle ? 'rgba(255,255,255,.9)' : '#22c55e'; g.shadowColor = bad ? 'rgba(239,68,68,.9)' : idle ? 'rgba(96,165,250,.8)' : 'rgba(34,197,94,.8)'; g.shadowBlur = bad ? 18 * pulse : 10;
+      g.lineWidth = bad ? 11 : idle ? 6 : 9;
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
     }
     g.shadowBlur = 0;
     const joints = new Map<number, boolean>();
     for (const s of o.segs) { joints.set(s.a, (joints.get(s.a) ?? false) || s.state === 'bad'); joints.set(s.b, (joints.get(s.b) ?? false) || s.state === 'bad'); }
+    const idle = o.segs.every((s) => s.state === 'idle');
     for (const [i, bad] of joints) {
       const p = at(i);
       g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 7, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = bad ? '#ef4444' : '#22c55e'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, bad ? 12 + 6 * pulse : 10, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = bad ? '#ef4444' : idle ? '#60a5fa' : '#22c55e'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, bad ? 12 + 6 * pulse : 10, 0, Math.PI * 2); g.stroke();
     }
   }
 
@@ -146,7 +149,7 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec: FormSpec;
   const statusText = !out ? 'מחפש אותך…' : out.status === 'noPerson' ? 'לא רואה אותך — היכנס לפריים' : out.status === 'partial' ? 'התרחק קצת — צריך לראות את כל מה שזז' : out.status === 'wrongView' ? (out.now ?? '') : '';
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black text-white" role="dialog" aria-modal aria-label={`מאמן מצלמה: ${exName}`}>
+    <div className="fixed inset-0 z-[60] bg-black text-white" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
       <video ref={video} className="absolute inset-0 w-full h-full object-cover" style={mirror} playsInline muted />
       <canvas ref={canvas} className="absolute inset-0 w-full h-full" style={mirror} aria-hidden />
 
@@ -186,8 +189,14 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec: FormSpec;
         <div className="absolute inset-0 grid place-items-center p-5" style={{ background: 'rgba(14,20,48,.92)' }}>
           <div className="w-full max-w-sm space-y-4 text-center">
             <div className="text-5xl" aria-hidden>{phase === 'error' ? '📷' : '🎯'}</div>
-            <h2 className="text-2xl font-black">מאמן מצלמה · {spec.he}</h2>
-            {phase === 'error' ? <p className="text-amber-300 leading-relaxed">{err}</p> : (
+            <h2 className="text-2xl font-black">{spec ? `מאמן מצלמה · ${spec.he}` : `מצלמה · ${exName}`}</h2>
+            {phase === 'error' ? <p className="text-amber-300 leading-relaxed">{err}</p> : !spec ? (
+              <>
+                <p className="leading-relaxed">לתרגיל הזה עוד אין בדיקת טכניקה. המצלמה תשמש <b>כמראה</b>: תראה את עצמך ואת השלד, והחזרות ייספרו לבד.</p>
+                <p className="leading-relaxed"><b>איך להעמיד את הטלפון:</b> 2–3 מטר ממך, כך שיראו את כל מה שזז בתרגיל.</p>
+                <p className="text-sm opacity-85">🔒 הכול רץ על הטלפון — הווידאו לא נשמר ולא יוצא מהמכשיר.</p>
+              </>
+            ) : (
               <>
                 <p className="leading-relaxed"><b>איך להעמיד את הטלפון:</b> {spec.setup}</p>
                 <ul className="text-sm opacity-85 space-y-1 text-right">
