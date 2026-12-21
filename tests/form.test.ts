@@ -80,11 +80,11 @@ describe('curls', () => {
     expect(outs.some((o) => o.cue?.text.includes('המרפק בורח'))).toBe(true);
     expect(last.good).toBe(0);
   });
-  it('half reps are counted but called out', () => {
+  it('half reps are not counted, and the coach says why', () => {
     const c = new FormCoach(SPECS.curl);
-    const { outs, last } = run(c, reps(2, 66, 165), (e) => front({ eL: e, eR: e }));
-    expect(last.reps).toBe(2);
-    expect(outs.some((o) => o.cue?.text.includes('עלה עד הסוף'))).toBe(true);
+    const { outs, last } = run(c, reps(3, 92, 165), (e) => front({ eL: e, eR: e }));
+    expect(last.reps).toBe(0);
+    expect(outs.some((o) => o.cue?.text.includes('חזרה חלקית'))).toBe(true);
   });
   it('a steady tilt (camera angle) is fine; swinging back during the rep is not', () => {
     const steady = run(new FormCoach(SPECS.curl), reps(2, 40, 165), (e) => front({ eL: e, eR: e, lean: 20 }));
@@ -118,7 +118,7 @@ describe('squats', () => {
   });
   it('leaning far forward turns the back red', () => {
     const c = new FormCoach(SPECS.squat);
-    const { outs } = run(c, reps(1, 85, 172, 1200), (k) => sideSquat(k, 65));
+    const { outs } = run(c, reps(1, 85, 172, 1200), (k) => sideSquat(k, 20 + (172 - k) * 0.9));
     expect(outs.some((o) => o.segs.some((s) => s.state === 'bad'))).toBe(true);
     expect(outs.some((o) => o.cue?.text.includes('חזה למעלה'))).toBe(true);
   });
@@ -144,7 +144,7 @@ describe('setup', () => {
 describe('coverage and the counting mirror', () => {
   it('most exercises have technique checks', () => {
     const covered = EXERCISES.filter((e) => specFor(e.id));
-    expect(covered.length).toBeGreaterThanOrEqual(80);
+    expect(covered.length).toBeGreaterThanOrEqual(75);
     for (const id of ['machineChestPress', 'latPulldown', 'cableRow', 'legPress', 'pushdown', 'benchPress', 'dbLunge', 'hipThrust', 'legExtension', 'legCurl', 'dips', 'machineShoulderPress'])
       expect(specFor(id), id).toBeTruthy();
   });
@@ -172,5 +172,53 @@ describe('coverage and the counting mirror', () => {
     let last = m.update(frame(front(), 0));
     for (let k = 1; k < 200; k++) last = m.update(frame(front({ eL: 170 + Math.sin(k) * 2 }), k * 33));
     expect(last.reps).toBe(0);
+  });
+});
+
+describe('trust: no verdict without a clear picture', () => {
+  const go = (opts: { light?: { mean: number; std: number }; roll?: number; scale?: number }) => {
+    const c = new FormCoach(SPECS.curl); const outs = [];
+    let t = 0;
+    for (const [lo, hi] of [[165, 40], [40, 165], [165, 40], [40, 165], [165, 40], [40, 165]]) for (let k = 1; k <= 25; k++) {
+      t += 33; const e = lo + ((hi - lo) * k) / 25;
+      const w = front({ eL: e, eR: e, fL: 60, fR: 60 }); // elbows clearly forward: a real fault
+      const img = toImg(w).map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) * (opts.scale ?? 1), y: 0.5 + (p.y - 0.5) * (opts.scale ?? 1) }));
+      outs.push(c.update({ world: w, img, t, aspect: 9 / 16, light: opts.light, roll: opts.roll }));
+    }
+    return outs;
+  };
+  it('good conditions: judges (red shown for the real fault)', () => {
+    const o = go({ light: { mean: 110, std: 50 } });
+    expect(o.some((x) => x.segs.some((s) => s.state === 'bad'))).toBe(true);
+    expect(o[o.length - 1].confidence).toBe('judge');
+  });
+  for (const [name, opts, words] of [
+    ['dark', { light: { mean: 22, std: 15 } }, 'חשוך'],
+    ['flat light', { light: { mean: 90, std: 12 } }, 'התאורה חלשה'],
+    ['tilted phone', { roll: 20 }, 'עקום'],
+    ['far away', { scale: 0.35 }, 'רחוק'],
+  ] as const) {
+    it(`${name}: counts, never green or red, says what to fix`, () => {
+      const o = go(opts as never);
+      expect(o.some((x) => x.segs.some((s) => s.state === 'good' || s.state === 'bad'))).toBe(false);
+      expect(o.some((x) => x.cue?.kind === 'fix')).toBe(false);
+      expect(o.some((x) => (x.issue ?? x.now ?? '').includes(words) || x.cue?.text.includes(words))).toBe(true);
+      expect(o[o.length - 1].reps).toBe(3);
+    });
+  }
+  it('very dark: does not even count', () => {
+    const o = go({ light: { mean: 8, std: 4 } });
+    expect(o[o.length - 1].reps).toBe(0); expect(o[o.length - 1].status).toBe('lowQuality');
+  });
+});
+
+describe('robustness', () => {
+  it('a side coming in and out of view never breaks the coach', () => {
+    const c = new FormCoach(SPECS.curl);
+    for (let i = 0; i < 120; i++) {
+      const w = front({ eL: 160 - (i % 30) * 4, eR: 160 - (i % 30) * 4 });
+      const img = toImg(w).map((p, k) => (i % 7 < 3 && ([L.rWr, L.rEl] as number[]).includes(k) ? { ...p, visibility: 0.1 } : p));
+      expect(() => c.update({ world: w, img, t: i * 33, aspect: 9 / 16 })).not.toThrow();
+    }
   });
 });

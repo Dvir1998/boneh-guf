@@ -45,6 +45,16 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
   const [out, setOut] = useState<CoachOut | null>(null);
   const [said, setSaid] = useState<{ text: string; kind: string } | null>(null);
   const mutedRef = useRef(muted); mutedRef.current = muted;
+  const rollRef = useRef<number | undefined>(undefined);
+  // phone tilted sideways (portrait): the camera's picture of "upright" is off by that much
+  useEffect(() => {
+    const on = (e: DeviceOrientationEvent) => {
+      const a = (screen.orientation?.angle ?? 0) % 180;
+      rollRef.current = a === 0 && e.gamma !== null && e.beta !== null && Math.abs(e.beta) > 35 ? e.gamma : undefined;
+    };
+    window.addEventListener('deviceorientation', on);
+    return () => window.removeEventListener('deviceorientation', on);
+  }, []);
   const facingRef = useRef(facing); facingRef.current = facing;
 
   const stopCamera = () => { cancelAnimationFrame(raf.current); stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
@@ -61,6 +71,9 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
   async function start(face = facing) {
     setPhase('loading'); setErr('');
     if (!muted) speak('בוא נתחיל. תעמוד כך שאראה אותך'); // first words inside the tap: unlocks speech on iPhone
+    // iPhone asks once to share the phone's tilt (to warn when the phone stands crooked)
+    const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    if (DOE?.requestPermission) void DOE.requestPermission().catch(() => {});
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('nocam'), { name: 'NotSupported' });
       stopCamera();
@@ -84,7 +97,10 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
   }
 
   function loop(lm: Landmarker) {
-    let lastVideoTime = -1, lastUi = 0;
+    let lastVideoTime = -1, lastUi = 0, lastLight = 0;
+    let light: { mean: number; std: number } | undefined;
+    const probe = document.createElement('canvas'); probe.width = 32; probe.height = 56;
+    const pg = probe.getContext('2d', { willReadFrequently: true });
     const tick = () => {
       raf.current = requestAnimationFrame(tick);
       const v = video.current, c = canvas.current;
@@ -94,9 +110,20 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
       let res: { landmarks: P[][]; worldLandmarks: P[][] };
       try { res = lm.detectForVideo(v, now); } catch { return; }
       const img = res.landmarks?.[0] ?? [], world = res.worldLandmarks?.[0] ?? [];
-      const o = coach.current.update({ img, world, t: now, aspect: v.videoWidth / (v.videoHeight || 1) });
+      // how much light the camera gets: twice a second, on a tiny copy of the frame
+      if (pg && now - lastLight > 500) {
+        lastLight = now;
+        try {
+          pg.drawImage(v, 0, 0, 32, 56);
+          const d = pg.getImageData(0, 0, 32, 56).data; let sum = 0, sq = 0;
+          for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += y; sq += y * y; }
+          const n = d.length / 4, mean = sum / n;
+          light = { mean, std: Math.sqrt(Math.max(0, sq / n - mean * mean)) };
+        } catch { light = undefined; }
+      }
+      const o = coach.current.update({ img, world, t: now, aspect: v.videoWidth / (v.videoHeight || 1), light, roll: rollRef.current });
       draw(c, v, img, o);
-      (window as unknown as { __coach?: unknown[] }).__coach?.push({ t: Math.round(now), s: o.status, a: o.angles, r: o.reps });
+      (window as unknown as { __coach?: unknown[] }).__coach?.push({ t: Math.round(now), s: o.status, a: o.angles, r: o.reps, c: o.confidence, i: o.issue, l: light && Math.round(light.mean) });
       if (o.cue) {
         setSaid(o.cue);
         if (!mutedRef.current) speak(o.cue.text);
@@ -146,7 +173,12 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
   const finish = () => { const o = out; stopCamera(); onClose(o && o.reps ? { reps: o.reps, good: o.good, total: o.total } : undefined); };
   const flip = () => { const f = facing === 'user' ? 'environment' : 'user'; setFacing(f); if (phase === 'live' || phase === 'loading') void start(f); };
   const mirror = facing === 'user' ? { transform: 'scaleX(-1)' } : undefined;
-  const statusText = !out ? 'מחפש אותך…' : out.status === 'noPerson' ? 'לא רואה אותך — היכנס לפריים' : out.status === 'partial' ? 'התרחק קצת — צריך לראות את כל מה שזז' : out.status === 'wrongView' ? (out.now ?? '') : '';
+  const statusText = !out ? 'מחפש אותך…' : out.status === 'noPerson' ? 'לא רואה אותך — היכנס לפריים, או התקרב קצת' : out.status === 'partial' ? 'התרחק קצת — צריך לראות את כל מה שזז' : out.status === 'wrongView' || out.status === 'lowQuality' ? (out.now ?? '') : '';
+  // what the coach is doing right now, in one line — never green on a guess
+  const trust = !spec ? { t: '📷 מראה · סופר חזרות', c: 'rgba(30,64,175,.8)' }
+    : out?.confidence === 'judge' ? { t: '✅ בודק טכניקה', c: 'rgba(22,163,74,.85)' }
+    : out?.confidence === 'count' ? { t: `⚠️ סופר בלבד · ${out.issue ?? 'לא בטוח במה שאני רואה'}`, c: 'rgba(217,119,6,.9)' }
+    : out ? { t: `⛔ לא בודק · ${out.issue ?? 'לא רואה מספיק טוב'}`, c: 'rgba(220,38,38,.85)' } : null;
 
   return (
     <div className="fixed inset-0 z-[60] bg-black text-white" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
@@ -171,6 +203,9 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
             <div className="text-[11px] opacity-80 mt-0.5">חזרות</div>
             {out.total > 0 && <div className="text-[11px] mt-1 font-bold" style={{ color: out.good === out.total ? '#4ade80' : '#fbbf24' }}>{out.good}/{out.total} נקיות</div>}
           </div>
+          {trust && out.status !== 'noPerson' && (
+            <div className="absolute right-3 top-24 max-w-[62%] rounded-2xl px-3 py-1.5 text-[13px] font-bold leading-snug" style={{ background: trust.c, marginTop: 'env(safe-area-inset-top)' }} role="status">{trust.t}</div>
+          )}
           <div className="absolute inset-x-3 bottom-0 space-y-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
             {(statusText || out.now || said) && (
               <div className="rounded-2xl px-4 py-3 text-center font-extrabold text-lg" role="status"
@@ -203,6 +238,7 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
                   <li>🟢 ירוק — עושה נכון. 🔴 אדום — המקום שצריך לתקן.</li>
                   <li>🔊 המאמן אומר את התיקון בקול וסופר חזרות לבד.</li>
                   <li>💡 תאורה טובה ובגדים שלא מסתירים את המפרקים עוזרים לדיוק.</li>
+                  <li>⚠️ כשהמאמן לא בטוח (חשוך, רחוק, טלפון עקום או רועד) — הוא לא צובע ולא מתקן, רק סופר, ואומר לך מה לשפר.</li>
                   <li>🔒 הכול רץ על הטלפון — הווידאו לא נשמר ולא יוצא מהמכשיר.</li>
                 </ul>
               </>
