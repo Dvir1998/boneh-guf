@@ -12,7 +12,12 @@ export default defineConfig(({ mode }) => ({
       registerType: 'prompt', // installs are timed by src/lib/update.ts (never mid-workout)
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,webp,png,woff2,mp3}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,webp,png,woff2,mp3}'], maximumFileSizeToCacheInBytes: 4_000_000,
+        // the camera coach's model (~15 MB) is fetched only by people who open it, then kept for offline use
+        globIgnores: ['pose/**'],
+        runtimeCaching: [{ urlPattern: /\/pose\//, handler: 'CacheFirst', options: { cacheName: 'pose-model', expiration: { maxEntries: 8 } } }],
+      },
       manifest: {
         name: 'סט נעים',
         short_name: 'סט נעים',

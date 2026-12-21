@@ -1,6 +1,8 @@
 import { ExerciseNote } from '../components/ExerciseNote';
 import { PlayCircle, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CameraCoach } from '../components/CameraCoach';
+import { specFor } from '../engine/form';
 import { BodyMap } from '../components/BodyMap';
 import { Chips, ExImage, Sheet } from '../components/ui';
 import { EXERCISES, EX_BY_ID } from '../content/exercises';
@@ -65,8 +67,10 @@ export function ExerciseView() {
   const ex = exerciseOpen ? EX_BY_ID[exerciseOpen] : null;
   const hist = useMemo(() => (ex ? historyFor(sessions, ex.id) : []), [ex, sessions]);
   const dates = useMemo(() => (ex ? [...sessions].sort((a, b) => b.start - a.start).filter((s) => s.exercises.some((e) => e.exerciseId === ex.id && e.sets.some((x) => x.done))).map((s) => s.start) : []), [ex, sessions]);
+  const [cam, setCam] = useState(false);
   if (!ex || !profile) return null;
   const fav = profile.favorites.includes(ex.id);
+  const formSpec = specFor(ex.id);
   const toggleFav = () => saveProfile({ ...profile, favorites: fav ? profile.favorites.filter((x) => x !== ex.id) : [...profile.favorites, ex.id] });
   const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.en} proper form`)}`;
   const plainReps = ex.track === 'reps' && !isLoadable(ex);
@@ -82,6 +86,13 @@ export function ExerciseView() {
           <button className={`chip ${fav ? 'chip-on' : ''}`} onClick={toggleFav} aria-pressed={fav}><Star size={16} className="inline -mt-0.5" /> {fav ? 'במועדפים' : 'הוסף למועדפים'}</button>
           {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
         </div>
+        {formSpec && (
+          <button className="w-full rounded-2xl p-3 flex items-center gap-3 text-right" style={{ background: 'rgba(255,107,74,.14)', border: '1.5px solid rgba(255,107,74,.5)' }} onClick={() => setCam(true)}>
+            <span className="text-2xl" aria-hidden>📷</span>
+            <span className="flex-1"><span className="block font-extrabold">תרגל עם מאמן מצלמה</span><span className="block text-sm muted">מסמן בירוק ובאדום מה נכון ומה לתקן, ואומר לך בקול</span></span>
+          </button>
+        )}
+        {cam && formSpec && <CameraCoach spec={formSpec} exName={ex.he} onClose={() => setCam(false)} />}
         <ExerciseNote key={ex.id} exerciseId={ex.id} />
         {(() => {
           const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);

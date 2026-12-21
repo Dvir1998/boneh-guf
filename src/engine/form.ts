@@ -1,0 +1,416 @@
+// The camera coach: turns pose landmarks (MediaPipe, 33 points) into reps, green/red body segments and spoken cues.
+// Angles come from the 3D world landmarks (metres, hip-centred), so they hold up when the camera is not perfectly
+// square to the body; visibility and drawing use the image landmarks. Everything here is pure and testable.
+
+export interface P { x: number; y: number; z: number; visibility?: number }
+export interface PoseFrame { img: P[]; world: P[]; t: number; /** video width ÷ height */ aspect: number }
+
+// MediaPipe pose landmark indices
+export const L = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 } as const;
+type Side = 'L' | 'R';
+const J = (s: Side) => (s === 'L'
+  ? { sh: L.lSh, el: L.lEl, wr: L.lWr, hip: L.lHip, kn: L.lKn, an: L.lAn }
+  : { sh: L.rSh, el: L.rEl, wr: L.rWr, hip: L.rHip, kn: L.rKn, an: L.rAn });
+
+/* ---------- geometry ---------- */
+const sub = (a: P, b: P) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => a.x * b.x + a.y * b.y + a.z * b.z;
+const len = (a: { x: number; y: number; z: number }) => Math.hypot(a.x, a.y, a.z) || 1e-9;
+/** Angle at b, in degrees, between b→a and b→c. */
+export function angle(a: P, b: P, c: P): number {
+  const u = sub(a, b), v = sub(c, b);
+  return (Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (len(u) * len(v))))) * 180) / Math.PI;
+}
+const mid = (a: P, b: P): P => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
+/** Angle of the vector from→to away from straight up (world y points down). 0 = vertical. */
+export function fromVertical(from: P, to: P): number {
+  const v = sub(to, from);
+  return (Math.acos(Math.max(-1, Math.min(1, -v.y / len(v)))) * 180) / Math.PI;
+}
+const vis = (p?: P) => (p?.visibility ?? 1);
+
+/* ---------- exercise specs ---------- */
+export type View = 'side' | 'front' | 'any';
+interface Ctx { w: P[]; img: P[]; aspect: number; s: Side; view: 'side' | 'front'; /** trunk tilt change from the person's own standing posture (degrees) */ dTrunk: number }
+interface Check {
+  id: string;
+  cue: string;
+  /** Segments (landmark pairs) painted red while this is wrong. */
+  segs: (s: Side) => [number, number][];
+  /** True while the form is wrong (checked every frame, debounced). */
+  live?: (c: Ctx) => boolean;
+}
+interface EndCheck { cue: string; bad: (r: RepStats) => boolean }
+export interface RepStats { min: number; max: number; ms: number; trunkMin: number; trunkMax: number; /** the spec's own extra measure */ mMin: number; mMax: number }
+export interface FormSpec {
+  id: string; he: string; view: View; setup: string;
+  /** 'each' = arms counted separately (alternating curls); 'best' = the clearer side; 'both' = sides averaged. */
+  sides: 'each' | 'best' | 'both';
+  need: (s: Side) => number[];
+  primary: (c: Ctx) => number;
+  /** An extra measure tracked over each rep (e.g. how high the wrist got). */
+  metric?: (c: Ctx) => number;
+  /** Rest and work zones of the primary angle: a rep is rest → work → rest. */
+  rest: number; work: number; restIsHigh: boolean;
+  checks: Check[];
+  end: EndCheck[];
+  /** Segments drawn for this exercise. */
+  draw: (s: Side) => [number, number][];
+}
+
+const arm = (s: Side): [number, number][] => { const j = J(s); return [[j.sh, j.el], [j.el, j.wr]]; };
+const torso = (s: Side): [number, number][] => { const j = J(s); return [[j.sh, j.hip]]; };
+const leg = (s: Side): [number, number][] => { const j = J(s); return [[j.hip, j.kn], [j.kn, j.an]]; };
+const trunk = (c: Ctx) => fromVertical(mid(c.w[L.lHip], c.w[L.rHip]), mid(c.w[L.lSh], c.w[L.rSh]));
+/** Elbow angle. The 3D estimate is unsure when the forearm points at the camera (a curl seen from the front), but
+ *  the picture is not: the wrist rising past the elbow is plain to see. Take the more bent of the two, as long as
+ *  the forearm is long enough in the picture to trust its direction. */
+const elbowAng = (c: Ctx) => {
+  const j = J(c.s);
+  const a3 = angle(c.w[j.sh], c.w[j.el], c.w[j.wr]);
+  const px = (p: P) => ({ x: p.x * c.aspect, y: p.y, z: 0 });
+  const sh = px(c.img[j.sh]), el = px(c.img[j.el]), wr = px(c.img[j.wr]);
+  const upper = Math.hypot(sh.x - el.x, sh.y - el.y), fore = Math.hypot(wr.x - el.x, wr.y - el.y);
+  if (fore < upper * 0.35) return a3;
+  return Math.min(a3, angle(sh, el, wr));
+};
+const abduction = (c: Ctx) => { const j = J(c.s); return angle(c.w[j.hip], c.w[j.sh], c.w[j.el]); };
+const kneeAng = (c: Ctx) => { const j = J(c.s); return angle(c.w[j.hip], c.w[j.kn], c.w[j.an]); };
+const hipAng = (c: Ctx) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.kn]); };
+const upperArmFromVertical = (c: Ctx) => { const j = J(c.s); return fromVertical(c.w[j.sh], c.w[j.el]); };
+
+const CURL: FormSpec = {
+  id: 'curl', he: 'כפיפת מרפקים', view: 'any', sides: 'each',
+  setup: 'עמוד מול המצלמה או בצד, 2–3 מטר ממנה, שיראו אותך מהראש עד הברכיים.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: elbowAng, rest: 140, work: 70, restIsHigh: true,
+  // wrist below the shoulder, in upper-arm lengths (picture): ~1.9 arm down, ~0.3 at a full curl — readable from any side
+  metric: (c) => { const j = J(c.s), sh = c.img[j.sh], el = c.img[j.el], wr = c.img[j.wr]; return (wr.y - sh.y) / (Math.hypot((el.x - sh.x) * c.aspect, el.y - sh.y) || 1e-6); },
+  checks: [
+    { id: 'elbowFwd', cue: 'המרפק בורח קדימה — הצמד אותו לגוף', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 42 },
+    { id: 'swing', cue: 'בלי להתנדנד עם הגב — רק המרפק זז', segs: torso, live: (c) => c.dTrunk > 15 },
+  ],
+  end: [
+    { cue: 'עלה עד הסוף — כווץ את היד למעלה', bad: (r) => r.mMin > 0.5 },
+    { cue: 'ישר את היד כמעט עד הסוף למטה', bad: (r) => r.max < 145 },
+    { cue: 'לאט יותר, במיוחד בירידה', bad: (r) => r.ms < 1100 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+
+const SQUAT: FormSpec = {
+  id: 'squat', he: 'סקוואט', view: 'any', sides: 'both',
+  setup: 'הצב את הטלפון בצד, בגובה המותניים, 2–3 מטר ממך — שיראו את כל הגוף כולל כפות הרגליים.',
+  need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
+  primary: kneeAng, rest: 155, work: 118, restIsHigh: true,
+  checks: [
+    { id: 'chest', cue: 'חזה למעלה, גב ישר', segs: torso, live: (c) => trunk(c) > 55 },
+    {
+      id: 'valgus', cue: 'דחוף את הברכיים החוצה, בכיוון האצבעות', segs: (s) => [[J(s).hip, J(s).kn], [J(s).kn, J(s).an]],
+      live: (c) => {
+        if (c.view !== 'front') return false;
+        const kn = Math.abs(c.img[L.lKn].x - c.img[L.rKn].x), an = Math.abs(c.img[L.lAn].x - c.img[L.rAn].x);
+        return kneeAng(c) < 140 && an > 0.05 && kn < an * 0.75;
+      },
+    },
+  ],
+  end: [
+    { cue: 'רד עמוק יותר — עד שהירך מקבילה לרצפה', bad: (r) => r.min > 100 },
+    { cue: 'קום עד הסוף, ישר את הברכיים', bad: (r) => r.max < 150 },
+    { cue: 'לאט יותר בירידה — שליטה', bad: (r) => r.ms < 1300 },
+  ],
+  draw: (s) => [...leg(s), ...torso(s)],
+};
+
+const PUSHUP: FormSpec = {
+  id: 'pushup', he: 'שכיבות סמיכה', view: 'side', sides: 'best',
+  setup: 'הנח את הטלפון על הרצפה בצד שלך, 1.5–2 מטר ממך, שיראו אותך מהראש עד הקרסוליים.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip, j.an]; },
+  primary: elbowAng, rest: 150, work: 110, restIsHigh: true,
+  checks: [
+    {
+      id: 'sag', cue: 'הדק בטן — האגן נופל', segs: (s) => [[J(s).sh, J(s).hip], [J(s).hip, J(s).an]],
+      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 155 && hipBelowLine(c); },
+    },
+    {
+      id: 'pike', cue: 'האגן גבוה מדי — יישר את הגוף לקו אחד', segs: (s) => [[J(s).sh, J(s).hip], [J(s).hip, J(s).an]],
+      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 155 && !hipBelowLine(c); },
+    },
+  ],
+  end: [
+    { cue: 'רד נמוך יותר — חזה קרוב לרצפה', bad: (r) => r.min > 95 },
+    { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 150 },
+  ],
+  draw: (s) => [...arm(s), [J(s).sh, J(s).hip], [J(s).hip, J(s).an]],
+};
+/** Is the hip below the straight line from shoulder to ankle (in the picture)? */
+function hipBelowLine(c: Ctx): boolean {
+  const j = J(c.s), sh = c.img[j.sh], hip = c.img[j.hip], an = c.img[j.an];
+  const t = (hip.x - sh.x) / ((an.x - sh.x) || 1e-6);
+  return hip.y > sh.y + t * (an.y - sh.y);
+}
+
+const LATERAL: FormSpec = {
+  id: 'lateral', he: 'הרחקה לצדדים', view: 'front', sides: 'each',
+  setup: 'עמוד מול המצלמה, 2–3 מטר ממנה, שיראו אותך מהראש עד הברכיים.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: abduction, rest: 30, work: 70, restIsHigh: false,
+  checks: [
+    { id: 'tooHigh', cue: 'עד גובה הכתפיים, לא מעל', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 108 },
+    { id: 'swing', cue: 'בלי תנופה מהגב — הידיים עושות את העבודה', segs: torso, live: (c) => c.dTrunk > 14 },
+  ],
+  end: [
+    { cue: 'הרם עד גובה הכתפיים', bad: (r) => r.max < 78 },
+    { cue: 'לאט יותר — שתי שניות בירידה', bad: (r) => r.ms < 1100 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+
+const PRESS: FormSpec = {
+  id: 'press', he: 'לחיצת כתפיים', view: 'front', sides: 'each',
+  setup: 'עמוד או שב מול המצלמה, 2–3 מטר ממנה, שיראו אותך מהראש עד המותניים וגם את הידיים למעלה.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: elbowAng, rest: 105, work: 150, restIsHigh: false,
+  checks: [
+    { id: 'arch', cue: 'בלי להתקמר אחורה — בטן אסופה', segs: torso, live: (c) => c.dTrunk > 15 },
+  ],
+  end: [
+    { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 160 },
+    { cue: 'רד עד גובה הכתפיים', bad: (r) => r.min > 95 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+
+const ROW: FormSpec = {
+  id: 'row', he: 'חתירה', view: 'side', sides: 'best',
+  setup: 'הצב את הטלפון בצד, בגובה המותניים, 2–3 מטר ממך — שיראו את הגוף והיד שמושכת.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: elbowAng, rest: 140, work: 105, restIsHigh: true,
+  checks: [
+    { id: 'upright', cue: 'התכופף קדימה יותר — גב כמעט מקביל לרצפה', segs: torso, live: (c) => trunk(c) < 30 },
+  ],
+  end: [
+    { cue: 'משוך את המרפק גבוה יותר, צמוד לגוף', bad: (r) => r.min > 88 },
+    { cue: 'בלי להרים את הגוף — רק היד מושכת', bad: (r) => r.trunkMax - r.trunkMin > 16 },
+    { cue: 'שחרר את היד עד הסוף למטה', bad: (r) => r.max < 150 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+
+const OVERHEAD_EXT: FormSpec = {
+  id: 'overheadExt', he: 'פשיטת מרפקים מעל הראש', view: 'any', sides: 'best',
+  setup: 'עמוד בצד למצלמה, 2–3 מטר ממנה, שיראו אותך מהראש עד המותניים וגם את המשקולת למעלה.',
+  need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
+  primary: elbowAng, rest: 145, work: 85, restIsHigh: true,
+  checks: [
+    { id: 'elbowsMove', cue: 'המרפקים זזים — כוון אותם לתקרה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => upperArmFromVertical(c) > 38 },
+  ],
+  end: [
+    { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 155 },
+    { cue: 'רד עמוק יותר מאחורי הראש', bad: (r) => r.min > 78 },
+  ],
+  draw: (s) => [...arm(s), ...torso(s)],
+};
+
+const RDL: FormSpec = {
+  id: 'rdl', he: 'דדליפט רומני', view: 'side', sides: 'best',
+  setup: 'הצב את הטלפון בצד, בגובה המותניים, 2–3 מטר ממך — שיראו את כל הגוף.',
+  need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
+  primary: hipAng, rest: 160, work: 125, restIsHigh: true,
+  checks: [
+    { id: 'squatting', cue: 'ברכיים כמעט ישרות — זה לא סקוואט, הישבן הולך אחורה', segs: leg, live: (c) => kneeAng(c) < 132 },
+  ],
+  end: [
+    { cue: 'רד נמוך יותר — ישבן אחורה עד שמרגישים מתיחה', bad: (r) => r.min > 112 },
+    { cue: 'סיים כל חזרה בעמידה מלאה, ישבן מכווץ', bad: (r) => r.max < 165 },
+  ],
+  draw: (s) => [...leg(s), ...torso(s)],
+};
+
+export const SPECS: Record<string, FormSpec> = { curl: CURL, squat: SQUAT, pushup: PUSHUP, lateral: LATERAL, press: PRESS, row: ROW, overheadExt: OVERHEAD_EXT, rdl: RDL };
+
+/** Which camera-coach spec fits an exercise of the app. */
+const BY_EXERCISE: Record<string, string> = {
+  dbCurl: 'curl', hammerCurl: 'curl', bbCurl: 'curl', cableCurl: 'curl',
+  gobletSquat: 'squat', squat: 'squat', kbGoblet: 'squat', smithSquat: 'squat',
+  pushup: 'pushup', diamondPushup: 'pushup', pushupDecline: 'pushup',
+  lateralRaise: 'lateral', bandLateral: 'lateral',
+  dbOhp: 'press', bbOhp: 'press', bandShoulderPress: 'press',
+  dbRow: 'row', dbBentRow: 'row', bbRow: 'row', kbRow: 'row',
+  dbOverheadExt: 'overheadExt', bandOverheadTri: 'overheadExt', kbOverheadTri: 'overheadExt', cableOverheadExt: 'overheadExt',
+  dbRdl: 'rdl', bbRdl: 'rdl',
+};
+export const specFor = (exerciseId: string): FormSpec | undefined => SPECS[BY_EXERCISE[exerciseId]];
+
+/* ---------- the coach ---------- */
+export type SegState = 'good' | 'bad' | 'idle';
+export interface CoachOut {
+  status: 'noPerson' | 'partial' | 'wrongView' | 'tracking';
+  reps: number; repsL: number; repsR: number;
+  segs: { a: number; b: number; state: SegState }[];
+  /** A new thing to say (already throttled). */
+  cue?: { text: string; kind: 'fix' | 'good' | 'rep' | 'setup' };
+  /** What is wrong right now, for the screen. */
+  now?: string;
+  good: number; total: number;
+  /** The primary angle per side, for tuning. */
+  angles?: Partial<Record<'L' | 'R', number>>;
+}
+
+interface SideState { phase: 'rest' | 'work'; stats: RepStats | null; started: number; reps: number; ema?: number; /** furthest point of the rest position before this rep */ peak?: number }
+
+export class FormCoach {
+  private side: Record<Side, SideState> = { L: { phase: 'rest', stats: null, started: 0, reps: 0 }, R: { phase: 'rest', stats: null, started: 0, reps: 0 } };
+  private bad = new Map<string, number>();
+  private active = new Set<string>();
+  private lastSaid = new Map<string, number>();
+  private lastCueAt = -1e9;
+  private reps = 0;
+  private good = 0;
+  private total = 0;
+  private viewBad = 0;
+  private missing = 0;
+  private repFaults = new Set<string>();
+  private trunkBase?: number;
+
+  constructor(readonly spec: FormSpec) {}
+
+  /** Say something — at most every 2.5 s, the same words at most every 7 s; fixes beat counting. */
+  private say(text: string, kind: NonNullable<CoachOut['cue']>['kind'], t: number): CoachOut['cue'] {
+    const gap = kind === 'rep' || kind === 'good' ? 900 : 2500;
+    if (t - this.lastCueAt < gap) return undefined;
+    if (kind !== 'rep' && t - (this.lastSaid.get(text) ?? -1e9) < 7000) return undefined;
+    this.lastCueAt = t; this.lastSaid.set(text, t);
+    return { text, kind };
+  }
+
+  update(f: PoseFrame): CoachOut {
+    const sp = this.spec, t = f.t;
+    const base = { reps: this.reps, repsL: this.side.L.reps, repsR: this.side.R.reps, good: this.good, total: this.total };
+    if (!f.img?.length || !f.world?.length) {
+      this.missing++;
+      return { ...base, status: 'noPerson', segs: [], cue: this.missing > 20 ? this.say('לא רואה אותך — היכנס לפריים', 'setup', t) : undefined };
+    }
+    const seen = (s: Side) => sp.need(s).every((i) => vis(f.img[i]) >= 0.5);
+    let sides: Side[] = (['L', 'R'] as Side[]).filter(seen);
+    if (!sides.length) {
+      this.missing++;
+      return { ...base, status: 'partial', segs: [], cue: this.missing > 15 ? this.say(sp.view === 'side' || sp.id === 'squat' || sp.id === 'rdl' ? 'התרחק קצת — צריך לראות את כל הגוף' : 'התרחק קצת — צריך לראות את הידיים והמותניים', 'setup', t) : undefined };
+    }
+    this.missing = 0;
+    if (sp.sides === 'best' && sides.length === 2) {
+      const score = (s: Side) => sp.need(s).reduce((a, i) => a + vis(f.img[i]), 0);
+      sides = [score('L') >= score('R') ? 'L' : 'R'];
+    }
+
+    // which way the person faces: shoulder width against torso height, in the picture
+    const sw = Math.abs(f.img[L.lSh].x - f.img[L.rSh].x) * f.aspect;
+    const shM = mid(f.img[L.lSh], f.img[L.rSh]), hipM = mid(f.img[L.lHip], f.img[L.rHip]);
+    const th = Math.hypot((shM.x - hipM.x) * f.aspect, shM.y - hipM.y) || 1e-6;
+    const ratio = sw / th;
+    const view: 'side' | 'front' = ratio > 0.42 ? 'front' : 'side';
+    // a three-quarter angle is fine; only a clearly wrong one stops the count
+    const clearlyWrong = (sp.view === 'side' && ratio > 0.8) || (sp.view === 'front' && ratio < 0.22);
+    if (clearlyWrong) {
+      this.viewBad++;
+      if (this.viewBad > 30) {
+        return { ...base, status: 'wrongView', segs: [], now: sp.view === 'side' ? 'עמוד עם הצד למצלמה' : 'עמוד מול המצלמה', cue: this.say(sp.view === 'side' ? 'סובב את הגוף — הצד שלך למצלמה' : 'עמוד מול המצלמה', 'setup', t) };
+      }
+    } else this.viewBad = 0;
+
+    // the person's own posture: learned while resting between reps, so camera tilt and body build don't count as faults
+    const trNow = trunk({ w: f.world, img: f.img, aspect: f.aspect, s: sides[0], view, dTrunk: 0 });
+    if (sides.every((s) => this.side[s].phase === 'rest' && !this.side[s].stats)) this.trunkBase = this.trunkBase === undefined ? trNow : this.trunkBase * 0.85 + trNow * 0.15;
+    const dTrunk = Math.abs(trNow - (this.trunkBase ?? trNow));
+    const ctxOf = (s: Side): Ctx => ({ w: f.world, img: f.img, aspect: f.aspect, s, view, dTrunk });
+    let cue: CoachOut['cue'];
+
+    // live checks, debounced: wrong for 6 frames → red; right for 4 frames → back to green
+    const nowBad = new Set<string>();
+    for (const s of sides) for (const ch of sp.checks) {
+      const key = `${ch.id}:${s}`;
+      const wrong = !!ch.live?.(ctxOf(s));
+      const n = Math.max(-4, Math.min(12, (this.bad.get(key) ?? 0) + (wrong ? 1 : -1)));
+      this.bad.set(key, n);
+      if (n >= 6) this.active.add(key); else if (n <= 0) this.active.delete(key);
+      if (this.active.has(key)) nowBad.add(key);
+    }
+    // only while moving: a fault seen inside a rep counts against that rep
+    nowBad.forEach((k) => { if (this.side[k.split(':')[1] as Side].stats) this.repFaults.add(k); });
+    const firstFault = sp.checks.find((ch) => sides.some((s) => nowBad.has(`${ch.id}:${s}`)));
+    if (firstFault) cue = this.say(firstFault.cue, 'fix', t);
+
+    // reps per side
+    const prims: Partial<Record<Side, number>> = {};
+    for (const s of sides) {
+      const st = this.side[s];
+      const raw = sp.primary(ctxOf(s));
+      st.ema = st.ema === undefined ? raw : st.ema * 0.45 + raw * 0.55;
+      prims[s] = st.ema;
+    }
+    const step = (s: Side, a: number, tr: number, m: number) => {
+      const st = this.side[s];
+      const inWork = sp.restIsHigh ? a < sp.work : a > sp.work;
+      const inRest = sp.restIsHigh ? a > sp.rest : a < sp.rest;
+      if (st.phase === 'rest') {
+        if (inRest) {
+          st.peak = st.peak === undefined ? a : sp.restIsHigh ? Math.max(st.peak, a) : Math.min(st.peak, a);
+          st.stats = null; st.started = 0;
+        } else if (!st.stats) {
+          const p = st.peak ?? a;
+          st.started = t; st.stats = { min: Math.min(a, p), max: Math.max(a, p), ms: 0, trunkMin: tr, trunkMax: tr, mMin: m, mMax: m };
+        }
+        if (inWork) st.phase = 'work';
+      }
+      if (st.stats) {
+        st.stats.min = Math.min(st.stats.min, a); st.stats.max = Math.max(st.stats.max, a);
+        st.stats.trunkMin = Math.min(st.stats.trunkMin, tr); st.stats.trunkMax = Math.max(st.stats.trunkMax, tr);
+        st.stats.mMin = Math.min(st.stats.mMin, m); st.stats.mMax = Math.max(st.stats.mMax, m);
+      }
+      if (st.phase === 'work' && inRest && st.stats) {
+        const r = { ...st.stats, ms: t - st.started };
+        st.phase = 'rest'; st.started = 0; st.reps++; st.stats = null; st.peak = a;
+        return r;
+      }
+      return null;
+    };
+    const tr = trunk(ctxOf(sides[0]));
+    const done: { r: RepStats; s: Side[] }[] = [];
+    if (sp.sides === 'both' && sides.length === 2) {
+      const a = ((prims.L ?? 0) + (prims.R ?? 0)) / 2;
+      this.side.R.stats = this.side.L.stats; // one movement: faults of either leg count
+      const r = step('L', a, tr, sp.metric ? (sp.metric(ctxOf('L')) + sp.metric(ctxOf('R'))) / 2 : 0); if (r) done.push({ r, s: ['L', 'R'] });
+      this.side.R.reps = this.side.L.reps;
+    } else {
+      for (const s of sides) { const r = step(s, prims[s]!, tr, sp.metric ? sp.metric(ctxOf(s)) : 0); if (r) done.push({ r, s: [s] }); }
+    }
+    // reps = the arm that did more: both arms together → one count, alternating arms → reps per arm
+    const before = this.reps;
+    let allClean = true;
+    this.reps = Math.max(this.side.L.reps, this.side.R.reps);
+    for (const { r, s: who } of done) {
+      this.total++;
+      const endBad = sp.end.find((e) => e.bad(r));
+      const mine = [...this.repFaults].filter((k) => who.includes(k.split(':')[1] as Side));
+      const clean = !endBad && mine.length === 0;
+      if (clean) this.good++;
+      mine.forEach((k) => this.repFaults.delete(k));
+      if (endBad) cue = this.say(endBad.cue, 'fix', t) ?? cue;
+      if (!clean) allClean = false;
+    }
+    if (!cue && this.reps > before) cue = allClean && this.reps % 3 === 0 ? this.say(`${this.reps} — מצוין, בדיוק ככה`, 'good', t) : this.say(String(this.reps), 'rep', t);
+
+    // paint: every drawn segment green while tracked, red when a live check flags it
+    const segs: CoachOut['segs'] = [];
+    for (const s of sides) {
+      const red = new Set<string>();
+      for (const ch of sp.checks) if (nowBad.has(`${ch.id}:${s}`)) ch.segs(s).forEach(([a, b]) => red.add(`${a}-${b}`));
+      for (const [a, b] of sp.draw(s)) segs.push({ a, b, state: red.has(`${a}-${b}`) ? 'bad' : 'good' });
+      for (const k of red) { const [a, b] = k.split('-').map(Number); if (!segs.some((x) => x.a === a && x.b === b)) segs.push({ a, b, state: 'bad' }); }
+    }
+    return {
+      status: 'tracking', reps: this.reps, repsL: this.side.L.reps, repsR: this.side.R.reps, segs, cue,
+      now: firstFault?.cue, good: this.good, total: this.total, angles: prims,
+    };
+  }
+}

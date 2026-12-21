@@ -61,6 +61,16 @@ async function run(engine, device, tag) {
     await btn('חזרה למסך הבית').click(); await page.waitForTimeout(400);
     if (!(await page.getByRole('button', { name: /^התהליך שלי: יום 1/ }).count())) throw new Error('no plan card on home');
   });
+  await step('camera coach: offered on a curl, intro opens and closes', async () => {
+    await nav('תרגילים'); await page.waitForTimeout(300);
+    await page.getByLabel('חיפוש תרגיל').fill('כפיפת מרפקים במשקולות'); await page.waitForTimeout(300);
+    await page.locator('button.card', { hasText: 'כפיפת מרפקים במשקולות' }).first().click(); await page.waitForTimeout(400);
+    await btn(/תרגל עם מאמן מצלמה/).click(); await page.waitForTimeout(300);
+    if (!(await page.getByText('איך להעמיד את הטלפון:').isVisible())) throw new Error('no camera intro');
+    await btn('לא עכשיו').click(); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await nav('היום'); await page.waitForTimeout(300);
+  });
   await step('own program: paste, review, it appears in the workout tab', async () => {
     await nav('אימון'); await page.waitForTimeout(400);
     await page.getByRole('button', { name: /יש לך תוכנית ממאמן/ }).click(); await page.waitForTimeout(300);
