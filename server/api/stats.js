@@ -12,7 +12,7 @@ const COLS = [['new', 'נכנסו לראשונה'], ['install', 'התקינו'],
 export const USAGE = [
   ['חוזרים', [['ret-d1', 'חזרו למחרת'], ['ret-w1', 'חזרו אחרי שבוע'], ['ret-m1', 'חזרו אחרי חודש']]],
   ['מסכים (פתיחות ביום)', [['scr-workout', 'אימון'], ['scr-nutrition', 'תזונה'], ['scr-library', 'תרגילים'], ['scr-progress', 'התקדמות'], ['scr-settings', 'הגדרות']]],
-  ['פיצ\'רים', [['workout-finish', 'אימונים שהסתיימו'], ['quick-workout', 'אימון מהיר'], ['ai-photo', 'צילום ארוחה'], ['backup-on', 'הפעילו גיבוי'], ['explainer-open', 'פתחו סרטון הסבר'], ['explainer-done', 'צפו עד הסוף']]],
+  ['פיצ\'רים', [['workout-finish', 'אימונים שהסתיימו'], ['quick-workout', 'אימון מהיר'], ['ai-photo', 'צילום ארוחה'], ['ai-photo-fix', 'תיקון צילום במילים'], ['backup-on', 'הפעילו גיבוי'], ['explainer-open', 'פתחו סרטון הסבר'], ['explainer-done', 'צפו עד הסוף']]],
   ['סריקות ברקוד', [['scan-shared', 'זוהה מהמאגר שלנו'], ['scan-catalog', 'זוהה מקבצי הרשתות + AI'], ['search-catalog', 'נבחר מהסופר בחיפוש'], ['scan-off', 'זוהה מ־Open Food Facts'], ['scan-ai', 'שם בלבד, הושלם ב־AI'], ['scan-unknown', 'לא זוהה'], ['scan-taught', 'לימדו מוצר חדש']]],
   ['מכשירים (פתיחות ביום)', [['os-ios', 'אייפון'], ['os-android', 'אנדרואיד'], ['os-other', 'מחשב / אחר']]],
   ['מתי מתאמנים', [['hr-morning', 'בוקר 5–11'], ['hr-noon', 'צהריים 11–16'], ['hr-evening', 'ערב 16–21'], ['hr-night', 'לילה']]],

@@ -6,11 +6,12 @@
 export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
-export type EventName = 'backup-on' | 'ai-photo' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog';
+export type EventName = 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'backup-on': 'הפעיל גיבוי לענן',
   'ai-photo': 'צילם ארוחה',
+  'ai-photo-fix': 'תיקן צילום ארוחה במילים',
   'onboarding-done': 'סיים הרשמה',
   'workout-start': 'התחיל אימון',
   'quick-workout': 'התחיל אימון מהיר',

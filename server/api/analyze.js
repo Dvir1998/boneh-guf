@@ -29,7 +29,9 @@ Return JSON only, in the given schema. All user-facing text in natural, short He
 3. Estimate grams from visual cues: a dinner plate is ~26 cm, a fork ~19 cm, a pita ~60–80 g. Use standard nutrition values for the cooked food as shown. Include typical cooking oil in the item when it is clearly fried or glossy.
 4. Ask up to 3 multiple-choice questions, only the ones that change the calorie total the most (hidden oil, portion size, sauce/dressing, type of milk/bread, sugar in drink). Skip a question if the photo already answers it. Each question has 2–4 options. Each option says how to adjust: "scale" multiplies the grams of item indexes (0-based), and/or extra_* adds a hidden component (e.g. 1 tbsp oil = 120 kcal, 14 g fat). Use factor 1 and extras 0 for "no change". The first option should be your best guess.
 5. note_he: one short practical sentence (e.g. a protein tip), or empty.
-Be honest: if portion is hard to judge, say confidence "low".`;
+6. For each item give up to 2 "alternatives": other foods it could plausibly be, judging only by the photo (e.g. אורז לבן → פתיתים, קינואה; חזה עוף → הודו, טופו), each with nutrition for the SAME grams. Empty when the item is unmistakable.
+Be honest: if portion is hard to judge, say confidence "low".
+If a "User note" is given, it is what the person says is really on the plate: follow it over what you see (names, amounts, cooking), and adjust the items to match.`;
 
 const NUM = { type: 'NUMBER' };
 const SCHEMA = {
@@ -40,6 +42,7 @@ const SCHEMA = {
     items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       name_he: { type: 'STRING' }, grams: NUM, kcal: NUM, protein: NUM, carbs: NUM, fat: NUM,
       confidence: { type: 'STRING', enum: ['low', 'medium', 'high'] },
+      alternatives: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name_he: { type: 'STRING' }, kcal: NUM, protein: NUM, carbs: NUM, fat: NUM }, required: ['name_he', 'kcal', 'protein', 'carbs', 'fat'] } },
     }, required: ['name_he', 'grams', 'kcal', 'protein', 'carbs', 'fat', 'confidence'] } },
     questions: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       question_he: { type: 'STRING' },
@@ -112,6 +115,8 @@ export function clean(r) {
   const items = (Array.isArray(r?.items) ? r.items : []).slice(0, 10).map((x) => ({
     name: str(x.name_he, 40) || 'רכיב', grams: num(x.grams, 2000), kcal: num(x.kcal, 4000), p: num(x.protein, 300), c: num(x.carbs, 500), f: num(x.fat, 300),
     confidence: ['low', 'medium', 'high'].includes(x.confidence) ? x.confidence : 'medium',
+    alts: (Array.isArray(x.alternatives) ? x.alternatives : []).slice(0, 6).map((a) => ({ name: str(a?.name_he, 40), kcal: num(a?.kcal, 4000), p: num(a?.protein, 300), c: num(a?.carbs, 500), f: num(a?.fat, 300) }))
+      .filter((a) => a.name && a.name !== str(x.name_he, 40) && a.kcal > 0).slice(0, 2),
   })).filter((x) => x.grams > 0 || x.kcal > 0);
   const questions = (Array.isArray(r?.questions) ? r.questions : []).slice(0, 3).map((q) => ({
     q: str(q.question_he, 90),

@@ -6,6 +6,7 @@ import { portion, type Macros } from '../engine/nutrition';
 import { MEALS, r0, r1, useAllFoods } from '../lib/nutri';
 import { atOn, clockOf } from '../engine/timing';
 import { NumField, Sheet } from './ui';
+import { FoodPicker } from './FoodPicker';
 
 /** Macros for a logged entry at a new amount: from the food itself when we still have it, otherwise scaled from what was logged. */
 export function rescale(entry: Pick<FoodEntry, 'grams' | 'macros'>, grams: number, food?: Pick<FoodItem, 'per100'> | null): Macros {
@@ -19,7 +20,11 @@ export function rescale(entry: Pick<FoodEntry, 'grams' | 'macros'>, grams: numbe
 /** Pencil sheet: change the amount, move to another meal, or delete a food that was already logged. */
 export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onClose: () => void }) {
   const foods = useAllFoods();
-  const food = useMemo(() => (entry?.foodId ? foods.find((f) => f.id === entry.foodId) ?? null : null), [foods, entry?.foodId]);
+  const found = useMemo(() => (entry?.foodId ? foods.find((f) => f.id === entry.foodId) ?? null : null), [foods, entry?.foodId]);
+  // "this is really something else": the entry becomes that food, its values from the food list
+  const [swapTo, setSwapTo] = useState<FoodItem | null>(null);
+  const [picking, setPicking] = useState(false);
+  const food = swapTo ?? found;
   const [meal, setMeal] = useState<MealId>('breakfast');
   const [grams, setGrams] = useState<number | undefined>(0);
   const [quick, setQuick] = useState<Macros>({ kcal: 0, p: 0, c: 0, f: 0 });
@@ -27,15 +32,15 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
   const [time, setTime] = useState('');
   useEffect(() => {
     if (!entry) return;
-    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name); setTime(clockOf(entry.at));
+    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name); setTime(clockOf(entry.at)); setSwapTo(null); setPicking(false);
   }, [entry]);
   if (!entry) return null;
-  const byWeight = entry.grams > 0;
+  const byWeight = entry.grams > 0 || !!swapTo;
   const unit = food && isLiquid(food) ? 'מ״ל' : 'גרם';
   const m = byWeight ? rescale(entry, grams ?? 0, food) : quick;
-  const changed = time !== clockOf(entry.at) || meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
+  const changed = !!swapTo || time !== clockOf(entry.at) || meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
   const save = async () => {
-    await db.food.update(entry.id, { meal, at: time && time !== clockOf(entry.at) ? atOn(entry.date, time) : entry.at, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m });
+    await db.food.update(entry.id, { meal, at: time && time !== clockOf(entry.at) ? atOn(entry.date, time) : entry.at, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m, ...(swapTo ? { foodId: swapTo.id } : {}) });
     onClose();
   };
   const remove = async () => { await db.food.delete(entry.id); onClose(); };
@@ -47,6 +52,22 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
           <span className="text-sm muted">שם</span>
           <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        {picking ? (
+          <div className="rounded-2xl well p-3 space-y-2">
+            <b>מה זה היה בעצם?</b>
+            <FoodPicker label="החלף במזון אחר" placeholder="חפש: קינואה, פתיתים, טונה…" onPick={(f) => {
+              setSwapTo(f); setPicking(false);
+              setName(entry.name.startsWith('📸') ? `📸 ${f.he}` : f.he);
+              if (!(entry.grams > 0)) setGrams(f.unit?.g ?? 100);
+            }} />
+            <button className="text-sm muted underline" onClick={() => setPicking(false)}>ביטול</button>
+          </div>
+        ) : (
+          <div className="text-sm">
+            <button className="underline text-right min-h-[40px]" onClick={() => setPicking(true)}>🔄 זה היה משהו אחר? החלף במזון מהרשימה</button>
+            {swapTo && <div className="text-emerald-300">✓ יוחלף ל{swapTo.he} כשתשמור</div>}
+          </div>
+        )}
         <div>
           <div className="text-sm muted mb-1.5">באיזו ארוחה?</div>
           <div className="flex gap-1.5 flex-wrap" role="group" aria-label="העבר לארוחה">

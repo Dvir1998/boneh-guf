@@ -5,11 +5,14 @@
 import type { Macros } from '../engine/nutrition';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getMeta, setMeta } from '../data/db';
+import { portion } from '../engine/nutrition';
+import { norm } from './foodSearch';
 
 export const FOOD_AI_URL = 'https://boneh-guf-server.vercel.app/api/analyze';
 export const DAILY_LIMIT = 20;
 
-export interface PlateItem { name: string; grams: number; kcal: number; p: number; c: number; f: number; confidence?: 'low' | 'medium' | 'high' }
+export interface PlateAlt { name: string; kcal: number; p: number; c: number; f: number }
+export interface PlateItem { name: string; grams: number; kcal: number; p: number; c: number; f: number; confidence?: 'low' | 'medium' | 'high'; alts?: PlateAlt[]; foodId?: string }
 export interface PlateOption { label: string; scale: { item: number; factor: number }[]; extra: { name: string; kcal: number; p: number; c: number; f: number } | null }
 export interface PlateQuestion { q: string; options: PlateOption[] }
 export interface PlateResult { notFood: boolean; dish: string; items: PlateItem[]; questions: PlateQuestion[]; note: string }
@@ -35,6 +38,47 @@ export function scaleItem(it: PlateItem, k: number): PlateItem {
 
 export function totals(items: PlateItem[]): Macros {
   return items.reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: r1(a.p + x.p), c: r1(a.c + x.c), f: r1(a.f + x.f) }), { kcal: 0, p: 0, c: 0, f: 0 });
+}
+
+/** Per-100 values of an item, so a fix learned at one portion fits the next one. Null when the item has no weight. */
+export function per100Of(it: Pick<PlateItem, 'grams' | 'kcal' | 'p' | 'c' | 'f'>): Macros | null {
+  if (!(it.grams > 0)) return null;
+  const k = 100 / it.grams;
+  return { kcal: Math.round(it.kcal * k), p: r1(it.p * k), c: r1(it.c * k), f: r1(it.f * k) };
+}
+
+/** Swap what an item IS, keeping how much of it there is: the user knows it was quinoa, the photo still shows the amount. */
+export function swapItem(it: PlateItem, name: string, per100: Macros, foodId?: string): PlateItem {
+  const m = portion(per100, it.grams);
+  return { ...it, name, kcal: m.kcal, p: m.p, c: m.c, f: m.f, foodId, alts: undefined, confidence: 'high' };
+}
+
+/** Swap to one of the AI's own alternatives: its values are already for the same grams. */
+export function swapToAlt(it: PlateItem, a: PlateAlt): PlateItem {
+  return { ...it, name: a.name, kcal: a.kcal, p: a.p, c: a.c, f: a.f, foodId: undefined, alts: undefined, confidence: 'high' };
+}
+
+/** Fixes the user made, keyed by what the AI called the food: next time the same mistake is offered its fix right away. */
+export interface PlateFix { name: string; per100: Macros; foodId?: string }
+const FIX_KEY = 'sn-plate-fix';
+function fixes(): Record<string, PlateFix> {
+  try { return JSON.parse(localStorage.getItem(FIX_KEY) || '{}') ?? {}; } catch { return {}; }
+}
+export function fixFor(aiName: string): PlateFix | null {
+  const f = fixes()[norm(aiName)];
+  return f && f.name && norm(f.name) !== norm(aiName) ? f : null;
+}
+export function rememberFix(aiName: string, fix: PlateFix) {
+  const all = fixes();
+  all[norm(aiName)] = fix;
+  const keys = Object.keys(all);
+  if (keys.length > 200) delete all[keys[0]]; // a bounded list: the oldest fix goes first
+  try { localStorage.setItem(FIX_KEY, JSON.stringify(all)); } catch { /* storage full or blocked: the fix just isn't remembered */ }
+}
+export function forgetFix(aiName: string) {
+  const all = fixes();
+  delete all[norm(aiName)];
+  try { localStorage.setItem(FIX_KEY, JSON.stringify(all)); } catch { /* ignore */ }
 }
 
 /** Shrink to ~1024px JPEG: ~150 KB instead of a 4 MB phone photo — faster, cheaper, and enough to see the food. */
@@ -105,7 +149,9 @@ function toLabel(j: any): LabelResult {
 
 export async function analyzePlate(b64: string, hint = ''): Promise<PlateResult> {
   const j = await callAI(b64, hint, 'plate');
-  return { notFood: !!j.notFood, dish: j.dish ?? '', items: j.items ?? [], questions: j.questions ?? [], note: j.note ?? '' };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const items: PlateItem[] = (j.items ?? []).map((it: any) => ({ ...it, alts: Array.isArray(it.alts) ? it.alts : [] }));
+  return { notFood: !!j.notFood, dish: j.dish ?? '', items, questions: j.questions ?? [], note: j.note ?? '' };
 }
 
 let ready: Promise<{ ready: boolean; paid: boolean }> | null = null;
