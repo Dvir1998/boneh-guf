@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) return res.status(r.status).json({ error: j?.error?.message?.slice(0, 300) || 'fail', status: j?.error?.status });
+  if (!r.ok) return res.status(r.status).json({ error: j?.error?.message?.slice(0, 1500) || 'fail', status: j?.error?.status });
   const part = j?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
   if (!part) return res.status(502).json({ error: 'no audio' });
   return res.status(200).json({ mime: part.inlineData.mimeType, data: part.inlineData.data });
