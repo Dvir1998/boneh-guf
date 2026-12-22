@@ -1,7 +1,7 @@
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cleanReps, FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P, type RepRec, type SetSummary } from '../engine/form';
-import { CoachSpeaker, cueParts, countWord, loadCamClips, prioOf } from '../lib/coachSpeech';
+import { CoachSpeaker, cueParts, countWord, loadCamClips, prioOf, repsWord } from '../lib/coachSpeech';
 import { LandmarkSmoother } from '../lib/oneEuro';
 
 /** Result handed back when the person finishes. */
@@ -213,8 +213,8 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
   function endSet() {
     const s = coach.current.summary();
     setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
-    const clean = s.clean === null ? '' : s.clean === s.reps ? 'כולן נקיות. מושלם' : `${countWord(s.clean)} נקיות`;
-    talk(['סט הושלם', `${countWord(s.reps)} חזרות`, clean].filter(Boolean), 'fix');
+    const clean = s.clean === null ? '' : s.clean === s.reps ? (s.reps === 1 ? 'נקייה. מושלם' : 'כולן נקיות. מושלם') : s.clean === 0 ? 'בוא נשפר את הטכניקה בסט הבא' : `${s.clean === 1 ? 'אחת' : s.clean === 2 ? 'שתיים' : countWord(s.clean)} נקיות`;
+    talk(['סט הושלם', repsWord(s.reps), clean].filter(Boolean), 'fix');
     navigator.vibrate?.([40, 60, 40]);
   }
 

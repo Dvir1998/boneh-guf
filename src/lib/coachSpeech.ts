@@ -11,6 +11,9 @@ const NUM = ['', 'אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש
 /** How a count is said: words, so the phone's voice doesn't read "3" oddly and the recorded clip can match. */
 export const countWord = (n: number) => NUM[n] ?? String(n);
 
+/** "חזרה אחת", "שתי חזרות", "חמש חזרות" — the number agrees with the word. */
+export const repsWord = (n: number) => (n === 1 ? 'חזרה אחת' : n === 2 ? 'שתי חזרות' : `${countWord(n)} חזרות`);
+
 /** Recorded lines: text → clip number, shared by all coaches (voice/<coach>/cam/<n>.mp3). Loaded once; empty until there are clips. */
 let manifest: Record<string, number> | null = null;
 let manifestLoading: Promise<void> | null = null;

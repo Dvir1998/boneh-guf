@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CoachSpeaker, cueParts, countWord, prioOf } from '../src/lib/coachSpeech';
+import { CoachSpeaker, cueParts, countWord, prioOf, repsWord } from '../src/lib/coachSpeech';
 import { OneEuro, LandmarkSmoother } from '../src/lib/oneEuro';
 
 // no speech engine in node: each part "takes" 300 ms, which is enough to test who speaks when
@@ -13,6 +13,7 @@ describe('the camera coach voice', () => {
     expect(cueParts({ text: 'טכניקה נקייה', kind: 'good', n: 6 })).toEqual(['שש', 'טכניקה נקייה']);
     expect(cueParts({ text: 'רד עמוק יותר', kind: 'fix' })).toEqual(['רד עמוק יותר']);
     expect(countWord(12)).toBe('שתים עשרה'); expect(countWord(31)).toBe('31');
+    expect(repsWord(1)).toBe('חזרה אחת'); expect(repsWord(2)).toBe('שתי חזרות'); expect(repsWord(8)).toBe('שמונה חזרות');
   });
   it('a fix cuts in over a count; a count never cuts a fix', () => {
     sp.say(['אחת'], prioOf('rep'));
