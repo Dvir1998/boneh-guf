@@ -11,6 +11,9 @@
     },
     "api/analyze.js": {
       "maxDuration": 90
+    },
+    "api/tts.js": {
+      "maxDuration": 90
     }
   }
 }
