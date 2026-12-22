@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { angle, FormCoach, L, MirrorCounter, SPECS, specFor, type P, type PoseFrame } from '../src/engine/form';
+import { cleanReps, praiseFor, progressOf, summarize } from '../src/engine/form';
 import { EXERCISES } from '../src/content/exercises';
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -71,7 +72,16 @@ describe('curls', () => {
     const { last, outs } = run(c, reps(3, 40, 165), (e) => front({ eL: e, eR: e }));
     expect(last.reps).toBe(3); expect(last.good).toBe(last.total); expect(last.total).toBeGreaterThanOrEqual(3);
     expect(outs.some((o) => o.segs.some((s) => s.state === 'bad'))).toBe(false);
-    expect(outs.filter((o) => o.cue).map((o) => o.cue!.text)).toContain('3 — מצוין, בדיוק ככה');
+    const good = outs.find((o) => o.cue?.kind === 'good')!.cue!;
+    expect(good).toMatchObject({ n: 3 }); // the number is said first, then the praise
+    expect(good.text).toBe(praiseFor(3));
+    // every counted rep reports itself once, with its depth and time
+    const recs = outs.filter((o) => o.rep).map((o) => o.rep!);
+    expect(recs.map((r) => r.n)).toEqual([1, 2, 3]);
+    expect(recs.every((r) => r.clean === true && r.depth >= 100 && r.sec > 0.5)).toBe(true);
+    // progress rises from rest toward the work zone and back
+    const pr = outs.map((o) => o.progress).filter((x): x is number => x !== undefined);
+    expect(Math.min(...pr)).toBeLessThan(0.15); expect(Math.max(...pr)).toBeGreaterThan(0.95);
   });
   it('elbow swinging forward turns the upper arm red and says so', () => {
     const c = new FormCoach(SPECS.curl);
@@ -85,6 +95,7 @@ describe('curls', () => {
     const { outs, last } = run(c, reps(3, 92, 165), (e) => front({ eL: e, eR: e }));
     expect(last.reps).toBe(0);
     expect(outs.some((o) => o.cue?.text.includes('חזרה חלקית'))).toBe(true);
+    expect(c.summary().partials).toBeGreaterThanOrEqual(2); // the end-of-set card can say how many weren't counted
   });
   it('a steady tilt (camera angle) is fine; swinging back during the rep is not', () => {
     const steady = run(new FormCoach(SPECS.curl), reps(2, 40, 165), (e) => front({ eL: e, eR: e, lean: 20 }));
@@ -220,5 +231,26 @@ describe('robustness', () => {
       const img = toImg(w).map((p, k) => (i % 7 < 3 && ([L.rWr, L.rEl] as number[]).includes(k) ? { ...p, visibility: 0.1 } : p));
       expect(() => c.update({ world: w, img, t: i * 33, aspect: 9 / 16 })).not.toThrow();
     }
+  });
+});
+
+describe('set data for the screen', () => {
+  it('progress: 0 at rest, 1 at the depth that counts, capped a little past it', () => {
+    const curl = { rest: 140, work: 70, restIsHigh: true };
+    expect(progressOf(150, curl)).toBe(0); expect(progressOf(70, curl)).toBe(1); expect(progressOf(105, curl)).toBeCloseTo(0.5);
+    expect(progressOf(20, curl)).toBe(1.25);
+    const raise = { rest: 25, work: 75, restIsHigh: false };
+    expect(progressOf(75, raise)).toBe(1); expect(progressOf(50, raise)).toBeCloseTo(0.5);
+  });
+  it('summary: averages, and the fix only if it came up more than once', () => {
+    const recs = [{ n: 1, clean: true, sec: 2, depth: 110 }, { n: 2, clean: false, sec: 1.4, depth: 90 }];
+    expect(summarize(2, 1, 2, recs, new Map([['רד עמוק יותר', 2], ['לאט יותר', 1]]))).toEqual({ reps: 2, good: 1, total: 2, clean: 1, avgDepth: 100, avgSec: 1.7, topFix: 'רד עמוק יותר', partials: 0 });
+    expect(summarize(0, 0, 0, [], new Map([['x', 1]]))).toEqual({ reps: 0, good: 0, total: 0, clean: null, avgDepth: null, avgSec: null, topFix: null, partials: 0 });
+  });
+  it('clean reps are out of the reps, also when each arm is judged on its own', () => {
+    expect(cleanReps(2, 4, 4)).toBe(2); expect(cleanReps(2, 3, 4)).toBe(2); expect(cleanReps(4, 1, 8)).toBe(1); expect(cleanReps(3, 0, 0)).toBeNull();
+  });
+  it('praise changes along the set, never the same two times in a row', () => {
+    expect(praiseFor(3)).not.toBe(praiseFor(6)); expect(praiseFor(6)).not.toBe(praiseFor(9));
   });
 });

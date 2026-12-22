@@ -49,6 +49,7 @@ export const doneClip = (seed: number): Clip => (['done1', 'done2', 'done3', 'do
 
 let voiceCoach: CoachId = 'alon';
 export const setVoiceCoach = (c: CoachId) => { voiceCoach = c; };
+export const getVoiceCoach = () => voiceCoach;
 export const clipUrl = (c: CoachId, k: Clip) => `./voice/${c}/${k}.mp3`;
 
 let queue: Clip[] = [];

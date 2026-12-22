@@ -1,15 +1,20 @@
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P } from '../engine/form';
-import { speak } from '../lib/voice';
+import { cleanReps, FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P, type RepRec, type SetSummary } from '../engine/form';
+import { CoachSpeaker, cueParts, countWord, loadCamClips, prioOf } from '../lib/coachSpeech';
+import { LandmarkSmoother } from '../lib/oneEuro';
 
 /** Result handed back when the person finishes. */
 export interface CoachResult { reps: number; good: number; total: number }
 
 type Phase = 'intro' | 'loading' | 'live' | 'error';
+/** live: find the person → 3-2-1 → the set → the end-of-set card */
+type Stage = 'position' | 'count' | 'go' | 'summary';
 const BASE = `${import.meta.env.BASE_URL}pose`;
 // the whole body, drawn thin under the exercise's own segments
 const BODY: [number, number][] = [[L.lSh, L.rSh], [L.lSh, L.lEl], [L.lEl, L.lWr], [L.rSh, L.rEl], [L.rEl, L.rWr], [L.lSh, L.lHip], [L.rSh, L.rHip], [L.lHip, L.rHip], [L.lHip, L.lKn], [L.lKn, L.lAn], [L.rHip, L.rKn], [L.rKn, L.rAn]];
+/** a set is over when no rep came for this long (or the person left the frame for a while) */
+const SET_END_MS = 7000, AWAY_END_MS = 3500, AUTOSAVE_S = 8;
 
 // one model for the whole app session: loading it takes a few seconds the first time
 type Landmarker = { detectForVideo: (v: HTMLVideoElement, t: number) => { landmarks: P[][]; worldLandmarks: P[][] }; close: () => void };
@@ -30,22 +35,56 @@ async function landmarker(): Promise<Landmarker> {
   return shared;
 }
 
-/** spec: the technique rules for this exercise; without one the camera is a mirror that shows the body and counts reps. */
-export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void }) {
+// the person's camera choices, kept for next time
+const PREF_KEY = 'sn-cam';
+const loadPref = (): { facing: 'user' | 'environment'; muted: boolean } => {
+  try { const j = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { facing: j.facing === 'environment' ? 'environment' : 'user', muted: !!j.muted }; } catch { return { facing: 'user', muted: false }; }
+};
+const savePref = (p: { facing: string; muted: boolean }) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ } };
+
+/** The joint the exercise bends: the point the first two drawn segments of that side share (elbow, knee, hip…). */
+function jointOf(spec: FormSpec | undefined, side: 'L' | 'R' | undefined): [number, number, number] | null {
+  if (!spec || !side) return null;
+  const d = spec.draw(side);
+  for (let i = 0; i < d.length; i++) for (let k = i + 1; k < d.length; k++) {
+    const [a, b] = d[i], [c, e] = d[k];
+    if (b === c) return [a, b, e]; if (a === c) return [b, a, e]; if (b === e) return [a, b, c]; if (a === e) return [b, a, c];
+  }
+  return null;
+}
+
+/** spec: the technique rules for this exercise; without one the camera is a mirror that shows the body and counts reps.
+ *  saves: whether the reps go into the workout (the exercise library only practises). */
+export function CameraCoach({ spec, exName, target, onClose, saves = true }: { spec?: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void; saves?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const make = () => (spec ? new FormCoach(spec) : new MirrorCounter());
-  const coach = useRef<{ update: FormCoach['update'] }>(make());
+  const coach = useRef<FormCoach | MirrorCounter>(make());
   const raf = useRef(0);
+  const pref = useRef(loadPref());
   const [phase, setPhase] = useState<Phase>('intro');
+  const [stage, setStage] = useState<Stage>('position');
+  const stageRef = useRef<Stage>('position'); const setStageBoth = (s: Stage) => { stageRef.current = s; setStage(s); };
+  const [countN, setCountN] = useState(3);
   const [err, setErr] = useState('');
-  const [facing, setFacing] = useState<'user' | 'environment'>('user');
-  const [muted, setMuted] = useState(false);
+  const [facing, setFacing] = useState<'user' | 'environment'>(pref.current.facing);
+  const [muted, setMuted] = useState(pref.current.muted);
   const [out, setOut] = useState<CoachOut | null>(null);
-  const [said, setSaid] = useState<{ text: string; kind: string } | null>(null);
-  const mutedRef = useRef(muted); mutedRef.current = muted;
+  const [said, setSaid] = useState<{ text: string; kind: string; n?: number } | null>(null);
+  const [lastRep, setLastRep] = useState<RepRec | null>(null);
+  const [sum, setSum] = useState<SetSummary | null>(null);
+  const [left, setLeft] = useState(AUTOSAVE_S);
+  const speaker = useRef(new CoachSpeaker());
+  speaker.current.muted = muted;
+  const smoother = useRef(new LandmarkSmoother());
+  const bursts = useRef<{ i: number; t: number; c: string }[]>([]);
   const rollRef = useRef<number | undefined>(undefined);
+  const facingRef = useRef(facing); facingRef.current = facing;
+  const outRef = useRef<CoachOut | null>(null);
+  useEffect(() => { void loadCamClips(); }, []);
+  useEffect(() => { savePref({ facing, muted }); if (muted) speaker.current.stop(); }, [facing, muted]);
+
   // phone tilted sideways (portrait): the camera's picture of "upright" is off by that much
   useEffect(() => {
     const on = (e: DeviceOrientationEvent) => {
@@ -55,10 +94,9 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
     window.addEventListener('deviceorientation', on);
     return () => window.removeEventListener('deviceorientation', on);
   }, []);
-  const facingRef = useRef(facing); facingRef.current = facing;
 
   const stopCamera = () => { cancelAnimationFrame(raf.current); stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
-  useEffect(() => () => stopCamera(), []);
+  useEffect(() => () => { stopCamera(); speaker.current.stop(); }, []);
 
   // keep the screen on while coaching
   useEffect(() => {
@@ -68,9 +106,28 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
     return () => { void lock?.release().catch(() => {}); };
   }, [phase]);
 
+  const talk = (parts: string[], kind: string) => { speaker.current.say(parts, prioOf(kind)); };
+
+  // 3-2-1, then a fresh count: moving into place doesn't count as reps
+  useEffect(() => {
+    if (stage !== 'count') return;
+    if (countN === 0) { coach.current = make(); bursts.current = []; setLastRep(null); setStageBoth('go'); return; }
+    navigator.vibrate?.(20);
+    const id = window.setTimeout(() => setCountN((n) => n - 1), 850);
+    return () => window.clearTimeout(id);
+  }, [stage, countN]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the end-of-set card saves by itself, so the person never has to walk to the phone
+  useEffect(() => {
+    if (stage !== 'summary') return;
+    if (left <= 0) { finish(); return; }
+    const id = window.setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [stage, left]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function start(face = facing) {
-    setPhase('loading'); setErr('');
-    if (!muted) speak('בוא נתחיל. תעמוד כך שאראה אותך'); // first words inside the tap: unlocks speech on iPhone
+    setPhase('loading'); setErr(''); setStageBoth('position'); setOut(null); setSaid(null); setSum(null);
+    talk(['בוא נתחיל. תעמוד כך שאראה אותך'], 'setup'); // first words inside the tap: unlocks speech on iPhone
     // iPhone asks once to share the phone's tilt (to warn when the phone stands crooked)
     const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
     if (DOE?.requestPermission) void DOE.requestPermission().catch(() => {});
@@ -83,7 +140,7 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
       v.srcObject = s; v.muted = true; v.playsInline = true;
       await v.play();
       const lm = await landmarker();
-      coach.current = make();
+      coach.current = make(); smoother.current = new LandmarkSmoother();
       setPhase('live');
       loop(lm);
     } catch (e) {
@@ -97,7 +154,7 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
   }
 
   function loop(lm: Landmarker) {
-    let lastVideoTime = -1, lastUi = 0, lastLight = 0;
+    let lastVideoTime = -1, lastUi = 0, lastLight = 0, seenSince = 0, lastRepAt = 0, goneSince = 0, lastPosTalk = 0;
     let light: { mean: number; std: number } | undefined;
     const probe = document.createElement('canvas'); probe.width = 32; probe.height = 56;
     const pg = probe.getContext('2d', { willReadFrequently: true });
@@ -122,19 +179,46 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
         } catch { light = undefined; }
       }
       const o = coach.current.update({ img, world, t: now, aspect: v.videoWidth / (v.videoHeight || 1), light, roll: rollRef.current });
-      draw(c, v, img, o);
-      (window as unknown as { __coach?: unknown[] }).__coach?.push({ t: Math.round(now), s: o.status, a: o.angles, r: o.reps, c: o.confidence, i: o.issue, l: light && Math.round(light.mean) });
-      if (o.cue) {
-        setSaid(o.cue);
-        if (!mutedRef.current) speak(o.cue.text);
-        navigator.vibrate?.(o.cue.kind === 'fix' ? [60, 40, 60] : 25);
+      outRef.current = o;
+      const st = stageRef.current;
+      const ready = o.status === 'tracking' && (!spec || o.confidence !== 'none');
+
+      if (st === 'position') {
+        // in place for a steady second → the countdown; until then, say what to change (calmly, not every frame)
+        if (ready) { if (!seenSince) seenSince = now; if (now - seenSince > 900) { setCountN(3); setStageBoth('count'); talk(['מצוין, אני רואה אותך', countWord(3), countWord(2), countWord(1), 'יאללה!'], 'setup'); } }
+        else { seenSince = 0; const t = posText(o); if (t && now - lastPosTalk > 5000) { lastPosTalk = now; talk([t], 'setup'); } }
+      } else if (st === 'go' || st === 'summary') {
+        if (o.rep) {
+          lastRepAt = now;
+          const r = o.rep; setLastRep(r);
+          const j = jointOf(spec, o.side);
+          bursts.current.push({ i: j ? j[1] : L.nose, t: now, c: r.clean === true ? '#22c55e' : r.clean === false ? '#f59e0b' : '#60a5fa' });
+          if (st === 'summary') { setStageBoth('go'); setSum(null); } // kept going: the set isn't over after all
+        }
+        if (o.cue && st === 'go') {
+          setSaid(o.cue);
+          talk(cueParts(o.cue), o.cue.kind);
+          navigator.vibrate?.(o.cue.kind === 'fix' ? [60, 40, 60] : 25);
+        }
+        goneSince = o.status === 'noPerson' ? goneSince || now : 0;
+        if (st === 'go' && o.reps > 0 && (now - lastRepAt > SET_END_MS || (goneSince && now - goneSince > AWAY_END_MS))) endSet();
       }
-      if (now - lastUi > 120 || o.cue) { lastUi = now; setOut(o); }
+      draw(c, v, smoother.current.apply(img, now), o, now, st);
+      (window as unknown as { __coach?: unknown[] }).__coach?.push({ t: Math.round(now), s: o.status, a: o.angles, r: o.reps, c: o.confidence, i: o.issue, l: light && Math.round(light.mean), st, p: o.progress, sd: o.side });
+      if (now - lastUi > 100 || o.cue || o.rep) { lastUi = now; setOut(o); }
     };
     raf.current = requestAnimationFrame(tick);
   }
 
-  function draw(c: HTMLCanvasElement, v: HTMLVideoElement, img: P[], o: CoachOut) {
+  function endSet() {
+    const s = coach.current.summary();
+    setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
+    const clean = s.clean === null ? '' : s.clean === s.reps ? 'כולן נקיות. מושלם' : `${countWord(s.clean)} נקיות`;
+    talk(['סט הושלם', `${countWord(s.reps)} חזרות`, clean].filter(Boolean), 'fix');
+    navigator.vibrate?.([40, 60, 40]);
+  }
+
+  function draw(c: HTMLCanvasElement, v: HTMLVideoElement, img: P[], o: CoachOut, now: number, st: Stage) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = c.clientWidth, H = c.clientHeight;
     if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
@@ -146,17 +230,25 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
     const vw = v.videoWidth || 1, vh = v.videoHeight || 1, sc = Math.max(W / vw, H / vh);
     const ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
     const at = (i: number) => ({ x: ox + img[i].x * vw * sc, y: oy + img[i].y * vh * sc, v: img[i].visibility ?? 1 });
-    g.lineCap = 'round';
-    // body, faint
-    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.shadowBlur = 0;
+    const mirrored = facingRef.current === 'user';
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    // the whole body: a soft white outline
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 4; g.shadowBlur = 0;
     for (const [a, b] of BODY) { const p = at(a), q = at(b); if (p.v < 0.4 || q.v < 0.4) continue; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
-    // the exercise's own segments: green when right, red when wrong
-    const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 120);
+    // the exercise's own segments: glowing tubes, green when right, red (pulsing) where to fix.
+    // The glow is a wide soft line under the tube — the look of a blur at a fraction of its cost on a phone.
+    const pulse = 0.6 + 0.4 * Math.sin(now / 120);
+    const col = (s: string) => (s === 'bad' ? ['#ff6b6b', '#dc2626', '239,68,68'] : s === 'idle' ? ['#bfdbfe', '#60a5fa', '96,165,250'] : ['#86efac', '#16a34a', '34,197,94']);
     for (const s of o.segs) {
       const p = at(s.a), q = at(s.b);
-      const bad = s.state === 'bad', idle = s.state === 'idle';
-      g.strokeStyle = bad ? '#ef4444' : idle ? 'rgba(255,255,255,.9)' : '#22c55e'; g.shadowColor = bad ? 'rgba(239,68,68,.9)' : idle ? 'rgba(96,165,250,.8)' : 'rgba(34,197,94,.8)'; g.shadowBlur = bad ? 18 * pulse : 10;
-      g.lineWidth = bad ? 11 : idle ? 6 : 9;
+      const [hi, lo, rgb] = col(s.state);
+      const bad = s.state === 'bad';
+      g.strokeStyle = `rgba(${rgb},${bad ? 0.28 * pulse + 0.12 : 0.22})`; g.lineWidth = bad ? 30 : 24;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+      const gr = g.createLinearGradient(p.x, p.y, q.x, q.y); gr.addColorStop(0, hi); gr.addColorStop(1, lo);
+      g.strokeStyle = gr; g.lineWidth = bad ? 13 : 11;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2.5; // a highlight down the middle
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
     }
     g.shadowBlur = 0;
@@ -165,28 +257,74 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
     const idle = o.segs.every((s) => s.state === 'idle');
     for (const [i, bad] of joints) {
       const p = at(i);
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 6.5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = bad ? '#ef4444' : idle ? '#60a5fa' : '#22c55e'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, bad ? 12 + 6 * pulse : 10, 0, Math.PI * 2); g.stroke();
+    }
+    // the angle being judged: an arc between the two limbs at the joint, with its degrees
+    const j = jointOf(spec, o.side);
+    const deg = o.side ? o.angles?.[o.side] : undefined;
+    if (j && deg !== undefined && (st === 'go' || st === 'summary') && o.status === 'tracking') {
+      const [a, b, cc] = j.map(at);
+      if (a.v > 0.5 && b.v > 0.5 && cc.v > 0.5) {
+        const a1 = Math.atan2(a.y - b.y, a.x - b.x), a2 = Math.atan2(cc.y - b.y, cc.x - b.x);
+        let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        const r = 34, hit = (o.progress ?? 0) >= 1;
+        g.fillStyle = hit ? 'rgba(34,197,94,.28)' : 'rgba(255,255,255,.16)';
+        g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, r, a1, a1 + d, d < 0); g.closePath(); g.fill();
+        g.strokeStyle = hit ? '#4ade80' : 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(b.x, b.y, r, a1, a1 + d, d < 0); g.stroke();
+        // the label sits outside the arc, on the bisector; drawn un-mirrored so the digits read right
+        const mid = a1 + d / 2, lx = b.x + Math.cos(mid + Math.PI) * 58, ly = b.y + Math.sin(mid + Math.PI) * 58;
+        const label = `${Math.round(deg)}°`;
+        g.save(); g.translate(lx, ly); if (mirrored) g.scale(-1, 1);
+        g.font = '800 17px system-ui, sans-serif'; const tw = g.measureText(label).width;
+        g.fillStyle = 'rgba(0,0,0,.62)'; g.beginPath(); if (g.roundRect) g.roundRect(-tw / 2 - 8, -13, tw + 16, 26, 13); else g.rect(-tw / 2 - 8, -13, tw + 16, 26); g.fill();
+        g.fillStyle = hit ? '#86efac' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, 1);
+        g.restore();
+      }
+    }
+    // a ring bursting from the joint on every counted rep
+    bursts.current = bursts.current.filter((bu) => now - bu.t < 700);
+    for (const bu of bursts.current) {
+      const p = at(bu.i), k = (now - bu.t) / 700;
+      g.strokeStyle = bu.c; g.globalAlpha = 1 - k; g.lineWidth = 6 * (1 - k) + 1;
+      g.beginPath(); g.arc(p.x, p.y, 14 + 70 * k, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1;
     }
   }
 
-  const finish = () => { const o = out; stopCamera(); onClose(o && o.reps ? { reps: o.reps, good: o.good, total: o.total } : undefined); };
+  function finish() {
+    speaker.current.stop();
+    const o = outRef.current; stopCamera();
+    onClose(o && o.reps ? { reps: o.reps, good: o.good, total: o.total } : undefined);
+  }
+  const moreReps = () => { setSum(null); setStageBoth('go'); talk(['ממשיכים'], 'setup'); };
   const flip = () => { const f = facing === 'user' ? 'environment' : 'user'; setFacing(f); if (phase === 'live' || phase === 'loading') void start(f); };
   const mirror = facing === 'user' ? { transform: 'scaleX(-1)' } : undefined;
-  const statusText = !out ? 'מחפש אותך…' : out.status === 'noPerson' ? 'לא רואה אותך — היכנס לפריים, או התקרב קצת' : out.status === 'partial' ? 'התרחק קצת — צריך לראות את כל מה שזז' : out.status === 'wrongView' || out.status === 'lowQuality' ? (out.now ?? '') : '';
+
+  /** what to change to be seen well, in one line (the same line is said aloud while finding the person) */
+  function posText(o: CoachOut | null): string {
+    if (!o || o.status === 'noPerson') return 'לא רואה אותך — היכנס לפריים, או התקרב קצת';
+    if (o.status === 'partial') return 'התרחק קצת — צריך לראות את כל מה שזז';
+    if (o.status === 'wrongView' || o.status === 'lowQuality') return o.now ?? o.issue ?? '';
+    if (spec && o.confidence === 'none') return o.issue ?? 'לא רואה מספיק טוב';
+    return '';
+  }
+  const statusText = stage === 'go' ? (out && out.status !== 'tracking' ? posText(out) : '') : '';
   // what the coach is doing right now, in one line — never green on a guess
   const trust = !spec ? { t: '📷 מראה · סופר חזרות', c: 'rgba(30,64,175,.8)' }
     : out?.confidence === 'judge' ? { t: '✅ בודק טכניקה', c: 'rgba(22,163,74,.85)' }
     : out?.confidence === 'count' ? { t: `⚠️ סופר בלבד · ${out.issue ?? 'לא בטוח במה שאני רואה'}`, c: 'rgba(217,119,6,.9)' }
     : out ? { t: `⛔ לא בודק · ${out.issue ?? 'לא רואה מספיק טוב'}`, c: 'rgba(220,38,38,.85)' } : null;
+  const prog = out?.progress;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black text-white" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
+    <div className="fixed inset-0 z-[60] bg-black text-white select-none" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
       <video ref={video} className="absolute inset-0 w-full h-full object-cover" style={mirror} playsInline muted />
       <canvas ref={canvas} className="absolute inset-0 w-full h-full" style={mirror} aria-hidden />
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.45) 100%)' }} aria-hidden />
 
       {/* top bar */}
-      <div className="absolute inset-x-0 top-0 p-3 flex items-start gap-2" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)', background: 'linear-gradient(180deg,rgba(0,0,0,.65),transparent)' }}>
+      <div className="absolute inset-x-0 top-0 p-3 flex items-start gap-2" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)', background: 'linear-gradient(180deg,rgba(0,0,0,.7),transparent)' }}>
         <button className="w-11 h-11 rounded-full grid place-items-center bg-black/50" onClick={finish} aria-label="סגור"><X size={22} /></button>
         <div className="flex-1 min-w-0 text-center">
           <div className="font-extrabold text-lg leading-tight truncate">{exName}</div>
@@ -196,28 +334,85 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
         <button className="w-11 h-11 rounded-full grid place-items-center bg-black/50" onClick={flip} aria-label="החלף מצלמה"><RefreshCw size={20} /></button>
       </div>
 
-      {phase === 'live' && out && (
+      {phase === 'live' && stage === 'position' && (
+        <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center space-y-3 pointer-events-none" role="status" aria-live="polite">
+          <div className="mx-auto w-40 h-64 rounded-[40px] border-4 border-dashed border-white/60 grid place-items-center text-6xl" style={{ boxShadow: '0 0 0 2000px rgba(0,0,0,.25)' }} aria-hidden>🧍</div>
+          <div className="inline-block rounded-2xl px-4 py-2.5 font-extrabold text-lg" style={{ background: 'rgba(30,36,71,.88)' }}>{posText(out) || 'מצוין, אני רואה אותך…'}</div>
+          {spec && <div className="text-sm opacity-90">{spec.setup}</div>}
+        </div>
+      )}
+
+      {phase === 'live' && stage === 'count' && (
+        <div className="absolute inset-0 grid place-items-center pointer-events-none" role="timer" aria-live="assertive">
+          <div key={countN} className="cam-count font-black leading-none" style={{ fontSize: 170, textShadow: '0 6px 40px rgba(0,0,0,.6)' }}>{countN || 'יאללה!'}</div>
+        </div>
+      )}
+
+      {phase === 'live' && out && (stage === 'go' || stage === 'summary') && (
         <>
-          <div className="absolute left-3 top-24 rounded-3xl px-4 py-2 text-center bg-black/55" style={{ marginTop: 'env(safe-area-inset-top)' }} aria-live="polite">
-            <div className="text-5xl font-black leading-none ltr">{out.reps}</div>
-            <div className="text-[11px] opacity-80 mt-0.5">חזרות</div>
-            {out.total > 0 && <div className="text-[11px] mt-1 font-bold" style={{ color: out.good === out.total ? '#4ade80' : '#fbbf24' }}>{out.good}/{out.total} נקיות</div>}
+          {/* reps: big enough to read from three metres */}
+          <div className="absolute left-3 top-[92px] rounded-[28px] px-4 pt-2 pb-2.5 text-center bg-black/55 min-w-[104px]" style={{ marginTop: 'env(safe-area-inset-top)' }} aria-live="polite">
+            <div key={out.reps} className="cam-pop font-black leading-none ltr" style={{ fontSize: 84 }}>{out.reps}</div>
+            <div className="text-xs opacity-85 -mt-0.5">חזרות</div>
+            {out.total > 0 && (() => { const cl = cleanReps(out.reps, out.good, out.total) ?? 0; return <div className="text-xs mt-1 font-bold" style={{ color: cl === out.reps ? '#4ade80' : '#fbbf24' }}>{cl}/{out.reps} נקיות</div>; })()}
+            {lastRep && lastRep.sec > 0 && <div className="text-[11px] mt-0.5 opacity-80">⏱ <span className="ltr">{lastRep.sec}</span> ש׳</div>}
           </div>
           {trust && out.status !== 'noPerson' && (
-            <div className="absolute right-3 top-24 max-w-[62%] rounded-2xl px-3 py-1.5 text-[13px] font-bold leading-snug" style={{ background: trust.c, marginTop: 'env(safe-area-inset-top)' }} role="status">{trust.t}</div>
+            <div className="absolute right-3 top-[92px] max-w-[58%] rounded-2xl px-3 py-1.5 text-[13px] font-bold leading-snug" style={{ background: trust.c, marginTop: 'env(safe-area-inset-top)' }} role="status">{trust.t}</div>
+          )}
+          {/* range of motion: how deep this rep is going, with the line that counts */}
+          {prog !== undefined && out.status === 'tracking' && (
+            <div className="absolute right-3 top-[44%] -translate-y-1/2 flex flex-col items-center gap-1" aria-label={`עומק ${Math.round(Math.min(prog, 1) * 100)} אחוז`} role="meter" aria-valuenow={Math.round(Math.min(prog, 1) * 100)} aria-valuemin={0} aria-valuemax={100}>
+              <div className="relative w-5 h-52 rounded-full overflow-hidden bg-white/20 border border-white/30">
+                <div className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-100" style={{ height: `${(Math.min(prog, 1.25) / 1.25) * 100}%`, background: prog >= 1 ? 'linear-gradient(0deg,#16a34a,#86efac)' : 'linear-gradient(0deg,#2563eb,#93c5fd)', boxShadow: prog >= 1 ? '0 0 16px rgba(74,222,128,.9)' : undefined }} />
+                <div className="absolute inset-x-0 h-[3px] bg-white" style={{ bottom: '80%' }} aria-hidden />
+              </div>
+              <div className="text-[11px] font-bold rounded-full px-2 py-0.5 bg-black/55">{prog >= 1 ? '✓ עומק' : 'עומק'}</div>
+            </div>
           )}
           <div className="absolute inset-x-3 bottom-0 space-y-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
-            {(statusText || out.now || said) && (
-              <div className="rounded-2xl px-4 py-3 text-center font-extrabold text-lg" role="status"
+            {stage === 'go' && (statusText || out.now || said) && (
+              <div key={statusText || out.now || said?.text} className="cam-cue rounded-2xl px-4 py-3 text-center font-extrabold text-lg" role="status"
                 style={{ background: statusText ? 'rgba(30,36,71,.85)' : out.now ? 'rgba(220,38,38,.88)' : said?.kind === 'fix' ? 'rgba(217,119,6,.88)' : 'rgba(22,163,74,.85)' }}>
-                {statusText || out.now || said?.text}
+                {statusText || out.now || (said?.n && said.kind !== 'rep' ? `${said.n} · ${said.text}` : said?.text)}
               </div>
             )}
-            <button className="w-full rounded-2xl min-h-[56px] font-extrabold text-lg" style={{ background: '#FF6B4A' }} onClick={finish}>
-              {out.reps ? `סיימתי · לשמור ${out.reps} חזרות` : 'סיום'}
-            </button>
+            {stage === 'go' && (
+              <button className="w-full rounded-2xl min-h-[56px] font-extrabold text-lg" style={{ background: '#FF6B4A' }} onClick={out.reps ? endSet : finish}>
+                {out.reps ? `סיימתי את הסט · ${out.reps} חזרות` : 'סגור'}
+              </button>
+            )}
           </div>
         </>
+      )}
+
+      {phase === 'live' && stage === 'summary' && sum && (
+        <div className="absolute inset-x-3 bottom-0" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+          <div className="cam-sheet rounded-3xl p-4 space-y-3" style={{ background: 'rgba(14,20,48,.94)', border: '1px solid rgba(255,255,255,.14)' }} role="dialog" aria-label="סיכום הסט">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl" aria-hidden>{sum.clean !== null && sum.clean === sum.reps ? '🏆' : '💪'}</span>
+              <b className="text-xl flex-1">סט הושלם!</b>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl bg-white/10 py-2"><div className="text-3xl font-black ltr">{sum.reps}</div><div className="text-xs opacity-80">חזרות</div></div>
+              <div className="rounded-2xl bg-white/10 py-2"><div className="text-3xl font-black ltr" style={{ color: sum.clean !== null ? (sum.clean === sum.reps ? '#4ade80' : '#fbbf24') : undefined }}>{sum.clean !== null ? `${sum.clean}/${sum.reps}` : '—'}</div><div className="text-xs opacity-80">נקיות</div></div>
+              <div className="rounded-2xl bg-white/10 py-2"><div className="text-3xl font-black ltr">{sum.avgSec ?? '—'}</div><div className="text-xs opacity-80">שניות לחזרה</div></div>
+            </div>
+            {spec && sum.reps > 0 && (sum.partials > 0
+              ? <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(217,119,6,.22)' }}>↕️ <b>{sum.partials === 1 ? 'חזרה אחת חלקית' : `${sum.partials} חזרות חלקיות`}</b> לא נספרו — הגיעו עד הסוף בכל חזרה</div>
+              : <div className="text-sm">👌 <b>טווח תנועה מלא</b> בכל החזרות</div>)}
+            {sum.topFix && <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(217,119,6,.22)' }}>🎯 לסט הבא: <b>{sum.topFix}</b></div>}
+            {sum.avgSec !== null && sum.avgSec < 1.6 && sum.reps >= 3 && <div className="text-sm opacity-90">⏱ החזרות מהירות — נסה 2–3 שניות לחזרה, עם ירידה איטית.</div>}
+            <div className="flex gap-2">
+              <button className="flex-1 rounded-2xl min-h-[54px] font-extrabold text-lg relative overflow-hidden" style={{ background: '#FF6B4A' }} onClick={finish}>
+                <span className="absolute inset-y-0 left-0 bg-black/15" style={{ width: `${(1 - left / AUTOSAVE_S) * 100}%`, transition: 'width 1s linear' }} aria-hidden />
+                <span className="relative">{saves ? `שמור (${left})` : `סגור (${left})`}</span>
+              </button>
+              <button className="rounded-2xl min-h-[54px] px-4 font-bold bg-white/12 border border-white/20" onClick={moreReps}>עוד חזרות</button>
+            </div>
+            <p className="text-[11px] opacity-70 text-center">{saves ? 'נשמר לבד בעוד כמה שניות. ממשיכים לזוז? הסט ממשיך מעצמו.' : 'ממשיכים לזוז? הסט ממשיך מעצמו.'}</p>
+          </div>
+        </div>
       )}
 
       {phase !== 'live' && (
@@ -235,9 +430,9 @@ export function CameraCoach({ spec, exName, target, onClose }: { spec?: FormSpec
               <>
                 <p className="leading-relaxed"><b>איך להעמיד את הטלפון:</b> {spec.setup}</p>
                 <ul className="text-sm opacity-85 space-y-1 text-right">
-                  <li>🟢 ירוק — עושה נכון. 🔴 אדום — המקום שצריך לתקן.</li>
-                  <li>🔊 המאמן אומר את התיקון בקול וסופר חזרות לבד.</li>
-                  <li>💡 תאורה טובה ובגדים שלא מסתירים את המפרקים עוזרים לדיוק.</li>
+                  <li>🙌 בלי לגעת בטלפון: כשאני רואה אותך — ספירה 3-2-1 ומתחילים. כשתפסיק — אסכם ואשמור לבד.</li>
+                  <li>🟢 ירוק — עושה נכון. 🔴 אדום — המקום שצריך לתקן. הפס בצד מראה כמה עמוק ירדת.</li>
+                  <li>🔊 המאמן סופר בקול ואומר את התיקון.</li>
                   <li>⚠️ כשהמאמן לא בטוח (חשוך, רחוק, טלפון עקום או רועד) — הוא לא צובע ולא מתקן, רק סופר, ואומר לך מה לשפר.</li>
                   <li>🔒 הכול רץ על הטלפון — הווידאו לא נשמר ולא יוצא מהמכשיר.</li>
                 </ul>

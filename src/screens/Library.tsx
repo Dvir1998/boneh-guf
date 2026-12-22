@@ -92,7 +92,7 @@ export function ExerciseView() {
             ? <><span className="block font-extrabold">תרגל עם מאמן מצלמה</span><span className="block text-sm muted">מסמן בירוק ובאדום מה נכון ומה לתקן, ואומר לך בקול</span></>
             : <><span className="block font-extrabold">תרגל מול המצלמה</span><span className="block text-sm muted">מראה עם שלד וספירת חזרות (בדיקת טכניקה לתרגיל הזה בדרך)</span></>}</span>
         </button>
-        {cam && <CameraCoach spec={formSpec} exName={ex.he} onClose={() => setCam(false)} />}
+        {cam && <CameraCoach spec={formSpec} exName={ex.he} saves={false} onClose={() => setCam(false)} />}
         <ExerciseNote key={ex.id} exerciseId={ex.id} />
         {(() => {
           const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);

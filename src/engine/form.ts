@@ -388,12 +388,62 @@ export interface CoachOut {
   reps: number; repsL: number; repsR: number;
   segs: { a: number; b: number; state: SegState }[];
   /** A new thing to say (already throttled). */
-  cue?: { text: string; kind: 'fix' | 'good' | 'rep' | 'setup' };
+  cue?: { text: string; kind: 'fix' | 'good' | 'rep' | 'setup'; /** the rep just counted, said before the words */ n?: number };
   /** What is wrong right now, for the screen. */
   now?: string;
   good: number; total: number;
   /** The primary angle per side, for tuning. */
   angles?: Partial<Record<'L' | 'R', number>>;
+  /** Where the moving joint is between the rest and the work zone: 0 = rest, 1 = reached the depth that counts. */
+  progress?: number;
+  /** The side being followed (its joints get the angle arc). */
+  side?: 'L' | 'R';
+  /** Set on the frame a rep was counted. */
+  rep?: RepRec;
+}
+
+/** One counted rep, for the screen and the end-of-set card. */
+export interface RepRec {
+  n: number;
+  /** null = counted but not judged (the picture wasn't good enough to judge) */
+  clean: boolean | null;
+  /** seconds, rest → rest */
+  sec: number;
+  /** how far into the range: 100 = exactly the depth that counts */
+  depth: number;
+}
+
+/** What the end-of-set card shows. */
+export interface SetSummary {
+  reps: number; good: number; total: number;
+  /** clean reps out of `reps` (each arm is judged on its own, so good/total can count arms, not reps) */
+  clean: number | null;
+  avgDepth: number | null; avgSec: number | null;
+  topFix: string | null;
+  /** reps that came back before reaching the depth that counts (not counted) */
+  partials: number;
+}
+
+/** Clean reps out of the reps counted: judged arms scaled to reps, so "2 reps · 2/2 clean", never "2 reps · 4/4". null = nothing judged. */
+export const cleanReps = (reps: number, good: number, total: number): number | null => (total > 0 ? Math.min(reps, Math.round((reps * good) / total)) : null);
+
+const PRAISE = ['מצוין, בדיוק ככה', 'טכניקה נקייה', 'יפה מאוד', 'ככה זה נראה', 'חזק ונקי'];
+/** A word of praise that changes from one time to the next, never the same twice in a row. */
+export const praiseFor = (n: number) => PRAISE[Math.floor(n / 3) % PRAISE.length];
+
+/** 0 at the rest zone, 1 at the work zone, a little past 1 when going deeper. */
+export function progressOf(a: number, sp: Pick<FormSpec, 'rest' | 'work' | 'restIsHigh'>): number {
+  const span = sp.rest - sp.work;
+  const p = span === 0 ? 0 : (sp.rest - a) / span;
+  return Math.max(0, Math.min(1.25, p));
+}
+
+export function summarize(reps: number, good: number, total: number, recs: RepRec[], fixes: Map<string, number>, partials = 0): SetSummary {
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const d = avg(recs.map((r) => r.depth)), sc = avg(recs.map((r) => r.sec));
+  let topFix: string | null = null, most = 0;
+  for (const [k, v] of fixes) if (v > most) { most = v; topFix = k; }
+  return { reps, good, total, clean: cleanReps(reps, good, total), avgDepth: d === null ? null : Math.round(d), avgSec: sc === null ? null : Math.round(sc * 10) / 10, topFix: most >= 2 ? topFix : null, partials };
 }
 
 interface SideState { phase: 'rest' | 'work'; stats: RepStats | null; started: number; reps: number; ema?: number; /** furthest point of the rest position before this rep */ peak?: number }
@@ -418,8 +468,13 @@ export class FormCoach {
   private level: 0 | 1 | 2 = 1;
   private pending = 0;
   private lastCount = -1e9;
+  private recs: RepRec[] = [];
+  private fixes = new Map<string, number>();
 
   constructor(readonly spec: FormSpec) {}
+
+  private partials = 0;
+  summary(): SetSummary { return summarize(this.reps, this.good, this.total, this.recs, this.fixes, this.partials); }
 
   /** Say something — at most every 2.5 s, the same words at most every 7 s; fixes beat counting. */
   private say(text: string, kind: NonNullable<CoachOut['cue']>['kind'], t: number): CoachOut['cue'] {
@@ -427,6 +482,7 @@ export class FormCoach {
     if (t - this.lastCueAt < gap) return undefined;
     if (kind !== 'rep' && t - (this.lastSaid.get(text) ?? -1e9) < 7000) return undefined;
     this.lastCueAt = t; this.lastSaid.set(text, t);
+    if (kind === 'fix') this.fixes.set(text, (this.fixes.get(text) ?? 0) + 1);
     return { text, kind };
   }
 
@@ -582,8 +638,12 @@ export class FormCoach {
     if (done.length) this.lastCount = t;
     let allClean = true;
     this.reps = Math.max(this.side.L.reps, this.side.R.reps);
+    let rep: RepRec | undefined;
+    const span = Math.abs(sp.rest - sp.work) || 1;
     for (const { r, s: who } of done) {
-      if (!judging || !who.every(clear)) { this.repFaults.clear(); continue; } // counted, not judged
+      const depth = Math.round(100 * (sp.restIsHigh ? sp.rest - r.min : r.max - sp.rest) / span);
+      rep = { n: this.reps, clean: null, sec: Math.round(r.ms / 100) / 10, depth: Math.max(0, Math.min(150, depth)) };
+      if (!judging || !who.every(clear)) { this.repFaults.clear(); this.recs.push(rep); continue; } // counted, not judged
       this.total++;
       const endBad = sp.end.find((e) => e.bad(r));
       const mine = [...this.repFaults].filter((k) => who.includes(k.split(':')[1] as Side));
@@ -592,9 +652,13 @@ export class FormCoach {
       mine.forEach((k) => this.repFaults.delete(k));
       if (endBad) cue = this.say(endBad.cue, 'fix', t) ?? cue;
       if (!clean) allClean = false;
+      rep.clean = clean;
+      this.recs.push(rep);
     }
+    if (partial) this.partials++;
     if (partial && judging && !cue) cue = this.say('חזרה חלקית — לא נספרה. תעשה טווח תנועה מלא', 'fix', t);
-    if (!cue && this.reps > before) cue = judging && allClean && this.reps % 3 === 0 ? this.say(`${this.reps} — מצוין, בדיוק ככה`, 'good', t) : this.say(String(this.reps), 'rep', t);
+    if (!cue && this.reps > before) cue = judging && allClean && this.reps % 3 === 0 ? this.say(praiseFor(this.reps), 'good', t) : this.say(String(this.reps), 'rep', t);
+    if (cue && this.reps > before) cue = { ...cue, n: this.reps };
 
     // paint: every drawn segment green while tracked, red when a live check flags it
     const segs: CoachOut['segs'] = [];
@@ -609,6 +673,8 @@ export class FormCoach {
       // a fair warning when the coach stops judging, once
       cue: cue ?? (!judging && issue ? this.say(`${issue}. עד אז אני רק סופר`, 'setup', t) : undefined),
       now: firstFault?.cue, good: this.good, total: this.total, angles: prims,
+      progress: (() => { const s0 = sides[0]; const a = sp.sides === 'both' && sides.length === 2 ? ((prims.L ?? 0) + (prims.R ?? 0)) / 2 : prims[s0]; return a === undefined ? undefined : progressOf(a, sp); })(),
+      side: sides[0], rep,
     };
   }
 }
@@ -629,6 +695,10 @@ export class MirrorCounter {
   private reps = 0;
   private lastCueAt = -1e9;
   private missing = 0;
+  private recs: RepRec[] = [];
+  private repAt = -1;
+
+  summary(): SetSummary { return summarize(this.reps, 0, 0, this.recs, new Map()); }
 
   update(f: PoseFrame): CoachOut {
     const base = { reps: this.reps, repsL: this.reps, repsR: this.reps, good: 0, total: 0 };
@@ -669,17 +739,26 @@ export class MirrorCounter {
       if (this.chosen !== best.k) { this.chosen = best.k; this.zone = null; this.start = null; this.away = false; }
     }
     let cue: CoachOut['cue'];
+    let rep: RepRec | undefined, progress: number | undefined;
     if (this.chosen && this.ema.has(this.chosen)) {
       const h = this.hist.get(this.chosen)!, lo = Math.min(...h), hi = Math.max(...h), v = this.ema.get(this.chosen)!;
+      // how far from where the movement started, against the range seen so far
+      if (this.start && hi > lo) progress = Math.max(0, Math.min(1, this.start === 'lo' ? (v - lo) / (hi - lo) : (hi - v) / (hi - lo)));
       const z = v > lo + 0.68 * (hi - lo) ? 'hi' : v < lo + 0.32 * (hi - lo) ? 'lo' : null;
       if (z) {
         if (!this.start) this.start = z;
         if (z !== this.start) this.away = true;
-        else if (this.away) { this.away = false; this.reps++; if (f.t - this.lastCueAt > 800) { this.lastCueAt = f.t; cue = { text: String(this.reps), kind: 'rep' }; } }
+        else if (this.away) {
+          this.away = false; this.reps++;
+          rep = { n: this.reps, clean: null, sec: this.repAt > 0 ? Math.round((f.t - this.repAt) / 100) / 10 : 0, depth: 100 };
+          if (this.repAt > 0) this.recs.push(rep);
+          this.repAt = f.t;
+          if (f.t - this.lastCueAt > 800) { this.lastCueAt = f.t; cue = { text: String(this.reps), kind: 'rep', n: this.reps }; }
+        }
         this.zone = z;
       }
     }
-    return { ...base, reps: this.reps, repsL: this.reps, repsR: this.reps, status: 'tracking', segs: BODY_SEGS.filter(([a, b]) => ok(a, b)).map(([a, b]) => ({ a, b, state: 'idle' as const })), cue };
+    return { ...base, reps: this.reps, repsL: this.reps, repsR: this.reps, status: 'tracking', segs: BODY_SEGS.filter(([a, b]) => ok(a, b)).map(([a, b]) => ({ a, b, state: 'idle' as const })), cue, rep, progress };
   }
   private scoreOf(k: string): number { const h = this.hist.get(k) ?? [0]; return (Math.max(...h) - Math.min(...h)) / (({ rise: 4.5, shrug: 9 } as Record<string, number>)[k] ?? 28); }
 }
