@@ -1,4 +1,5 @@
 import { isLoadable } from '../engine/progression';
+import { WaterButton } from '../components/WaterButton';
 import { fmtSet } from '../lib/setFormat';
 import { Camera, Check, Info, Maximize2, Plus, Repeat, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -31,11 +32,12 @@ function RestTimer({ rest, voice, onAdd, onSkip }: { rest: Rest; voice: boolean;
   const ss = String(left % 60).padStart(2, '0');
   return (
     <div className="fixed inset-x-0 z-40 px-3" style={{ bottom: 'calc(76px + var(--safe-b))' }}>
-      <div className={`max-w-lg mx-auto card p-3 flex items-center gap-3 ${left === 0 ? '!border-emerald-400' : ''}`} role="timer" aria-live="off">
-        <div className="text-sm muted max-w-[7.5rem] leading-tight">{left === 0 ? 'יאללה, סט הבא!' : rest.hop ? '⚡ עבור ל:' : 'מנוחה'}{rest.next && <><br /><b className="text-white">{rest.next}</b></>}</div>
-        <div className="text-3xl font-black ltr flex-1 text-center tabular-nums">{mm}:{ss}</div>
-        <button className="btn btn-ghost !min-h-0 !py-2" onClick={onAdd}>+30″</button>
-        <button className="btn btn-ghost !min-h-0 !py-2" onClick={onSkip}>{left === 0 ? 'סגור' : 'דלג'}</button>
+      <div className={`max-w-lg mx-auto card p-2.5 flex items-center gap-2 ${left === 0 ? '!border-emerald-400' : ''}`} role="timer" aria-live="off">
+        <div className="flex-1 min-w-0 text-[13px] muted leading-tight">{left === 0 ? 'יאללה, סט הבא!' : rest.hop ? '⚡ עבור ל:' : 'מנוחה'}{rest.next && <b className="block text-white truncate">{rest.next}</b>}</div>
+        <div className="text-2xl font-black ltr text-center tabular-nums shrink-0">{mm}:{ss}</div>
+        <WaterButton variant="rest" />
+        <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-2.5 shrink-0" onClick={onAdd}>+30″</button>
+        <button className="btn btn-ghost !min-h-[40px] !py-1.5 !px-2.5 shrink-0" onClick={onSkip}>{left === 0 ? 'סגור' : 'דלג'}</button>
       </div>
     </div>
   );
@@ -284,7 +286,7 @@ export function Workout() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xl font-extrabold">{active.light ? 'יום קל' : 'אימון'} · {active.place === 'home' ? 'בית 🏠' : `${profile.gymId === 'naim' ? 'סטודיו נעים' : 'חדר כושר'} 🏋️`}</div>
-            <div className="muted text-sm"><span className="ltr">{doneCount}/{total}</span> סטים הושלמו</div>
+            <div className="muted text-sm flex items-center gap-2 flex-wrap"><span><span className="ltr">{doneCount}/{total}</span> סטים הושלמו</span><WaterButton variant="header" /></div>
           </div>
           <div className="flex gap-2">
             <button className={`btn !py-2 !px-3 ${profile.voice ? 'btn-primary' : 'btn-ghost'}`} onClick={toggleVoice} aria-pressed={!!profile.voice} aria-label={profile.voice ? 'כבה מאמן קולי' : 'הפעל מאמן קולי'}>

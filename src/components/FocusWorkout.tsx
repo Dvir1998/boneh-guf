@@ -15,6 +15,7 @@ import { fmtSet } from '../lib/setFormat';
 import { fmtKg } from '../lib/store';
 import { ExImage, Sheet } from './ui';
 import { MusicPanel } from './MusicPlayer';
+import { WaterButton } from './WaterButton';
 import { CameraCoach } from './CameraCoach';
 import { specFor } from '../engine/form';
 
@@ -212,9 +213,12 @@ export function FocusWorkout(p: Props) {
               aria-label={specFor(ex.id) ? 'מאמן מצלמה: בודק את הטכניקה וסופר חזרות' : 'מצלמה: מראה וספירת חזרות'}>
               <Camera size={18} /> {specFor(ex.id) ? 'בדוק טכניקה' : 'מצלמה'}
             </button>
-            <div className="absolute bottom-3 right-3 left-3 flex items-center gap-2" role="status" aria-live="polite">
-              <img src={faceSrc(coach)} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
-              <span key={say} className="coach-bubble bubble-in !text-[13px] !py-1.5">{say}</span>
+            <div className="absolute bottom-3 right-3 left-3 flex items-end gap-2">
+              <div className="flex-1 min-w-0 flex items-center gap-2" role="status" aria-live="polite">
+                <img src={faceSrc(coach)} alt={COACHES[coach].he} className="w-11 h-11 rounded-full object-cover ring-2 ring-[#FFB347] shrink-0 coach-face" />
+                <span key={say} className="coach-bubble bubble-in !text-[13px] !py-1.5 min-w-0">{say}</span>
+              </div>
+              <div className="shrink-0"><WaterButton variant="pill" /></div>
             </div>
           </div>
 
@@ -362,6 +366,7 @@ function CoachStage(p: Props & { nextPhoto: ReturnType<typeof gymPhotoFor>; onCo
           <button className="focus-chip" onClick={p.onSkipRest}>דלג</button>
         </div>
       )}
+      {resting && rest && <WaterButton variant="stage" />}
 
       {p.askRir !== null && step && (
         <div className="w-full rounded-2xl p-2.5 text-center mt-3" style={{ background: 'rgba(255,255,255,.08)' }}>
