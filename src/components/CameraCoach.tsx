@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cleanReps, FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P, type RepRec, type SetSummary } from '../engine/form';
 import { CoachSpeaker, cueParts, countWord, loadCamClips, prefetchCamClips, prioOf, repsWord } from '../lib/coachSpeech';
 import { LandmarkSmoother } from '../lib/oneEuro';
+import { track } from '../lib/analytics';
 
 /** Result handed back when the person finishes. */
 export interface CoachResult { reps: number; good: number; total: number }
@@ -142,7 +143,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
       await v.play();
       const lm = await landmarker();
       coach.current = make(); smoother.current = new LandmarkSmoother();
-      setPhase('live');
+      setPhase('live'); track('cam-open');
       loop(lm);
     } catch (e) {
       const name = (e as Error)?.name;
@@ -213,6 +214,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
 
   function endSet() {
     const s = coach.current.summary();
+    if (s.reps > 0) track('cam-set');
     setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
     // fixed lines only, so the coach's recorded voice can say all of them
     const clean = s.clean === null ? '' : s.clean === s.reps ? (s.reps === 1 ? 'נקייה. מושלם' : 'כולן נקיות. מושלם') : 'יש מה לשפר בטכניקה';

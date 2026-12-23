@@ -10,6 +10,9 @@ const COLS = [['new', 'נכנסו לראשונה'], ['install', 'התקינו'],
 
 /** Usage blocks: label + the events in each, totalled over the whole period, every channel together. */
 export const USAGE = [
+  ['פעילים', [['wau', 'מכשירים פעילים (שבועי, סכום השבועות)'], ['mau', 'מכשירים פעילים (חודשי, סכום החודשים)']]],
+  ['סטודיו נעים', [['classes-open', 'פתחו שיעורים (יום־מכשיר)'], ['class-book', 'לחצו הרשמה לשיעור'], ['class-trial', 'לחצו שיעור ניסיון'], ['class-cal', 'הוסיפו ליומן'], ['timetable-open', 'פתחו מערכת שעות'], ['naim-member', 'מנויים'], ['naim-nonmember', 'לא מנויים'], ['machine-view', 'צפו בהסבר מכונה']]],
+  ['אימון ומאמן', [['cam-open', 'הפעלות מאמן מצלמה'], ['cam-set', 'סטים עם מאמן מצלמה'], ['water', 'כוסות מים באימון'], ['plan-start', 'התחילו תהליך אישי'], ['program-own', 'העלו תוכנית משלהם'], ['food-log', 'רשמו אוכל (יום־מכשיר)']]],
   ['חוזרים', [['ret-d1', 'חזרו למחרת'], ['ret-w1', 'חזרו אחרי שבוע'], ['ret-m1', 'חזרו אחרי חודש']]],
   ['מסכים (פתיחות ביום)', [['scr-workout', 'אימון'], ['scr-nutrition', 'תזונה'], ['scr-library', 'תרגילים'], ['scr-progress', 'התקדמות'], ['scr-settings', 'הגדרות']]],
   ['פיצ\'רים', [['workout-finish', 'אימונים שהסתיימו'], ['quick-workout', 'אימון מהיר'], ['ai-photo', 'צילום ארוחה'], ['ai-photo-fix', 'תיקון צילום במילים'], ['backup-on', 'הפעילו גיבוי'], ['explainer-open', 'פתחו סרטון הסבר'], ['explainer-done', 'צפו עד הסוף']]],

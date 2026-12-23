@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addGlass, glassesHe, useWaterToday } from '../lib/water';
+import { track } from '../lib/analytics';
 
 /** "I drank a glass" in one tap, mid-workout: logs to the day's water, buzzes, and offers undo for a few seconds. */
 export function WaterButton({ variant }: { variant: 'stage' | 'pill' | 'header' | 'rest' }) {
@@ -9,7 +10,7 @@ export function WaterButton({ variant }: { variant: 'stage' | 'pill' | 'header' 
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const tap = async () => {
-    const r = await addGlass();
+    const r = await addGlass(); track('water');
     navigator.vibrate?.(30);
     setToast(r);
     window.clearTimeout(timer.current);

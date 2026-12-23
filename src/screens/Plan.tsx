@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { track as trackEvent } from '../lib/analytics';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NumField, Sheet } from '../components/ui';
@@ -92,6 +93,7 @@ function PlanWizard({ profile, next, onDone }: { profile: Profile; next?: boolea
       chapter: chapterNext ?? (len?.totalWeeks ? old?.chapter ?? 1 : undefined),
       totalWeeks: len?.totalWeeks && weeks < len.totalWeeks ? len.totalWeeks : undefined,
     };
+    trackEvent('plan-start');
     await saveProfile({ ...profile, plan, goal: TRACKS[chosen].goal, targetKg: tg.unit === 'kg' && moving ? goalOk ?? tg.milestones[1] : profile.targetKg });
     if (waist && waist !== lastWaist?.waist) {
       const today = dayKey();

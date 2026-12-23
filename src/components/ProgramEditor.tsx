@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { track } from '../lib/analytics';
 import { Camera, ClipboardPaste, Pencil, Plus, Trash2 } from 'lucide-react';
 import { EXERCISES, EX_BY_ID } from '../content/exercises';
 import { MUSCLES } from '../content/muscles';
@@ -53,6 +54,7 @@ export function ProgramEditor({ open, onClose }: { open: boolean; onClose: () =>
     if (!editing) return;
     const p = toProgram(editing, profile.program?.name ?? 'התוכנית שלי');
     if (!p.days.length) { setErr('אין עדיין תרגילים שמורים — בחר תרגיל לכל שורה.'); return; }
+    if (!profile.program) track('program-own');
     await saveProfile({ ...profile, program: { ...p, created: profile.program?.created ?? p.created } });
     close();
   };

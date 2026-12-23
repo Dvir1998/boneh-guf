@@ -1,4 +1,5 @@
 import { ExerciseNote } from '../components/ExerciseNote';
+import { trackOnce } from '../lib/analytics';
 import { PlayCircle, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CameraCoach } from '../components/CameraCoach';
@@ -97,6 +98,7 @@ export function ExerciseView() {
         {(() => {
           const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);
           if (!where || !ex.places.includes('gym')) return null;
+          if (profile.gymId) trackOnce('machine-view', 'day', ex.id); // a studio machine's explanation, once a day per exercise
           return (
             <section className="rounded-2xl bg-black/25 p-3">
               <div className="font-bold mb-2">📍 {where}{profile.gymId ? ` · ${gymName(profile)}` : ''}</div>

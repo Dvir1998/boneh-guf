@@ -6,9 +6,24 @@
 export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
-export type EventName = 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog';
+export type EventName = 'classes-open' | 'class-book' | 'class-trial' | 'class-cal' | 'timetable-open' | 'naim-member' | 'naim-nonmember' |
+  'cam-open' | 'cam-set' | 'machine-view' | 'water' | 'food-log' | 'plan-start' | 'program-own' | 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog';
 
 export const EVENT_TITLE: Record<EventName, string> = {
+  'classes-open': 'פתח את שיעורי הסטודיו',
+  'class-book': 'לחץ להרשמה לשיעור (מנוי)',
+  'class-trial': 'לחץ לשיעור ניסיון',
+  'class-cal': 'הוסיף שיעור ליומן',
+  'timetable-open': 'פתח את מערכת השעות',
+  'naim-member': 'ענה: מנוי בסטודיו',
+  'naim-nonmember': 'ענה: לא מנוי',
+  'cam-open': 'הפעיל מאמן מצלמה',
+  'cam-set': 'סיים סט עם מאמן מצלמה',
+  'machine-view': 'צפה בהסבר מכונה בסטודיו',
+  water: 'שתה כוס מים באימון',
+  'food-log': 'רשם אוכל (פעם ביום)',
+  'plan-start': 'התחיל תהליך אישי',
+  'program-own': 'העלה תוכנית משלו',
   'backup-on': 'הפעיל גיבוי לענן',
   'ai-photo': 'צילם ארוחה',
   'ai-photo-fix': 'תיקן צילום ארוחה במילים',
@@ -95,6 +110,20 @@ export function trackScreen(tab: string) {
   ls.set(k, today); beacon(`scr-${tab}`);
 }
 
+/** Sunday-based week (Israel), YYYY-MM-DD of that Sunday. */
+export function weekOf(day: string): string {
+  const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() - d.getDay());
+  return d.toLocaleDateString('en-CA');
+}
+
+/** Counted at most once per period per phone (per `sub` too, e.g. per exercise): active users, not taps. */
+export function trackOnce(name: EventName, period: 'day' | 'ever' = 'day', sub = '') {
+  if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
+  const k = `sn-once-${name}${sub ? '-' + sub : ''}`, stamp = period === 'day' ? localDay() : '1';
+  if (ls.get(k) === stamp) return;
+  ls.set(k, stamp); track(name);
+}
+
 /** First visit / install / one open per day — each phone counts itself once, nothing identifies it. */
 async function countVisit(hasProfile: () => Promise<boolean>) {
   const ch = channelFrom(location.search);
@@ -109,6 +138,10 @@ async function countVisit(hasProfile: () => Promise<boolean>) {
   const today = localDay();
   if (ls.get('sn-open') !== today) {
     ls.set('sn-open', today); beacon('open'); beacon(`os-${osOf(navigator.userAgent)}`);
+    // active phones: each counts itself once a week and once a month — the "how many use it" numbers
+    const wk = weekOf(today), mo = today.slice(0, 7);
+    if (ls.get('sn-wau') !== wk) { ls.set('sn-wau', wk); beacon('wau'); }
+    if (ls.get('sn-mau') !== mo) { ls.set('sn-mau', mo); beacon('mau'); }
     const r = returnEvent(ls.get('sn-first') || today, today, (k) => !!ls.get(`sn-r-${k}`));
     if (r) { ls.set(`sn-r-${r.slice(4)}`, '1'); beacon(r); }
   }

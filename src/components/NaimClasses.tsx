@@ -1,5 +1,6 @@
 import { CalendarPlus, ExternalLink, RefreshCw, Star } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { track, trackOnce } from '../lib/analytics';
+import { useEffect, useMemo, useState } from 'react';
 import { Sheet } from './ui';
 import {
   bookUrl, calendarUrl, clashText, classify, classKey, fitClasses, ilToday, KIND_HE, spot, spotHe, title,
@@ -41,6 +42,7 @@ const pill = (state: string) =>
     : { background: 'rgba(127,127,127,.15)', color: 'var(--muted)' };
 
 export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useEffect(() => { if (open) trackOnce('classes-open'); }, [open]);
   const { profile, sessions } = useApp();
   const prefs = usePrefs();
   const { data, error, loading, reload } = useClasses(prefs.branch, open);
@@ -62,9 +64,11 @@ export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: ()
 
   const book = (c: NaimClass, member = prefs.member) => {
     if (member === undefined) { setAsk(c); return; }
+    if (prefs.member === undefined) track(member ? 'naim-member' : 'naim-nonmember'); // asked once: how many users are members
     const k = classify(c.name).kind;
     setPrefs({ member, booked: { ...prefs.booked, [k]: (prefs.booked[k] ?? 0) + 1 } });
     setAsk(null);
+    track(member ? 'class-book' : 'class-trial');
     window.open(bookUrl(c, member), '_blank', 'noopener');
   };
   const fav = (c: NaimClass) => {
@@ -92,7 +96,7 @@ export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: ()
             <p className="font-bold">לא הצלחנו לטעון את השיעורים כרגע</p>
             <p className="text-sm muted">אפשר לנסות שוב, או לפתוח את מערכת השעות של נעים.</p>
             <div className="flex gap-2"><button className="btn btn-ghost flex-1 !min-h-[44px]" onClick={reload}>נסה שוב</button>
-              <a className="btn btn-primary flex-1 !min-h-[44px]" href={TIMETABLE} target="_blank" rel="noopener noreferrer">מערכת השעות</a></div>
+              <a className="btn btn-primary flex-1 !min-h-[44px]" href={TIMETABLE} target="_blank" rel="noopener noreferrer" onClick={() => track('timetable-open')}>מערכת השעות</a></div>
           </div>
         )}
         {!data && !error && <div className="space-y-2" aria-busy>{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-2xl well animate-pulse" />)}</div>}
@@ -118,7 +122,7 @@ export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: ()
                     </div>
                     <div className="flex gap-2">
                       <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={() => book(f.c)}>{s.state === 'full' ? 'לרשימת המתנה' : 'להירשם'}</button>
-                      <a className="btn btn-ghost !min-h-[44px] !px-3" href={calendarUrl(f.c, branch.he)} target="_blank" rel="noopener noreferrer" aria-label="הוסף ליומן גוגל"><CalendarPlus size={18} /></a>
+                      <a className="btn btn-ghost !min-h-[44px] !px-3" href={calendarUrl(f.c, branch.he)} target="_blank" rel="noopener noreferrer" onClick={() => track('class-cal')} aria-label="הוסף ליומן גוגל"><CalendarPlus size={18} /></a>
                     </div>
                     {ask?.id === f.c.id && <MemberAsk onPick={(m) => book(f.c, m)} />}
                   </div>
@@ -164,7 +168,7 @@ export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: ()
                           <p className="text-xs muted"><span className="ltr">{c.start}–{c.end}</span> · {KIND_HE[classify(c.name).kind].he} · {spotHe(s, c)}</p>
                           <div className="flex gap-2">
                             <button className="btn btn-primary flex-1 !min-h-[44px]" onClick={() => book(c)}>{s.state === 'full' ? 'לרשימת המתנה' : 'להירשם'}</button>
-                            <a className="btn btn-ghost !min-h-[44px] !px-3" href={calendarUrl(c, branch.he)} target="_blank" rel="noopener noreferrer" aria-label="הוסף ליומן גוגל"><CalendarPlus size={18} /></a>
+                            <a className="btn btn-ghost !min-h-[44px] !px-3" href={calendarUrl(c, branch.he)} target="_blank" rel="noopener noreferrer" onClick={() => track('class-cal')} aria-label="הוסף ליומן גוגל"><CalendarPlus size={18} /></a>
                           </div>
                           {ask?.id === c.id && <MemberAsk onPick={(m) => book(c, m)} />}
                         </div>
@@ -181,7 +185,7 @@ export function NaimClassesSheet({ open, onClose }: { open: boolean; onClose: ()
           {prefs.member !== undefined
             ? <button className="underline muted min-h-[40px]" onClick={() => setPrefs({ member: !prefs.member })}>{prefs.member ? 'רשום כמנוי · לשנות' : 'לא מנוי · לשנות'}</button>
             : <span />}
-          <a className="flex items-center gap-1 underline text-amber-500 min-h-[40px]" href={TIMETABLE} target="_blank" rel="noopener noreferrer">מערכת השעות המלאה <ExternalLink size={14} /></a>
+          <a className="flex items-center gap-1 underline text-amber-500 min-h-[40px]" href={TIMETABLE} target="_blank" rel="noopener noreferrer" onClick={() => track('timetable-open')}>מערכת השעות המלאה <ExternalLink size={14} /></a>
         </div>
         <p className="text-[11px] muted">ההרשמה עצמה נעשית במערכת של נעים (Arbox). השיעורים המומלצים נבחרים לפי ימי האימון, השעות והמטרה שלך — וכל שיעור שתסמן בכוכב יעלה ראשון.</p>
       </div>

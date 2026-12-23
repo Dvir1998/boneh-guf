@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { trackOnce } from './analytics';
 import { FOODS, type FoodItem } from '../content/foods';
 import { db, type FoodEntry, type MealId } from '../data/db';
 import type { Profile } from '../engine/model';
@@ -43,6 +44,7 @@ export function useAllFoods(): FoodItem[] {
 }
 
 export async function addEntry(e: Omit<FoodEntry, 'id' | 'at'> & { at?: number }): Promise<FoodEntry> {
+  trackOnce('food-log'); // phones that log food, once a day
   const entry: FoodEntry = { ...e, id: uid(), at: e.at ?? Date.now() };
   if (!entry.alc) delete entry.alc;
   await db.food.put(entry);
