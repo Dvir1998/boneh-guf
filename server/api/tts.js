@@ -13,11 +13,11 @@ export default async function handler(req, res) {
     if (req.query?.which === '1') return res.status(200).json({ separateKey: !!process.env.TTS_GEMINI_KEY });
     return res.status(200).json((j.models || []).filter((m) => /tts|audio|speech/i.test(m.name)).map((m) => ({ name: m.name, methods: m.supportedGenerationMethods })));
   }
-  const { text, voice, model } = req.body || {};
+  const { text, voice, model, system } = req.body || {};
   if (!text || !voice || !model) return res.status(400).json({ error: 'args' });
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY() },
-    body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
+    body: JSON.stringify({ ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return res.status(r.status).json({ error: j?.error?.message?.slice(0, 1500) || 'fail', status: j?.error?.status });
