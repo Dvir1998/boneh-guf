@@ -220,7 +220,10 @@ async function gwCall(token, model, prompt, images, schema, name) {
 /** Try each Gemini model, then the gateway (images and text only). Returns {data, model} or {fail}. */
 async function runModels(req, parts, schema, timeout, gw) {
   let last = { error: 'no_model' };
-  for (const model of API_KEY() ? MODELS : []) {
+  // a 503 "high demand" from the light model usually clears within a second or two, so it gets a second try at the end
+  const order = [...MODELS, ...MODELS.filter((m) => /lite/.test(m))];
+  for (const [k, model] of (API_KEY() ? order : []).entries()) {
+    if (k >= MODELS.length) await new Promise((r) => setTimeout(r, 1500));
     try {
       const r = await gem(model, parts, schema, timeout);
       if (r.retry) continue;
