@@ -81,3 +81,49 @@ describe('app: menu', () => {
     expect(m.dishes[0].inc).toEqual(['x']);
   });
 });
+
+// @ts-expect-error — plain JS server module
+import { menuSignals, menuLink, openMenu } from '../server/lib/menu.js';
+import { afterEach, vi } from 'vitest';
+describe('server: opening menu links', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const page = (html: string, status = 200, headers: Record<string, string> = {}) => new Response(html, { status, headers: { 'content-type': 'text/html', ...headers } });
+  const web = (routes: Record<string, () => Response>) => vi.stubGlobal('fetch', async (u: URL | string) => (routes[String(u)] ?? (() => page('', 404)))());
+  const MENU = `<html><body>${'<p>המבורגר 68 ₪</p>'.repeat(8)}</body></html>`;
+
+  it('counts prices, however they are printed', () => {
+    expect(menuSignals('\u200f75.00 \u200f₪\nקולה 14 ש"ח\n₪61 בורגר')).toBe(3);
+    expect(menuSignals('שניצל // 54\nסלט – 48\n72\nהוקמה ב 1998')).toBe(3);
+    expect(menuSignals('ברוכים הבאים למסעדה שלנו, טלפון 03-5551234')).toBe(0);
+  });
+  it('finds the menu link on a home page, PDF first', () => {
+    expect(menuLink('<a href="/about">עלינו</a><a href="/food"><b>לתפריט</b></a><a href="/m.pdf">תפריט ערב</a>', 'https://1.1.1.1/')).toBe('https://1.1.1.1/m.pdf');
+    expect(menuLink('<a href="#menu">תפריט</a><a href="javascript:x()">menu</a>', 'https://1.1.1.1/')).toBe('');
+  });
+  it('a ready page never starts the browser; a home page is followed to its menu', async () => {
+    const render = vi.fn();
+    web({ 'https://1.1.1.1/': () => page('<a href="/menu">תפריט</a>'), 'https://1.1.1.1/menu': () => page(MENU) });
+    expect((await openMenu('https://1.1.1.1/', render)).url).toBe('https://1.1.1.1/menu');
+    expect(render).not.toHaveBeenCalled();
+  });
+  it('an empty page is opened in the browser, and its requests cannot reach private networks', async () => {
+    web({ 'https://1.1.1.1/app': () => page('<div id="root"></div>') });
+    const render = vi.fn(async (_u: string, allowed: (x: string) => Promise<boolean>) => {
+      expect(await allowed('http://169.254.169.254/latest')).toBe(false); expect(await allowed('http://127.0.0.1:9001/')).toBe(false); expect(await allowed('https://8.8.8.8/x')).toBe(true);
+      return { text: 'בורגר 68 ₪', title: 't', url: 'https://1.1.1.1/app' };
+    });
+    expect(await openMenu('https://1.1.1.1/app', render)).toMatchObject({ kind: 'text', text: 'בורגר 68 ₪' });
+  });
+  it('a site that refuses visitors stays closed: no second way in', async () => {
+    const render = vi.fn();
+    web({ 'https://1.1.1.1/a': () => page('', 403), 'https://1.1.1.1/b': () => page('', 202, { 'x-amzn-waf-action': 'challenge' }) });
+    expect((await openMenu('https://1.1.1.1/a', render)).error).toBe('blocked');
+    expect((await openMenu('https://1.1.1.1/b', render)).error).toBe('blocked');
+    expect(render).not.toHaveBeenCalled();
+  });
+  it('says when the restaurant is closed, and survives a browser crash', async () => {
+    web({ 'https://1.1.1.1/app': () => page('') });
+    expect(await openMenu('https://1.1.1.1/app', async () => ({ error: 'closed', detail: 'x' }))).toMatchObject({ error: 'closed' });
+    expect(await openMenu('https://1.1.1.1/app', async () => { throw new Error('crash'); })).toMatchObject({ error: 'spa' });
+  });
+});

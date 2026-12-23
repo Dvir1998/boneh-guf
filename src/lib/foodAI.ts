@@ -112,10 +112,12 @@ const ERR: Record<string, string> = {
   timeout: 'הניתוח לקח יותר מדי זמן — נסה שוב.',
   image: 'התמונה לא תקינה — נסה לצלם שוב.',
   url: 'הקישור לא נראה כמו קישור לתפריט. בדקו שהעתקתם אותו במלואו.',
-  menu_fetch: 'לא הצלחתי לפתוח את אתר התפריט. צלמו את התפריט במקום.',
+  menu_fetch: 'האתר לא ענה. אפשר לנסות שוב עוד רגע.',
   menu_big: 'קובץ התפריט גדול מדי. צלמו את העמודים שאתם צריכים.',
   menu_type: 'הקישור לא מוביל לתפריט שאפשר לקרוא. צלמו את התפריט במקום.',
-  menu_spa: 'אתר התפריט הזה לא נותן לקרוא אותו מבחוץ. פתחו אותו בטלפון, צלמו מסך של העמודים הרלוונטיים והעלו אותם.',
+  menu_spa: 'פתחתי את האתר אבל לא מצאתי בו רשימת מנות.',
+  menu_blocked: 'האתר הזה חוסם פתיחה משרתים, ורק טלפון של אדם נכנס אליו.',
+  menu_closed: 'המסעדה סגורה כרגע, והאתר שלה לא מציג תפריט כשהיא סגורה.',
   order: 'כתבו מה הזמנתם, או בחרו מנה מהתפריט.',
 };
 
@@ -132,7 +134,7 @@ export async function postAI(body: Record<string, unknown>, timeoutMs = 75_000) 
     res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   } catch { throw new Error('לא הצלחתי להגיע לשרת הניתוח — בדוק חיבור ונסה שוב.'); }
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(ERR[j.error] ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
+  if (!res.ok) throw new Error((j.error === 'menu_closed' && j.detail ? `${ERR.menu_closed} באתר כתוב: "${String(j.detail).slice(0, 120)}"` : ERR[j.error]) ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
   if (!j.cached) await setMeta('aiUses', { day: new Date().toDateString(), n: (await usesToday()) + 1 });
   return j;
 }

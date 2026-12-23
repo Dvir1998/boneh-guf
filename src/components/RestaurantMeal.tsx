@@ -63,7 +63,7 @@ export function RestaurantMeal({ date }: { date: string }) {
 
   const start = () => {
     setOpen(true); setStep('start'); setErr(''); setBusy(''); setMenu(EMPTY); setName(''); setQ(''); setLink(''); setMq(''); setSection(''); setSort('menu');
-    setQty({}); setNote(''); setPlate(null); setRes(null); setFromMenuOnly(false); setDraft(null); setBuildFor(null); setBuilt({}); setViaBuild(false);
+    setQty({}); setNote(''); setStuck(''); setPlate(null); setRes(null); setFromMenuOnly(false); setDraft(null); setBuildFor(null); setBuilt({}); setViaBuild(false);
     track('resto-open');
     foodAIStatus();
   };
@@ -74,17 +74,17 @@ export function RestaurantMeal({ date }: { date: string }) {
     if (m.dishes.length) rememberMenu({ ...m, name: m.name || name || q.trim() });
     if (how === 'new') track('resto-menu');
   };
+  // a link that didn't open: the person's own phone can always open it, so the next step is one tap away
+  const [stuck, setStuck] = useState('');
   const run = async (label: string, fn: () => Promise<void>) => {
-    setErr(''); setBusy(label);
+    setErr(''); setStuck(''); setBusy(label);
     try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : 'משהו השתבש — נסו שוב.'); }
     setBusy('');
   };
 
   // menu photos: up to 3 pages (or screenshots of the menu site). Bigger than plate photos — small print must stay readable.
-  const onMenuPhotos = (files: FileList) => run('קורא את התפריט… (עד חצי דקה)', async () => {
-    const list = [...files].slice(0, 3);
-    const imgs = await Promise.all(list.map((f) => photoToJpeg(f, 1600).then((x) => x.b64)));
-    const m = await readMenuPhotos(imgs, name || q.trim());
+  const onMenuPhotos = (files: FileList) => run('קורא את התפריט… (עד דקה)', async () => {
+    const m = await readMenuPhotos([...files], name || q.trim());
     if (m.notMenu) throw new Error('לא זיהיתי תפריט בתמונה. צלמו את דף התפריט ישר, באור טוב, כשהטקסט חד.');
     // more pages of a menu that is already open are added to it
     const merged = step === 'menu' && menu.dishes.length ? mergeLocal(menu, m) : m;
@@ -99,9 +99,12 @@ export function RestaurantMeal({ date }: { date: string }) {
     await openLink(url);
   });
   const openLink = async (url: string) => {
-    setBusy('פותח את התפריט מהאתר… (עד חצי דקה)');
-    const m = await readMenuLink(url);
-    if (m.notMenu || !m.dishes.length) throw new Error('באתר הזה לא מצאתי תפריט. צלמו מסך של התפריט באתר והעלו אותו.');
+    setBusy('פותח את האתר וקורא את כל המנות… (עד דקה וחצי, רק בפעם הראשונה)');
+    let m;
+    try {
+      m = await readMenuLink(url);
+      if (m.notMenu || !m.dishes.length) throw new Error('פתחתי את האתר אבל לא מצאתי בו רשימת מנות.');
+    } catch (e) { setStuck(url); throw e; }
     showMenu(m, m.cached ? 'shared' : 'new');
   };
   const onLink = () => run('פותח את התפריט מהאתר…', async () => {
@@ -164,6 +167,16 @@ export function RestaurantMeal({ date }: { date: string }) {
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>
         {busy && <p className="text-center font-bold py-3" role="status">{busy}</p>}
         {err && <p className="text-amber-300 mb-3" role="alert">{err}</p>}
+        {stuck && !busy && (
+          <div className="rounded-2xl well p-3 mb-3 space-y-2">
+            <p className="text-sm"><b>אצלכם בטלפון הוא כן ייפתח.</b> פתחו, היכנסו לתפריט, צלמו מסך וחזרו לכאן.</p>
+            <div className="flex gap-2">
+              <a className="btn btn-ghost flex-1" href={stuck} target="_blank" rel="noopener noreferrer">1. פתחו את האתר</a>
+              <button className="btn btn-primary flex-1" onClick={() => menuIn.current?.click()}>2. העלו צילומים</button>
+            </div>
+            <p className="text-xs muted">באייפון, בספארי: אחרי צילום מסך לוחצים עליו ← ״עמוד מלא״ ← שמירה. גם קובץ PDF מתקבל.</p>
+          </div>
+        )}
 
         {step === 'start' && !busy && (
           <div className="space-y-3">
@@ -312,7 +325,7 @@ export function RestaurantMeal({ date }: { date: string }) {
         )}
       </Sheet>
 
-      <input ref={menuIn} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; if (f?.length) onMenuPhotos(f); e.target.value = ''; }} />
+      <input ref={menuIn} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { const f = e.target.files; if (f?.length) onMenuPhotos(f); e.target.value = ''; }} />
       <input ref={qrIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onQr(f); e.target.value = ''; }} />
       <input ref={plateIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPlate(f); e.target.value = ''; }} />
     </>

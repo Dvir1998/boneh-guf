@@ -74,7 +74,7 @@ export function urlKey(u) {
   try {
     const x = new URL(u);
     x.hash = '';
-    for (const p of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$|table|t$)/i.test(p)) x.searchParams.delete(p);
+    for (const p of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$|table|t$|step$|locale$)/i.test(p)) x.searchParams.delete(p);
     return `url:${createHash('sha256').update(x.host.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') + x.search).digest('hex').slice(0, 32)}`;
   } catch { return ''; }
 }
@@ -108,7 +108,7 @@ function privateIp(ip) {
     || (a === 100 && b >= 64 && b <= 127) || a >= 224;
 }
 
-async function safeUrl(raw) {
+export async function safeUrl(raw) {
   let u;
   try { u = new URL(String(raw).trim()); } catch { return null; }
   if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null;
@@ -120,18 +120,31 @@ async function safeUrl(raw) {
   return u;
 }
 
+/** How much a text looks like a menu: the number of prices in it. */
+export function menuSignals(text) {
+  const t = String(text || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ');
+  const marked = (t.match(/(?:₪|NIS|ILS)\s?\d{1,3}|\d{1,3}(?:[.,]\d{1,2})?\s?(?:₪|ש[״"'׳]{0,2}ח(?![א-ת])|שקל|NIS|ILS)|"price"\s*:\s*"?\d/gi) || []).length;
+  // menus that print bare numbers: a line that is only a price, or a dish that ends with one
+  const bare = (t.match(/^(?:\/\/\s*)?\d{2,3}(?:\s*[\/|]\s*\d{2,3})?$|[א-ת"')]\s*(?:\/\/|\||[-–—])\s*\d{2,3}$/gm) || []).length;
+  return Math.max(marked, bare);
+}
+
 /** Visible text of a page, plus the data blocks many menu sites embed (JSON-LD, Next.js data). */
 export function pageText(html) {
   const blocks = [];
   for (const m of html.matchAll(/<script[^>]+type=["']application\/(?:ld\+)?json["'][^>]*>([\s\S]*?)<\/script>/gi)) blocks.push(m[1]);
   const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
   const og = (html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i) || [])[1] || '';
-  const text = html.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|td|section)>/gi, '\n')
+  const text = html.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|td|section)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;|&gt;/g, ' ')
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
   const data = blocks.join('\n').replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\s+/g, ' ');
   return { title: `${og} ${title}`.replace(/\s+/g, ' ').trim().slice(0, 120), text: text.slice(0, 30000), data: data.slice(0, 30000) };
 }
+
+// says who it is, in the plain fetch and in the browser alike: no posing as an iPhone. A site that still refuses stays closed
+export const WHO = 'compatible; SetNaim/1.0; menu reader opened by a diner; +https://dvir1998.github.io/boneh-guf/';
+export const UA = `Mozilla/5.0 (${WHO})`;
 
 /** Fetch what a menu link points at: an image or PDF (read by the model as is), or a page (its text). */
 export async function fetchMenu(raw) {
@@ -140,14 +153,15 @@ export async function fetchMenu(raw) {
   for (let hop = 0; hop < 4; hop++) {
     let r;
     try {
-      r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.6' } });
+      r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { 'User-Agent': UA, 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.6' } });
     } catch { return { error: 'fetch' }; }
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
       u = await safeUrl(new URL(r.headers.get('location'), u).href);
       if (!u) return { error: 'url' };
       continue;
     }
-    if (!r.ok) return { error: 'fetch', status: r.status };
+    if (/challenge|captcha/i.test(`${r.headers.get('x-amzn-waf-action')} ${r.headers.get('cf-mitigated')}`)) return { error: 'blocked', status: r.status };
+    if (!r.ok) return { error: [401, 403, 429].includes(r.status) ? 'blocked' : 'fetch', status: r.status };
     const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const len = Number(r.headers.get('content-length') || 0);
     if (len > 8_000_000) return { error: 'big' };
@@ -156,11 +170,54 @@ export async function fetchMenu(raw) {
     if (type === 'application/pdf' || buf.subarray(0, 4).toString() === '%PDF') return { kind: 'pdf', mime: 'application/pdf', b64: buf.toString('base64'), url: u.href };
     if (/^image\/(jpeg|png|webp)$/.test(type)) return { kind: 'image', mime: type, b64: buf.toString('base64'), url: u.href };
     if (type.includes('html') || type.startsWith('text/') || !type) {
-      const page = pageText(buf.toString('utf8'));
-      if (page.text.length + page.data.length < 250) return { error: 'spa', url: u.href, title: page.title };
-      return { kind: 'text', ...page, url: u.href };
+      const html = buf.toString('utf8');
+      const page = pageText(html);
+      return { kind: 'text', ...page, url: u.href, link: menuLink(html, u.href) };
     }
     return { error: 'type' };
   }
   return { error: 'fetch' };
+}
+
+/** The link that says "menu" on a restaurant's home page (a PDF first). */
+export function menuLink(html, base) {
+  const here = base.split('#')[0], out = [];
+  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#][^"']*)["'][^>]*>([\s\S]{0,400}?)<\/a>/gi)) {
+    let u; try { u = new URL(m[1].replace(/&amp;/g, '&'), base); } catch { continue; }
+    const t = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/^https?:$/.test(u.protocol) || u.href.split('#')[0] === here || t.length > 40) continue;
+    if (/תפריט|\bmenu\b/i.test(t) || /\/(menu|תפריט)(\/|$|[.?])/i.test(decodeURIComponentSafe(u.pathname))) out.push(u.href);
+  }
+  return out.find((x) => /\.pdf($|\?)/i.test(x)) || out[0] || '';
+}
+const decodeURIComponentSafe = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+
+/** Open a menu link, whatever it is: a file, a ready page, a page that loads its dishes later, or a page whose menu is a picture. */
+export async function openMenu(raw, render) {
+  let first = await fetchMenu(raw);
+  if (first.error && first.error !== 'fetch') return first;
+  if (first.kind && first.kind !== 'text') return first;
+  if (first.kind === 'text' && menuSignals(`${first.text}\n${first.data}`) >= 6) return first;
+  if (first.link) { // a home page that links to its menu
+    const next = await fetchMenu(first.link);
+    if (next.kind && next.kind !== 'text') return next;
+    if (next.kind === 'text') { if (menuSignals(`${next.text}\n${next.data}`) >= 6) return next; first = next; }
+  }
+  const hosts = new Map(); // one DNS check per host
+  const allowed = (x) => { let h; try { h = new URL(x).host; } catch { return Promise.resolve(false); } if (!hosts.has(h)) hosts.set(h, safeUrl(x).then(Boolean, () => false)); return hosts.get(h); };
+  let url = first.url || raw, r = null;
+  for (let hop = 0; hop < 2; hop++) {
+    try { r = await render(url, allowed); } catch (e) { console.warn('render', e?.message); r = null; break; }
+    if (!r.follow) break;
+    const next = await fetchMenu(r.follow);
+    if (next.kind && next.kind !== 'text') return next;
+    if (next.kind === 'text' && menuSignals(`${next.text}\n${next.data}`) >= 6) return next;
+    if (next.error && next.error !== 'fetch') break;
+    url = next.url || r.follow; r = null;
+  }
+  if (r?.text && !r.shots) return { kind: 'text', title: r.title, text: r.text, data: '', url: r.url };
+  if (r?.shots?.length) return { kind: 'shots', shots: r.shots, text: r.text, title: r.title, url: r.url };
+  if (r?.error) return r;
+  if (first.kind === 'text' && first.text.length + first.data.length >= 250) return first;
+  return { error: first.error || 'spa', url, title: first.title || '' };
 }

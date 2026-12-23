@@ -3,7 +3,7 @@
  * and get the same editable item list a plate photo gives. Menus are public information, so read menus are shared
  * (on our server, by link or restaurant name) — the next person at that restaurant doesn't need to photograph it again.
  */
-import { FOOD_AI_URL, postAI, type PlateItem, type PlateResult } from './foodAI';
+import { FOOD_AI_URL, photoToJpeg, postAI, type PlateItem, type PlateResult } from './foodAI';
 import { norm } from './foodSearch';
 
 export interface Dish { name: string; section: string; desc: string; price: number; grams: number; kcal: number; p: number; c: number; f: number; stated: boolean; inc: string[] }
@@ -46,12 +46,34 @@ export function quickItems(picked: Picked[]): PlateItem[] {
 
 // ---------- server ----------
 
-export async function readMenuPhotos(images: string[], restaurant: string): Promise<Menu & { notMenu?: boolean }> {
-  const j = await postAI({ kind: 'menu', images, restaurant: restaurant.slice(0, 50) }, 90_000);
+const b64Of = (f: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error('הקובץ לא נקרא. נסו שוב.')); r.readAsDataURL(f); });
+
+/** One picked file → readable pages. A long "full page" screenshot is cut into pieces, so the small print survives shrinking. */
+async function pagesOf(f: File): Promise<string[]> {
+  const bmp = await createImageBitmap(f).catch(() => null);
+  const tall = bmp && bmp.height > bmp.width * 3;
+  if (!bmp || !tall) { bmp?.close(); return [(await photoToJpeg(f, 1600)).b64]; }
+  const parts = Math.min(3, Math.ceil(bmp.height / (bmp.width * 2.4))), h = Math.ceil(bmp.height / parts), out: string[] = [];
+  for (let i = 0; i < parts; i++) {
+    const cv = document.createElement('canvas'), k = Math.min(1, 900 / bmp.width);
+    const y = i * h, ph = Math.min(h, bmp.height - y);
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(ph * k);
+    cv.getContext('2d')!.drawImage(bmp, 0, y, bmp.width, ph, 0, 0, cv.width, cv.height);
+    out.push(cv.toDataURL('image/jpeg', 0.75).split(',')[1]);
+  }
+  bmp.close();
+  return out;
+}
+
+/** Menu photos, screenshots, or the PDF an iPhone saves for a full-page capture. */
+export async function readMenuPhotos(files: File[], restaurant: string): Promise<Menu & { notMenu?: boolean }> {
+  const name = restaurant.slice(0, 50), pdf = files.find((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  if (pdf && pdf.size > 2_900_000) throw new Error('הקובץ גדול מדי. העלו צילומי מסך במקום.');
+  const j = await postAI(pdf ? { kind: 'menu', pdf: await b64Of(pdf), restaurant: name } : { kind: 'menu', images: (await Promise.all(files.slice(0, 3).map(pagesOf))).flat().slice(0, 3), restaurant: name }, 150_000);
   return { ...toMenu(j), notMenu: !!j.notMenu };
 }
 export async function readMenuLink(url: string): Promise<Menu & { notMenu?: boolean }> {
-  const j = await postAI({ kind: 'menu', url: url.slice(0, 2000) }, 90_000);
+  const j = await postAI({ kind: 'menu', url: url.slice(0, 2000) }, 200_000);
   return { ...toMenu(j), notMenu: !!j.notMenu };
 }
 export async function findMenus(q: string): Promise<MenuHit[]> {

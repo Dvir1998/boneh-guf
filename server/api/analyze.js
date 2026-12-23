@@ -1,6 +1,6 @@
 // סט נעים — food photo analysis. The Gemini key lives only here (env GEMINI_API_KEY), never in the app.
 import { bump, ipKey, rpc, sbReady } from '../lib/sb.js';
-import { MENU_PROMPT, MENU_SCHEMA, cleanMenu, mergeMenus, nameKey, urlKey, orderPrompt, fetchMenu } from '../lib/menu.js';
+import { MENU_PROMPT, MENU_SCHEMA, cleanMenu, mergeMenus, nameKey, urlKey, orderPrompt, openMenu } from '../lib/menu.js';
 
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean);
@@ -243,7 +243,9 @@ async function runModels(req, parts, schema, timeout, gw) {
 }
 
 const okB64 = (x) => typeof x === 'string' && x.length >= 1000 && x.length <= MAX_B64 && /^[A-Za-z0-9+/=]+$/.test(x.slice(0, 200));
-const MENU_ERR = { url: 'url', fetch: 'menu_fetch', big: 'menu_big', type: 'menu_type', spa: 'menu_spa' };
+const MENU_ERR = { url: 'url', fetch: 'menu_fetch', big: 'menu_big', type: 'menu_type', spa: 'menu_spa', blocked: 'menu_blocked', closed: 'menu_closed' };
+let renderer; // the browser is heavy: loaded only when a link needs it
+const render = async (...a) => (await (renderer ??= import('../lib/render.js'))).renderMenu(...a);
 
 async function cacheGet(k) { if (!k || !sbReady()) return null; try { return await rpc('menu_get', { p_k: k }); } catch { return null; } }
 async function cachePut(k, menu) {
@@ -254,7 +256,7 @@ async function cachePut(k, menu) {
 
 /** Read a menu: photos (1–3), or a link (QR code). Shared cache first — a menu someone already read costs nothing. */
 async function readMenu(req, res, body) {
-  const { url = '', images = [], restaurant = '' } = body;
+  const { url = '', images = [], pdf = '', restaurant = '' } = body;
   const typed = str(restaurant, 50);
   let parts, gw, uk = '';
   if (url) {
@@ -262,16 +264,24 @@ async function readMenu(req, res, body) {
     if (!uk) return res.status(400).json({ error: 'url' });
     const hit = await cacheGet(uk);
     if (hit?.dishes?.length) return res.status(200).json({ ...hit, key: uk, cached: true });
-    const got = await fetchMenu(url);
-    if (got.error) return res.status(422).json({ error: MENU_ERR[got.error] || 'menu_fetch', title: got.title || '' });
+    const got = await openMenu(url, render);
+    if (got.error) return res.status(422).json({ error: MENU_ERR[got.error] || 'menu_fetch', title: got.title || '', detail: got.detail || '' });
     if (got.kind === 'text') {
       const txt = `${MENU_PROMPT}\nThe menu below was read from the restaurant's web page (${got.url}). Page title: ${got.title}\n--- visible text ---\n${got.text}\n--- embedded data ---\n${got.data}`;
       parts = [{ text: txt }];
       gw = { prompt: txt, images: [], name: 'menu' };
+    } else if (got.kind === 'shots') {
+      const txt = `${MENU_PROMPT}\nThese are screenshots of the restaurant's web page (${got.url}), title: ${got.title}. If the page shows no dishes, set not_menu.\n--- text on the page ---\n${got.text}`;
+      parts = [{ text: txt }, ...got.shots.map((b) => ({ inline_data: { mime_type: 'image/jpeg', data: b } }))];
+      gw = { prompt: txt, images: got.shots.map((b) => ({ mime: 'image/jpeg', b64: b })), name: 'menu' };
     } else {
       parts = [{ text: MENU_PROMPT }, { inline_data: { mime_type: got.mime, data: got.b64 } }];
       gw = got.kind === 'image' ? { prompt: MENU_PROMPT, images: [{ mime: got.mime, b64: got.b64 }], name: 'menu' } : null;
     }
+  } else if (pdf) { // an iPhone "full page" capture is saved as a PDF
+    if (typeof pdf !== 'string' || pdf.length < 1000 || pdf.length > 4_000_000 || !/^[A-Za-z0-9+/=]+$/.test(pdf.slice(0, 200)) || !Buffer.from(pdf.slice(0, 8), 'base64').toString('latin1').startsWith('%PDF')) return res.status(400).json({ error: 'image' });
+    parts = [{ text: MENU_PROMPT + (typed ? `\nThe person says the restaurant is: ${typed}` : '') }, { inline_data: { mime_type: 'application/pdf', data: pdf } }];
+    gw = null;
   } else {
     const imgs = (Array.isArray(images) ? images : []).slice(0, 3);
     if (!imgs.length || !imgs.every(okB64)) return res.status(400).json({ error: 'image' });
@@ -279,7 +289,7 @@ async function readMenu(req, res, body) {
     parts = [{ text: prompt }, ...imgs.map((b) => ({ inline_data: { mime_type: 'image/jpeg', data: b } }))];
     gw = { prompt, images: imgs.map((b) => ({ mime: 'image/jpeg', b64: b })), name: 'menu' };
   }
-  const r = await runModels(req, parts, MENU_SCHEMA, 60_000, gw);
+  const r = await runModels(req, parts, MENU_SCHEMA, 80_000, gw);
   if (r.fail) return res.status(r.fail.error === 'quota' ? 429 : 502).json(r.fail);
   let menu = cleanMenu(r.data);
   if (menu.notMenu) return res.status(200).json({ notMenu: true, dishes: [] });
