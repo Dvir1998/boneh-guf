@@ -111,18 +111,29 @@ const ERR: Record<string, string> = {
   not_configured: 'ניתוח התמונות עוד לא הופעל בשרת.',
   timeout: 'הניתוח לקח יותר מדי זמן — נסה שוב.',
   image: 'התמונה לא תקינה — נסה לצלם שוב.',
+  url: 'הקישור לא נראה כמו קישור לתפריט. בדקו שהעתקתם אותו במלואו.',
+  menu_fetch: 'לא הצלחתי לפתוח את אתר התפריט. צלמו את התפריט במקום.',
+  menu_big: 'קובץ התפריט גדול מדי. צלמו את העמודים שאתם צריכים.',
+  menu_type: 'הקישור לא מוביל לתפריט שאפשר לקרוא. צלמו את התפריט במקום.',
+  menu_spa: 'אתר התפריט הזה לא נותן לקרוא אותו מבחוץ. פתחו אותו בטלפון, צלמו מסך של העמודים הרלוונטיים והעלו אותם.',
+  order: 'כתבו מה הזמנתם, או בחרו מנה מהתפריט.',
 };
 
 async function callAI(b64: string, hint: string, kind: 'plate' | 'label' | 'name' | 'program') {
-  if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} צילומים היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
+  return postAI({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200), kind });
+}
+
+/** One AI request to our server. Counts against today's quota only when the AI actually ran (a cached menu is free). */
+export async function postAI(body: Record<string, unknown>, timeoutMs = 75_000) {
+  if ((await usesToday()) >= DAILY_LIMIT) throw new Error(`הגעת ל־${DAILY_LIMIT} ניתוחי AI היום. מחר אפשר שוב — בינתיים אפשר להוסיף ידנית.`);
   if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט — הניתוח צריך רשת. אפשר להוסיף ידנית.');
   let res: Response;
   try {
-    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: b64, mime: 'image/jpeg', hint: hint.slice(0, 200), kind }), signal: AbortSignal.timeout(75_000) });
+    res = await fetch(FOOD_AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   } catch { throw new Error('לא הצלחתי להגיע לשרת הניתוח — בדוק חיבור ונסה שוב.'); }
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(ERR[j.error] ?? 'הניתוח נכשל — נסה שוב, או הוסף ידנית.');
-  await setMeta('aiUses', { day: new Date().toDateString(), n: (await usesToday()) + 1 });
+  if (!j.cached) await setMeta('aiUses', { day: new Date().toDateString(), n: (await usesToday()) + 1 });
   return j;
 }
 

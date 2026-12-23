@@ -97,3 +97,29 @@ export async function tuneCamera(track: MediaStreamTrack): Promise<{ torch: bool
   for (const a of adv) await track.applyConstraints({ advanced: [a as any] }).catch(() => {});
   return { torch: !!caps.torch };
 }
+
+let qrCached: Promise<Detector> | null = null;
+/** A QR-code reader (menus on restaurant tables). Native where the phone has one, ZXing otherwise. */
+export function getQrDetector(): Promise<Detector> {
+  qrCached ??= (async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const BD = (globalThis as any).BarcodeDetector;
+    if (BD) {
+      try { if (((await BD.getSupportedFormats?.()) ?? []).includes('qr_code')) return new BD({ formats: ['qr_code'] }); } catch { /* fall through */ }
+    }
+    const { BarcodeDetector, prepareZXingModule } = await import('barcode-detector/ponyfill');
+    await prepareZXingModule({
+      overrides: { locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? wasmUrl : prefix + path) },
+      fireImmediately: true,
+    });
+    return new BarcodeDetector({ formats: ['qr_code'] });
+  })().catch((e) => { qrCached = null; throw e; });
+  return qrCached;
+}
+
+/** The text of the first QR code in a photo, or null. */
+export async function readQrFromPhoto(file: Blob): Promise<string | null> {
+  const det = await getQrDetector();
+  const bmp = await createImageBitmap(file);
+  try { return (await det.detect(bmp))[0]?.rawValue ?? null; } finally { bmp.close?.(); }
+}

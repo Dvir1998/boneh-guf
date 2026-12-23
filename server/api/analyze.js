@@ -1,5 +1,6 @@
 // סט נעים — food photo analysis. The Gemini key lives only here (env GEMINI_API_KEY), never in the app.
-import { bump, ipKey } from '../lib/sb.js';
+import { bump, ipKey, rpc, sbReady } from '../lib/sb.js';
+import { MENU_PROMPT, MENU_SCHEMA, cleanMenu, mergeMenus, nameKey, urlKey, orderPrompt, fetchMenu } from '../lib/menu.js';
 
 const ORIGINS = new Set(['https://dvir1998.github.io', 'http://localhost:4173', 'http://localhost:5173']);
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean);
@@ -146,12 +147,17 @@ async function callGemini(model, image, mime, hint, kind = 'plate') {
   const parts = kind === 'name'
     ? [{ text: `${NAME_PROMPT}\nProduct: ${hint}` }]
     : [{ text: (kind === 'program' ? PROGRAM_PROMPT : label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '') }, { inline_data: { mime_type: mime, data: image } }];
+  return gem(model, parts, kind === 'program' ? PROGRAM_SCHEMA : label ? LABEL_SCHEMA : SCHEMA, kind === 'name' ? 12_000 : kind === 'program' ? 40_000 : 20_000);
+}
+
+/** One Gemini call with any parts and schema. {retry} = try the next model, {error} = upstream said no, {data} = parsed JSON. */
+async function gem(model, parts, schema, timeout) {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY() },
     body: JSON.stringify({ contents: [{ parts }], // low thinking: a plate needs looking, not long reasoning — ~5–10 s instead of ~35 s
-    generationConfig: { responseMimeType: 'application/json', responseSchema: kind === 'program' ? PROGRAM_SCHEMA : label ? LABEL_SCHEMA : SCHEMA, temperature: 0.1, thinkingConfig: { thinkingLevel: 'low' } } }),
-    signal: AbortSignal.timeout(kind === 'name' ? 12_000 : kind === 'program' ? 40_000 : 20_000),
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1, thinkingConfig: { thinkingLevel: 'low' } } }),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -187,15 +193,19 @@ const gatewayToken = (req) => req.headers['x-vercel-oidc-token'] || process.env.
 async function callGateway(token, model, image, mime, hint, kind = 'plate') {
   const label = kind === 'label' || kind === 'name';
   const prompt = kind === 'name' ? `${NAME_PROMPT}\nProduct: ${hint}` : (label ? LABEL_PROMPT : PROMPT) + (hint ? `\nUser note: ${hint}` : '');
-  const content = kind === 'name' ? prompt : [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mime};base64,${image}` } }];
+  return gwCall(token, model, prompt, kind === 'name' ? [] : [{ mime, b64: image }], label ? LABEL_SCHEMA : SCHEMA, label ? 'label' : 'plate');
+}
+
+async function gwCall(token, model, prompt, images, schema, name) {
+  const content = images.length ? [{ type: 'text', text: prompt }, ...images.map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${i.b64}` } }))] : prompt;
   const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
       model, temperature: 0.2, messages: [{ role: 'user', content }],
-      response_format: { type: 'json_schema', json_schema: { name: label ? 'label' : 'plate', schema: toJsonSchema(label ? LABEL_SCHEMA : SCHEMA) } },
+      response_format: { type: 'json_schema', json_schema: { name, schema: toJsonSchema(schema) } },
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -205,6 +215,93 @@ async function callGateway(token, model, image, mime, hint, kind = 'plate') {
   const j = await res.json();
   const text = String(j?.choices?.[0]?.message?.content ?? '').replace(/^```(?:json)?\s*|\s*```$/g, '');
   return { data: JSON.parse(text) };
+}
+
+/** Try each Gemini model, then the gateway (images and text only). Returns {data, model} or {fail}. */
+async function runModels(req, parts, schema, timeout, gw) {
+  let last = { error: 'no_model' };
+  for (const model of API_KEY() ? MODELS : []) {
+    try {
+      const r = await gem(model, parts, schema, timeout);
+      if (r.retry) continue;
+      if (r.error) { last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, reason: r.reason, model }; if ([403, 429, 500, 503, 504].includes(r.error)) continue; return { fail: last }; }
+      return { data: r.data, model };
+    } catch (e) { last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream', model }; }
+  }
+  const token = gatewayToken(req);
+  for (const model of token && gw ? GATEWAY_MODELS : []) {
+    try {
+      const r = await gwCall(token, model, gw.prompt, gw.images, schema, gw.name);
+      if (r.error) { last = { error: r.error === 429 ? 'quota' : 'upstream', status: r.error, model }; continue; }
+      return { data: r.data, model, via: 'gateway' };
+    } catch (e) { last = { error: e?.name === 'TimeoutError' ? 'timeout' : 'upstream', model }; }
+  }
+  return { fail: last };
+}
+
+const okB64 = (x) => typeof x === 'string' && x.length >= 1000 && x.length <= MAX_B64 && /^[A-Za-z0-9+/=]+$/.test(x.slice(0, 200));
+const MENU_ERR = { url: 'url', fetch: 'menu_fetch', big: 'menu_big', type: 'menu_type', spa: 'menu_spa' };
+
+async function cacheGet(k) { if (!k || !sbReady()) return null; try { return await rpc('menu_get', { p_k: k }); } catch { return null; } }
+async function cachePut(k, menu) {
+  if (!k || !sbReady() || !menu?.dishes?.length) return;
+  const name = menu.name || 'מסעדה';
+  try { await rpc('menu_put', { p_k: k, p_name: name.slice(0, 60).padEnd(2, ' '), p_data: menu }); } catch { /* the cache is a bonus */ }
+}
+
+/** Read a menu: photos (1–3), or a link (QR code). Shared cache first — a menu someone already read costs nothing. */
+async function readMenu(req, res, body) {
+  const { url = '', images = [], restaurant = '' } = body;
+  const typed = str(restaurant, 50);
+  let parts, gw, uk = '';
+  if (url) {
+    uk = urlKey(url);
+    if (!uk) return res.status(400).json({ error: 'url' });
+    const hit = await cacheGet(uk);
+    if (hit?.dishes?.length) return res.status(200).json({ ...hit, key: uk, cached: true });
+    const got = await fetchMenu(url);
+    if (got.error) return res.status(422).json({ error: MENU_ERR[got.error] || 'menu_fetch', title: got.title || '' });
+    if (got.kind === 'text') {
+      const txt = `${MENU_PROMPT}\nThe menu below was read from the restaurant's web page (${got.url}). Page title: ${got.title}\n--- visible text ---\n${got.text}\n--- embedded data ---\n${got.data}`;
+      parts = [{ text: txt }];
+      gw = { prompt: txt, images: [], name: 'menu' };
+    } else {
+      parts = [{ text: MENU_PROMPT }, { inline_data: { mime_type: got.mime, data: got.b64 } }];
+      gw = got.kind === 'image' ? { prompt: MENU_PROMPT, images: [{ mime: got.mime, b64: got.b64 }], name: 'menu' } : null;
+    }
+  } else {
+    const imgs = (Array.isArray(images) ? images : []).slice(0, 3);
+    if (!imgs.length || !imgs.every(okB64)) return res.status(400).json({ error: 'image' });
+    const prompt = MENU_PROMPT + (typed ? `\nThe person says the restaurant is: ${typed}` : '') + (imgs.length > 1 ? `\nThese ${imgs.length} photos are pages of the same menu.` : '');
+    parts = [{ text: prompt }, ...imgs.map((b) => ({ inline_data: { mime_type: 'image/jpeg', data: b } }))];
+    gw = { prompt, images: imgs.map((b) => ({ mime: 'image/jpeg', b64: b })), name: 'menu' };
+  }
+  const r = await runModels(req, parts, MENU_SCHEMA, 60_000, gw);
+  if (r.fail) return res.status(r.fail.error === 'quota' ? 429 : 502).json(r.fail);
+  let menu = cleanMenu(r.data);
+  if (menu.notMenu) return res.status(200).json({ notMenu: true, dishes: [] });
+  if (typed) menu.name = typed;
+  const nk = nameKey(menu.name);
+  if (!url && nk) menu = mergeMenus(await cacheGet(nk), menu); // another page of a menu someone already started
+  const { notMenu, ...stored } = menu;
+  await Promise.all([cachePut(uk, stored), cachePut(nk, stored)]);
+  return res.status(200).json({ ...stored, key: uk || nk, model: r.model });
+}
+
+/** "What I ordered" (+ the menu lines and maybe a photo of what arrived) → the same item list a plate photo gives. */
+async function readOrder(req, res, body) {
+  const dishes = (Array.isArray(body.dishes) ? body.dishes : []).slice(0, 12).map((d) => ({
+    name: str(d?.name, 60), desc: str(d?.desc, 90), grams: Number(d?.grams) > 0 ? Math.min(3000, Math.round(d.grams)) : 0,
+    kcal: Number(d?.kcal) > 0 ? Math.min(4000, Math.round(d.kcal)) : 0, stated: !!d?.stated, qty: Math.min(6, Math.max(1, Math.round(Number(d?.qty) || 1))),
+  })).filter((d) => d.name);
+  const note = str(body.note, 300);
+  if (!dishes.length && note.length < 3) return res.status(400).json({ error: 'order' });
+  const image = okB64(body.image) ? body.image : '';
+  const prompt = orderPrompt({ restaurant: str(body.restaurant, 50), dishes, note, hasPhoto: !!image });
+  const parts = [{ text: prompt }, ...(image ? [{ inline_data: { mime_type: 'image/jpeg', data: image } }] : [])];
+  const r = await runModels(req, parts, SCHEMA, 30_000, { prompt, images: image ? [{ mime: 'image/jpeg', b64: image }] : [], name: 'plate' });
+  if (r.fail) return res.status(r.fail.error === 'quota' ? 429 : 502).json(r.fail);
+  return res.status(200).json({ ...clean(r.data), model: r.model });
 }
 
 export default async function handler(req, res) {
@@ -217,6 +314,14 @@ export default async function handler(req, res) {
   }
   if (req.method === 'OPTIONS') return res.status(ORIGINS.has(origin) ? 204 : 403).end();
   // GEMINI_PAID=1 once the key's Google project has billing on: then Google does not use the photos to improve its models
+  if (req.method === 'GET' && (req.query?.find || req.query?.menu)) {
+    if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.query.find) { try { return res.status(200).json({ results: await rpc('menu_find', { p_q: String(req.query.find).slice(0, 40) }) }); } catch { return res.status(200).json({ results: [] }); } }
+    const k = String(req.query.menu).slice(0, 90);
+    const m = /^(url|name):/.test(k) ? await cacheGet(k) : null;
+    return m ? res.status(200).json({ ...m, key: k, cached: true }) : res.status(404).json({ error: 'menu' });
+  }
   if (req.method === 'GET') return res.status(200).json({ ready: !!API_KEY() || !!gatewayToken(req), paid: process.env.GEMINI_PAID === '1', gateway: !!gatewayToken(req) });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
@@ -225,6 +330,13 @@ export default async function handler(req, res) {
   if (limited(ip)) return res.status(429).json({ error: 'rate' });
 
   const { image, mime = 'image/jpeg', hint = '', kind = 'plate' } = req.body || {};
+  if (kind === 'menu' || kind === 'order') {
+    const [mine, all] = await Promise.all([bump(ipKey(ip, 'ai')), bump('ai:all'), bump(`ai:${kind}`)]);
+    if (mine > IP_DAY) return res.status(429).json({ error: 'daily' });
+    if (all > AI_DAY) return res.status(429).json({ error: 'quota', reason: 'DAY_CAP' });
+    try { return await (kind === 'menu' ? readMenu(req, res, req.body) : readOrder(req, res, req.body)); }
+    catch (e) { console.warn(kind, e?.message); return res.status(502).json({ error: 'upstream' }); }
+  }
   const byName = kind === 'name';
   const program = kind === 'program';
   const label = kind === 'label' || byName;
