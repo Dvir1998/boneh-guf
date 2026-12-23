@@ -104,7 +104,10 @@ export function RestaurantMeal({ date }: { date: string }) {
     try {
       m = await readMenuLink(url);
       if (m.notMenu || !m.dishes.length) throw new Error('פתחתי את האתר אבל לא מצאתי בו רשימת מנות.');
-    } catch (e) { setStuck(url); throw e; }
+    } catch (e) {
+      if (e instanceof Error && /סגורה כרגע/.test(e.message)) throw new Error(`${e.message} נסו כשהיא פתוחה, צלמו תפריט מודפס, או הרכיבו את המנה כאן למטה.`);
+      setStuck(url); throw e;
+    }
     showMenu(m, m.cached ? 'shared' : 'new');
   };
   const onLink = () => run('פותח את התפריט מהאתר…', async () => {
@@ -171,8 +174,8 @@ export function RestaurantMeal({ date }: { date: string }) {
           <div className="rounded-2xl well p-3 mb-3 space-y-2">
             <p className="text-sm"><b>אצלכם בטלפון הוא כן ייפתח.</b> פתחו, היכנסו לתפריט, צלמו מסך וחזרו לכאן.</p>
             <div className="flex gap-2">
-              <a className="btn btn-ghost flex-1" href={stuck} target="_blank" rel="noopener noreferrer">1. פתחו את האתר</a>
-              <button className="btn btn-primary flex-1" onClick={() => menuIn.current?.click()}>2. העלו צילומים</button>
+              <a className="btn btn-ghost flex-1" href={stuck} target="_blank" rel="noopener noreferrer">1. פתיחה</a>
+              <button className="btn btn-primary flex-1" onClick={() => menuIn.current?.click()}>2. העלאה</button>
             </div>
             <p className="text-xs muted">באייפון, בספארי: אחרי צילום מסך לוחצים עליו ← ״עמוד מלא״ ← שמירה. גם קובץ PDF מתקבל.</p>
           </div>

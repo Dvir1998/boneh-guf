@@ -83,18 +83,24 @@ describe('app: menu', () => {
 });
 
 // @ts-expect-error — plain JS server module
-import { menuSignals, menuLink, openMenu } from '../server/lib/menu.js';
+import { menuSignals, menuLink, openMenu, dishLines } from '../server/lib/menu.js';
 import { afterEach, vi } from 'vitest';
 describe('server: opening menu links', () => {
   afterEach(() => vi.unstubAllGlobals());
   const page = (html: string, status = 200, headers: Record<string, string> = {}) => new Response(html, { status, headers: { 'content-type': 'text/html', ...headers } });
   const web = (routes: Record<string, () => Response>) => vi.stubGlobal('fetch', async (u: URL | string) => (routes[String(u)] ?? (() => page('', 404)))());
-  const MENU = `<html><body>${'<p>המבורגר 68 ₪</p>'.repeat(8)}</body></html>`;
+  const MENU = `<html><body>${'<p>המבורגר 68 ₪</p>'.repeat(14)}</body></html>`;
 
   it('counts prices, however they are printed', () => {
     expect(menuSignals('\u200f75.00 \u200f₪\nקולה 14 ש"ח\n₪61 בורגר')).toBe(3);
     expect(menuSignals('שניצל // 54\nסלט – 48\n72\nהוקמה ב 1998')).toBe(3);
     expect(menuSignals('ברוכים הבאים למסעדה שלנו, טלפון 03-5551234')).toBe(0);
+  });
+  it('digs dishes out of embedded data, without toppings, and reads prices kept in agorot', () => {
+    const items = ['קבב', 'פרגית', 'שניצל', 'סלט', 'קולה'].map((name, i) => ({ name, description: 'עם 2 תוספות', price: 5000 + i * 100, options: [{ name: 'תוספת שיפוד', price: 1200 }] }));
+    const lines = dishLines([JSON.stringify({ a: { queries: [{ state: { data: { items } } }] } }), 'not json']);
+    expect(lines).toHaveLength(5); expect(lines[0]).toBe('קבב — עם 2 תוספות — ₪50'); expect(lines.join()).not.toContain('שיפוד');
+    expect(dishLines([JSON.stringify([{ name: 'פיתה', price: '8.00' }, { name: 'טוסט', offers: { price: 25 } }])])).toEqual(['פיתה — ₪8', 'טוסט — ₪25']);
   });
   it('finds the menu link on a home page, PDF first', () => {
     expect(menuLink('<a href="/about">עלינו</a><a href="/food"><b>לתפריט</b></a><a href="/m.pdf">תפריט ערב</a>', 'https://1.1.1.1/')).toBe('https://1.1.1.1/m.pdf');
@@ -105,6 +111,12 @@ describe('server: opening menu links', () => {
     web({ 'https://1.1.1.1/': () => page('<a href="/menu">תפריט</a>'), 'https://1.1.1.1/menu': () => page(MENU) });
     expect((await openMenu('https://1.1.1.1/', render)).url).toBe('https://1.1.1.1/menu');
     expect(render).not.toHaveBeenCalled();
+  });
+  it('a short "popular" strip is compared with the full page, and the longer one wins', async () => {
+    const few = `<body>${'<p>פיצה 23 ₪</p>'.repeat(7)}</body>`;
+    web({ 'https://1.1.1.1/w': () => page(few) });
+    expect((await openMenu('https://1.1.1.1/w', async () => ({ text: 'טוסט 25 ₪\n'.repeat(40), title: '', url: 'full' }))).url).toBe('full');
+    expect((await openMenu('https://1.1.1.1/w', async () => { throw new Error('x'); })).text).toContain('פיצה');
   });
   it('an empty page is opened in the browser, and its requests cannot reach private networks', async () => {
     web({ 'https://1.1.1.1/app': () => page('<div id="root"></div>') });

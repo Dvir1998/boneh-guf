@@ -263,7 +263,7 @@ async function readMenu(req, res, body) {
     uk = urlKey(url);
     if (!uk) return res.status(400).json({ error: 'url' });
     const hit = await cacheGet(uk);
-    if (hit?.dishes?.length) return res.status(200).json({ ...hit, key: uk, cached: true });
+    if (hit?.dishes?.length >= 8) return res.status(200).json({ ...hit, key: uk, cached: true }); // a very short one may be a partial read: try again
     const got = await openMenu(url, render);
     if (got.error) return res.status(422).json({ error: MENU_ERR[got.error] || 'menu_fetch', title: got.title || '', detail: got.detail || '' });
     if (got.kind === 'text') {

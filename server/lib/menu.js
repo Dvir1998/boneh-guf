@@ -123,10 +123,33 @@ export async function safeUrl(raw) {
 /** How much a text looks like a menu: the number of prices in it. */
 export function menuSignals(text) {
   const t = String(text || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ');
-  const marked = (t.match(/(?:₪|NIS|ILS)\s?\d{1,3}|\d{1,3}(?:[.,]\d{1,2})?\s?(?:₪|ש[״"'׳]{0,2}ח(?![א-ת])|שקל|NIS|ILS)|"price"\s*:\s*"?\d/gi) || []).length;
+  const marked = (t.match(/(?:₪|NIS|ILS)\s?\d{1,4}|\d{1,3}(?:[.,]\d{1,2})?\s?(?:₪|ש[״"'׳]{0,2}ח(?![א-ת])|שקל|NIS|ILS)|"price"\s*:\s*"?\d/gi) || []).length;
   // menus that print bare numbers: a line that is only a price, or a dish that ends with one
   const bare = (t.match(/^(?:\/\/\s*)?\d{2,3}(?:\s*[\/|]\s*\d{2,3})?$|[א-ת"')]\s*(?:\/\/|\||[-–—])\s*\d{2,3}$/gm) || []).length;
   return Math.max(marked, bare);
+}
+
+/** Dishes inside a page's embedded data (delivery sites ship the whole menu this way, deep in a large blob): "name — description — ₪price". */
+export function dishLines(blocks) {
+  const found = new Map();
+  let steps = 0;
+  const walk = (o, depth) => {
+    if (!o || typeof o !== 'object' || depth > 30 || ++steps > 400_000 || found.size >= 300) return;
+    if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
+    const name = [o.name, o.title, o.item_name].find((x) => typeof x === 'string' && x.trim());
+    let price = [o.price, o.base_price, o.baseprice, o.basePrice, o.unit_price, o.offers?.price, Array.isArray(o.offers) ? o.offers[0]?.price : null].find((x) => x !== null && x !== undefined && x !== '');
+    if (price && typeof price === 'object') price = price.amount ?? price.value;
+    price = Number(price);
+    if (name && name.length < 90 && price > 0) {
+      const key = name.trim();
+      if (!found.has(key)) found.set(key, { price, desc: typeof o.description === 'string' ? o.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110) : '' });
+    }
+    for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object' && !/option|modifier|topping|extra|variant|tax|deliver|discount|image/i.test(k)) walk(v, depth + 1);
+  };
+  for (const b of blocks) { if (b.length > 6_000_000) continue; try { walk(JSON.parse(b), 0); } catch { /* not plain JSON */ } }
+  const list = [...found];
+  const cents = list.length > 2 && list.every(([, d]) => Number.isInteger(d.price)) && list.filter(([, d]) => d.price >= 500).length > list.length * 0.7; // prices kept in agorot
+  return list.map(([n, d]) => `${n}${d.desc ? ` — ${d.desc}` : ''} — ₪${Math.round(cents ? d.price / 100 : d.price)}`);
 }
 
 /** Visible text of a page, plus the data blocks many menu sites embed (JSON-LD, Next.js data). */
@@ -138,6 +161,8 @@ export function pageText(html) {
   const text = html.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|td|section)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;|&gt;/g, ' ')
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  const dishes = dishLines(blocks);
+  if (dishes.length >= 5) return { title: `${og} ${title}`.replace(/\s+/g, ' ').trim().slice(0, 120), text: text.slice(0, 6000), data: dishes.join('\n').slice(0, 40000) };
   const data = blocks.join('\n').replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\s+/g, ' ');
   return { title: `${og} ${title}`.replace(/\s+/g, ' ').trim().slice(0, 120), text: text.slice(0, 30000), data: data.slice(0, 30000) };
 }
@@ -197,11 +222,13 @@ export async function openMenu(raw, render) {
   let first = await fetchMenu(raw);
   if (first.error && first.error !== 'fetch') return first;
   if (first.kind && first.kind !== 'text') return first;
-  if (first.kind === 'text' && menuSignals(`${first.text}\n${first.data}`) >= 6) return first;
+  const score = (x) => (x?.kind === 'text' ? menuSignals(`${x.text}\n${x.data}`) : 0);
+  // a handful of prices is often only the "most popular" strip of a longer menu: enough only when there are many
+  if (score(first) >= 12) return first;
   if (first.link) { // a home page that links to its menu
     const next = await fetchMenu(first.link);
     if (next.kind && next.kind !== 'text') return next;
-    if (next.kind === 'text') { if (menuSignals(`${next.text}\n${next.data}`) >= 6) return next; first = next; }
+    if (next.kind === 'text') { if (score(next) >= 12) return next; if (score(next) >= score(first)) first = next; }
   }
   const hosts = new Map(); // one DNS check per host
   const allowed = (x) => { let h; try { h = new URL(x).host; } catch { return Promise.resolve(false); } if (!hosts.has(h)) hosts.set(h, safeUrl(x).then(Boolean, () => false)); return hosts.get(h); };
@@ -215,7 +242,8 @@ export async function openMenu(raw, render) {
     if (next.error && next.error !== 'fetch') break;
     url = next.url || r.follow; r = null;
   }
-  if (r?.text && !r.shots) return { kind: 'text', title: r.title, text: r.text, data: '', url: r.url };
+  if (r?.text && !r.shots) { const got = { kind: 'text', title: r.title, text: r.text, data: '', url: r.url }; return score(first) > score(got) ? first : got; }
+  if (score(first) >= 6) return first;
   if (r?.shots?.length) return { kind: 'shots', shots: r.shots, text: r.text, title: r.title, url: r.url };
   if (r?.error) return r;
   if (first.kind === 'text' && first.text.length + first.data.length >= 250) return first;
