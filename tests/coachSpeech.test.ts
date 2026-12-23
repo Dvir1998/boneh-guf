@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CoachSpeaker, cueParts, countWord, prioOf, repsWord } from '../src/lib/coachSpeech';
+import { CoachSpeaker, clipFor, cueParts, countWord, prioOf, repsWord, setCamClips } from '../src/lib/coachSpeech';
 import { OneEuro, LandmarkSmoother } from '../src/lib/oneEuro';
 
 // no speech engine in node: each part "takes" 300 ms, which is enough to test who speaks when
@@ -53,5 +53,19 @@ describe('smoothing the skeleton', () => {
     const r = s.apply([{ x: 0.9, y: 0.9, visibility: 0.1 }], 33);
     expect(r[0].x).toBe(0.9);
     expect(s.apply([], 66)).toEqual([]);
+  });
+});
+
+describe('recorded lines, coach by coach', () => {
+  it('a line plays from the recording only for a coach who has it; the others use the phone voice', () => {
+    setCamClips({ lines: { 'רד עמוק יותר': 7, 'סט הושלם': 9 }, have: { alon: [7] } });
+    expect(clipFor('רד עמוק יותר', 'alon')).toMatch(/voice\/alon\/cam\/7\.mp3$/);
+    expect(clipFor('סט הושלם', 'alon')).toBeNull();
+    expect(clipFor('רד עמוק יותר', 'noa')).toBeNull();
+    expect(clipFor('שורה שלא קיימת', 'alon')).toBeNull();
+  });
+  it('a broken list never breaks the coach', () => {
+    setCamClips(null); expect(clipFor('רד עמוק יותר', 'alon')).toBeNull();
+    setCamClips({ lines: 'x' }); expect(clipFor('רד עמוק יותר', 'alon')).toBeNull();
   });
 });

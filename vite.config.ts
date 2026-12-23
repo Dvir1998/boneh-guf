@@ -15,8 +15,13 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webp,png,woff2,mp3}'], maximumFileSizeToCacheInBytes: 4_000_000,
         // the camera coach's model (~15 MB) is fetched only by people who open it, then kept for offline use
-        globIgnores: ['pose/**'],
-        runtimeCaching: [{ urlPattern: /\/pose\//, handler: 'CacheFirst', options: { cacheName: 'pose-model', expiration: { maxEntries: 8 } } }],
+        globIgnores: ['pose/**', 'voice/*/cam/**'],
+        runtimeCaching: [
+          { urlPattern: /\/pose\//, handler: 'CacheFirst', options: { cacheName: 'pose-model', expiration: { maxEntries: 8 } } },
+          // the camera coach's recorded lines: only the chosen coach's, fetched when the camera opens, kept for the gym's bad reception
+          { urlPattern: /\/voice\/[a-z]+\/cam\//, handler: 'CacheFirst', options: { cacheName: 'coach-cam-voice', expiration: { maxEntries: 400 } } },
+          { urlPattern: /\/voice\/cam\.json/, handler: 'StaleWhileRevalidate', options: { cacheName: 'coach-cam-voice-list' } },
+        ],
       },
       manifest: {
         name: 'סט נעים',

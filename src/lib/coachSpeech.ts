@@ -14,18 +14,32 @@ export const countWord = (n: number) => NUM[n] ?? String(n);
 /** "חזרה אחת", "שתי חזרות", "חמש חזרות" — the number agrees with the word. */
 export const repsWord = (n: number) => (n === 1 ? 'חזרה אחת' : n === 2 ? 'שתי חזרות' : `${countWord(n)} חזרות`);
 
-/** Recorded lines: text → clip number, shared by all coaches (voice/<coach>/cam/<n>.mp3). Loaded once; empty until there are clips. */
-let manifest: Record<string, number> | null = null;
+/** Recorded lines: { lines: text → clip number, have: coach → the numbers recorded so far }. A coach whose clip for a line
+ *  isn't recorded yet says it with the phone's voice — coaches get their recordings one by one. */
+interface CamClips { lines: Record<string, number>; have: Record<string, Set<number>> }
+let manifest: CamClips | null = null;
 let manifestLoading: Promise<void> | null = null;
+export function setCamClips(j: unknown) {
+  const o = (j && typeof j === 'object' ? j : {}) as { lines?: Record<string, number>; have?: Record<string, number[]> };
+  manifest = { lines: o.lines ?? {}, have: Object.fromEntries(Object.entries(o.have ?? {}).map(([c, ns]) => [c, new Set(ns)])) };
+}
 export function loadCamClips(): Promise<void> {
   if (manifest || manifestLoading) return manifestLoading ?? Promise.resolve();
-  manifestLoading = fetch(`${import.meta.env.BASE_URL}voice/cam.json`).then((r) => (r.ok ? r.json() : {})).then((j) => { manifest = j && typeof j === "object" ? (j as Record<string, number>) : {}; }).catch(() => { manifest = {}; });
+  manifestLoading = fetch(`${import.meta.env.BASE_URL}voice/cam.json`).then((r) => (r.ok ? r.json() : {})).then(setCamClips).catch(() => setCamClips({}));
   return manifestLoading;
 }
-export const clipFor = (text: string, coach = getVoiceCoach()) => {
-  const n = manifest?.[text.trim()];
-  return n === undefined ? null : `${import.meta.env.BASE_URL}voice/${coach}/cam/${n}.mp3`;
+export const clipFor = (text: string, coach: string = getVoiceCoach()) => {
+  const n = manifest?.lines[text.trim()];
+  return n !== undefined && manifest?.have[coach]?.has(n) ? `${import.meta.env.BASE_URL}voice/${coach}/cam/${n}.mp3` : null;
 };
+/** Fetch the chosen coach's recorded lines in the background, so they play instantly (and offline) once the set starts. */
+export async function prefetchCamClips(coach: string = getVoiceCoach()) {
+  await loadCamClips();
+  const ns = [...(manifest?.have[coach] ?? [])];
+  for (let i = 0; i < ns.length; i += 6) {
+    await Promise.all(ns.slice(i, i + 6).map((n) => fetch(`${import.meta.env.BASE_URL}voice/${coach}/cam/${n}.mp3`).catch(() => {})));
+  }
+}
 
 interface Line { parts: string[]; prio: Prio; at: number }
 

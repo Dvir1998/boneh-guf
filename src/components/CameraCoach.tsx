@@ -1,7 +1,7 @@
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cleanReps, FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P, type RepRec, type SetSummary } from '../engine/form';
-import { CoachSpeaker, cueParts, countWord, loadCamClips, prioOf, repsWord } from '../lib/coachSpeech';
+import { CoachSpeaker, cueParts, countWord, loadCamClips, prefetchCamClips, prioOf, repsWord } from '../lib/coachSpeech';
 import { LandmarkSmoother } from '../lib/oneEuro';
 
 /** Result handed back when the person finishes. */
@@ -83,6 +83,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
   const facingRef = useRef(facing); facingRef.current = facing;
   const outRef = useRef<CoachOut | null>(null);
   useEffect(() => { void loadCamClips(); }, []);
+  useEffect(() => { if (phase === 'loading') void prefetchCamClips(); }, [phase]);
   useEffect(() => { savePref({ facing, muted }); if (muted) speaker.current.stop(); }, [facing, muted]);
 
   // phone tilted sideways (portrait): the camera's picture of "upright" is off by that much
@@ -213,7 +214,8 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
   function endSet() {
     const s = coach.current.summary();
     setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
-    const clean = s.clean === null ? '' : s.clean === s.reps ? (s.reps === 1 ? 'נקייה. מושלם' : 'כולן נקיות. מושלם') : s.clean === 0 ? 'בוא נשפר את הטכניקה בסט הבא' : `${s.clean === 1 ? 'אחת' : s.clean === 2 ? 'שתיים' : countWord(s.clean)} נקיות`;
+    // fixed lines only, so the coach's recorded voice can say all of them
+    const clean = s.clean === null ? '' : s.clean === s.reps ? (s.reps === 1 ? 'נקייה. מושלם' : 'כולן נקיות. מושלם') : 'יש מה לשפר בטכניקה';
     talk(['סט הושלם', repsWord(s.reps), clean].filter(Boolean), 'fix');
     navigator.vibrate?.([40, 60, 40]);
   }
