@@ -21,10 +21,11 @@ export interface PlateReviewProps {
   onSaved: () => void;
   /** Extra text under the totals (e.g. "estimated from the menu, before the AI refined it"). */
   footnote?: string;
+  disclaimer?: string;
 }
 
 /** The editable result of an AI estimate: answer its questions, fix what each item is, exact grams, add what it missed, log it. */
-export function PlateReview({ res, date, prefix, busy, onReanalyze, fixLabel = 'מה באמת יש בצלחת?', fixPlaceholder = 'למשל: זה קינואה ולא אורז, חצי מנה, והעוף מטוגן', fixInvite = 'כתוב במילים מה יש בצלחת ואנתח מחדש', onRetake, retakeLabel = 'צלם מחדש', onSaved, footnote }: PlateReviewProps) {
+export function PlateReview({ res, date, prefix, busy, onReanalyze, fixLabel = 'מה באמת יש בצלחת?', fixPlaceholder = 'למשל: זה קינואה ולא אורז, חצי מנה, והעוף מטוגן', fixInvite = 'כתוב במילים מה יש בצלחת ואנתח מחדש', onRetake, retakeLabel = 'צלם מחדש', onSaved, footnote, disclaimer = 'הערכה של AI, לא שקילה. אינו ייעוץ תזונתי.' }: PlateReviewProps) {
   const aiLeft = useAiLeft();
   const [answers, setAnswers] = useState<number[]>(() => res.questions.map(() => -1));
   const [adj, setAdj] = useState<Record<string, number>>({});
@@ -182,7 +183,7 @@ export function PlateReview({ res, date, prefix, busy, onReanalyze, fixLabel = '
                 <Chips value={meal} onChange={setMeal} options={MEALS.map((m) => ({ v: m.id, l: `${m.icon} ${m.he}` }))} />
                 <button className="btn btn-primary w-full text-lg" disabled={!items.length || saved} onClick={save}>{saved ? '✅ נוסף ליומן' : `הוסף ליומן (${r0(sum.kcal)} קק״ל)`}</button>
                 {onRetake && <button className="text-sm muted underline w-full min-h-[40px]" onClick={onRetake}>{retakeLabel}</button>}
-                <p className="text-[11px] muted text-center">הערכה של AI, לא שקילה. אינו ייעוץ תזונתי.</p>
+                <p className="text-[11px] muted text-center">{disclaimer}</p>
     </>
   );
 }

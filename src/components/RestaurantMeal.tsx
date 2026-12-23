@@ -4,15 +4,18 @@ import { Chips, Sheet } from './ui';
 import { PlateReview } from './PlateReview';
 import { getMeta, setMeta } from '../data/db';
 import { track } from '../lib/analytics';
-import { aiLeftText, foodAIStatus, photoToJpeg, useAiLeft, type PlateResult } from '../lib/foodAI';
+import { aiLeftText, foodAIStatus, photoToJpeg, scaleItem, useAiLeft, type PlateItem, type PlateResult } from '../lib/foodAI';
 import { readQrFromPhoto } from '../lib/barcode';
 import {
   analyzeOrder, findMenus, loadMenu, menuLinkFrom, quickItems, readMenuLink, readMenuPhotos, recentMenus, rememberMenu, sections, viewDishes,
   type Dish, type Menu, type MenuHit, type Picked, type Sort,
 } from '../lib/menu';
 import { norm } from '../lib/foodSearch';
+import { BuildDish, DishTiles } from './BuildDish';
+import { DISH_BY_ID } from '../content/restaurant';
+import { dishFor, draftItems, draftTotal, forgetBuild, newDraft, rememberBuild, savedBuilds, type Draft, type SavedBuild } from '../lib/builder';
 
-type Step = 'start' | 'menu' | 'review';
+type Step = 'start' | 'menu' | 'build' | 'review';
 const r0 = (n: number) => Math.round(n);
 const EMPTY: Menu = { name: '', cuisine: '', dishes: [] };
 
@@ -38,6 +41,13 @@ export function RestaurantMeal({ date }: { date: string }) {
   const [res, setRes] = useState<PlateResult | null>(null);
   const [resKey, setResKey] = useState(0);
   const [fromMenuOnly, setFromMenuOnly] = useState(false);
+  // building part by part: on its own, or for one dish of the menu (then the menu keeps the result)
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [buildFor, setBuildFor] = useState<string | null>(null);
+  const [built, setBuilt] = useState<Record<string, Draft>>({});
+  const [mine, setMine] = useState<SavedBuild[]>([]);
+  const [viaBuild, setViaBuild] = useState(false);
+  useEffect(() => { if (open && step === 'start') savedBuilds().then(setMine); }, [open, step]);
   const menuIn = useRef<HTMLInputElement>(null);
   const qrIn = useRef<HTMLInputElement>(null);
   const plateIn = useRef<HTMLInputElement>(null);
@@ -53,7 +63,7 @@ export function RestaurantMeal({ date }: { date: string }) {
 
   const start = () => {
     setOpen(true); setStep('start'); setErr(''); setBusy(''); setMenu(EMPTY); setName(''); setQ(''); setLink(''); setMq(''); setSection(''); setSort('menu');
-    setQty({}); setNote(''); setPlate(null); setRes(null); setFromMenuOnly(false);
+    setQty({}); setNote(''); setPlate(null); setRes(null); setFromMenuOnly(false); setDraft(null); setBuildFor(null); setBuilt({}); setViaBuild(false);
     track('resto-open');
     foodAIStatus();
   };
@@ -107,31 +117,48 @@ export function RestaurantMeal({ date }: { date: string }) {
   const onPlate = (f: File) => run('מכין את התמונה…', async () => { setPlate(await photoToJpeg(f)); });
 
   const picked: Picked[] = menu.dishes.filter((d) => (qty[d.name] ?? 0) > 0).map((d) => ({ dish: d, qty: qty[d.name] }));
-  const quick = quickItems(picked);
+  const builtItems: PlateItem[] = picked.filter((x) => built[x.dish.name]).flatMap(({ dish: d, qty: n }) => draftItems(built[d.name]).map((it) => (n > 1 ? { ...scaleItem(it, n), name: `${it.name} ×${n}` } : it)));
+  const plain = picked.filter((x) => !built[x.dish.name]);
+  const quick = [...builtItems, ...quickItems(plain)];
   const quickKcal = quick.reduce((a, x) => a + x.kcal, 0);
   const canAsk = picked.length > 0 || note.trim().length >= 3;
 
+  const show = (r: PlateResult, menuOnly: boolean) => { setRes(r); setResKey((k) => k + 1); setFromMenuOnly(menuOnly); setViaBuild(false); setStep('review'); };
   const ask = (extra = '') => run('מחשב את הארוחה… (כמה שניות)', async () => {
-    const r = await analyzeOrder({ restaurant: name, picked, note: [note.trim(), extra].filter(Boolean).join('. '), image: plate?.b64 });
-    if (r.notFood || !r.items.length) throw new Error('לא הצלחתי להבין מה אכלתם. כתבו את זה במילים פשוטות, למשל: "שניצל עם צ\'יפס וקולה".');
+    const words = [note.trim(), extra].filter(Boolean).join('. ');
+    // dishes built part by part are already known exactly: the AI only gets the rest
+    if (builtItems.length && !plain.length && !words && !plate) { show({ notFood: false, dish: name, items: builtItems, questions: [], note: '' }, false); return; }
+    const known = builtItems.length ? ` (כבר חושב בנפרד, לא לכלול: ${builtItems.map((x) => x.name.split(':')[0]).join(', ')})` : '';
+    const r = await analyzeOrder({ restaurant: name, picked: plain, note: `${words.slice(0, 300 - known.length)}${known}`, image: plate?.b64 });
+    if (!builtItems.length && (r.notFood || !r.items.length)) throw new Error('לא הצלחתי להבין מה אכלתם. כתבו את זה במילים פשוטות, למשל: "שניצל עם צ\'יפס וקולה".');
     track('resto-ai');
-    setRes(r); setResKey((k) => k + 1); setFromMenuOnly(false); setStep('review');
+    // built items go last, so the AI's questions still point at the right rows
+    show({ ...r, notFood: false, items: [...r.items, ...builtItems] }, false);
   });
+  const openBuild = (d: Draft, forDish: string | null) => { setDraft(d); setBuildFor(forDish); setErr(''); setStep('build'); };
+  const buildDone = () => {
+    if (!draft) return;
+    track('resto-build');
+    if (buildFor) { setBuilt((b) => ({ ...b, [buildFor]: draft })); rememberBuild(draft); setStep('menu'); return; }
+    setRes({ notFood: false, dish: DISH_BY_ID[draft.dish].he, items: draftItems(draft), questions: [], note: '' });
+    setResKey((k) => k + 1); setFromMenuOnly(false); setViaBuild(true); setStep('review');
+  };
+  const noteDish = !menu.dishes.length && note.trim().length > 3 ? dishFor(note) : null;
   const fromMenu = () => {
     setRes({ notFood: false, dish: picked.map((x) => x.dish.name).join(' + ').slice(0, 60), items: quick, questions: [], note: '' });
-    setResKey((k) => k + 1); setFromMenuOnly(true); setStep('review');
+    setResKey((k) => k + 1); setFromMenuOnly(true); setViaBuild(false); setStep('review');
   };
 
   const sec = sections(menu.dishes);
   const shown = viewDishes(menu.dishes, mq, section, sort);
   const localHits = q.trim() ? recents.filter((m) => norm(m.name).includes(norm(q))) : recents;
-  const title = step === 'start' ? '🍽️ אכלתי במסעדה' : step === 'menu' ? `🍽️ ${name || 'מה הזמנת?'}` : `🍽️ ${res?.dish || name || 'הארוחה'}`;
+  const title = step === 'start' ? '🍽️ אכלתי במסעדה' : step === 'menu' ? `🍽️ ${name || 'מה הזמנת?'}` : step === 'build' && draft ? `${DISH_BY_ID[draft.dish].icon} ${buildFor ?? DISH_BY_ID[draft.dish].he}` : `🍽️ ${res?.dish || name || 'הארוחה'}`;
 
   return (
     <>
       <button className="card w-full p-3.5 text-right flex items-center gap-3" onClick={start}>
         <span className="w-11 h-11 rounded-2xl grid place-items-center shrink-0 text-white" style={{ background: 'linear-gradient(135deg,#7C5CFF,#FF6B9A)' }} aria-hidden><Utensils size={22} /></span>
-        <span className="flex-1"><b>אכלתי במסעדה</b><br /><span className="text-sm muted">מצלמים את התפריט או סורקים את ה־QR, בוחרים מה הזמנתם — והאפליקציה מחשבת</span></span>
+        <span className="flex-1"><b>אכלתי במסעדה</b><br /><span className="text-sm muted">מרכיבים את המנה בעצמכם, או מצלמים את התפריט — והאפליקציה מחשבת</span></span>
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>
@@ -140,6 +167,28 @@ export function RestaurantMeal({ date }: { date: string }) {
 
         {step === 'start' && !busy && (
           <div className="space-y-3">
+            {mine.length > 0 && (
+              <section aria-label="ההרכבות שלי">
+                <div className="font-extrabold mb-1.5">⭐ ההרכבות שלי</div>
+                <ul className="space-y-1.5">
+                  {mine.slice(0, 4).map((b) => (
+                    <li key={b.id} className="rounded-2xl well flex items-center">
+                      <button className="flex-1 min-w-0 text-right px-3 py-2.5" onClick={() => openBuild({ dish: b.dish, picks: b.picks, extras: b.extras ?? [] }, null)}>
+                        <span className="block font-semibold text-sm leading-tight">{DISH_BY_ID[b.dish].icon} {b.name}</span>
+                        <span className="text-xs muted"><span className="ltr">{b.kcal}</span> קק״ל עם התוספות</span>
+                      </button>
+                      <button className="p-3 muted" aria-label={`הסר ${b.name}`} onClick={() => forgetBuild(b.id).then(savedBuilds).then(setMine)}><X size={16} /></button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section aria-label="הרכיבו בעצמכם">
+              <div className="font-extrabold">🔧 הרכיבו בעצמכם</div>
+              <p className="text-xs muted mb-2">הכי מדויק: אתם יודעים מה היה בפנים, המצלמה לא. מיידי, חינם ועובד גם בלי אינטרנט.</p>
+              <DishTiles onPick={(d) => openBuild(newDraft(d), null)} />
+            </section>
+            <div className="font-extrabold pt-1">📖 או לפי התפריט</div>
             {!consent && (
               <div className="rounded-2xl well p-3 text-sm space-y-1.5">
                 <p>התפריט (או מה שתכתבו) נשלח לניתוח במודל AI של Google ‏(Gemini). תפריטים הם מידע ציבורי, ולכן תפריט שקראנו נשמר אצלנו בשם המסעדה — כדי שהבא בתור לא יצטרך לצלם שוב. שום דבר לא נשמר בשמכם.</p>
@@ -206,7 +255,12 @@ export function RestaurantMeal({ date }: { date: string }) {
                   </div>
                 )}
                 <ul className="space-y-1.5">
-                  {shown.slice(0, 80).map((d) => <DishRow key={d.name} d={d} n={qty[d.name] ?? 0} set={(v) => setQty((o) => ({ ...o, [d.name]: Math.max(0, Math.min(6, v)) }))} />)}
+                  {shown.slice(0, 80).map((d) => {
+                    const type = dishFor(d.name, d.section), mineNow = built[d.name];
+                    return <DishRow key={d.name} d={d} n={qty[d.name] ?? 0} set={(v) => setQty((o) => ({ ...o, [d.name]: Math.max(0, Math.min(6, v)) }))}
+                      built={mineNow ? r0(draftTotal(mineNow).kcal) : undefined}
+                      build={type ? () => openBuild(mineNow ?? newDraft(type, `${d.name} ${d.grams ? `${d.grams} גרם` : ''} ${d.desc}`), d.name) : undefined} />;
+                  })}
                   {!shown.length && <li className="text-sm muted text-center py-3">לא מצאתי במנות. אפשר לכתוב את זה למטה במילים.</li>}
                 </ul>
                 <button className="text-sm muted underline" onClick={() => menuIn.current?.click()} disabled={aiLeft <= 0}>חסר עמוד? צלמו עוד עמוד מהתפריט</button>
@@ -231,7 +285,9 @@ export function RestaurantMeal({ date }: { date: string }) {
               <button className="w-full text-right text-sm" onClick={() => plateIn.current?.click()}>📸 <b>המנה כבר הגיעה?</b> <span className="muted">צלמו אותה — זה מדייק את הכמויות</span></button>
             )}
 
-            <div className="sticky bottom-0 pt-2 pb-1 space-y-2" style={{ background: 'var(--card-solid)' }}>
+            {noteDish && <button className="btn btn-ghost w-full" onClick={() => openBuild(newDraft(noteDish, note), null)}>🔧 הרכיבו לפי מה שכתבתי (מיידי, בלי AI)</button>}
+
+            <div className="sticky pt-2 space-y-2 z-10" style={{ bottom: '-2rem', paddingBottom: '1.6rem', background: 'var(--card-solid)' }}>
               {picked.length > 0 && <p className="text-xs muted text-center">בחרתם {picked.reduce((a, x) => a + x.qty, 0)} מנות · לפי התפריט בערך <span className="ltr">{r0(quickKcal)}</span> קק״ל</p>}
               <button className="btn btn-primary w-full text-lg" disabled={!canAsk || aiLeft <= 0} onClick={() => ask()}>חשב את הארוחה</button>
             </div>
@@ -240,13 +296,18 @@ export function RestaurantMeal({ date }: { date: string }) {
           </div>
         )}
 
+        {step === 'build' && draft && (
+          <BuildDish draft={draft} onChange={setDraft} onDone={buildDone} doneLabel={buildFor ? 'זה מה שהיה בפנים' : 'המשך לשמירה ביומן'}
+            onBack={() => setStep(buildFor ? 'menu' : 'start')} backLabel={buildFor ? 'חזרה לתפריט בלי לשמור' : 'סוג מנה אחר'} />
+        )}
+
         {step === 'review' && res && (
           <div className="space-y-3">
             <PlateReview key={resKey} res={res} date={date} prefix="🍽️" busy={!!busy}
-              onReanalyze={(h) => ask(h)} fixLabel="מה לא נכון?" fixPlaceholder="למשל: הצ'יפס היה בטטה, השתייה הייתה רגילה ולא זירו" fixInvite="כתבו מה לא נכון ואחשב מחדש"
-              onRetake={() => setStep('menu')} retakeLabel="חזרה לתפריט"
-              footnote={fromMenuOnly ? 'לפי ההערכה מהתפריט בלבד. "חשב את הארוחה" מוסיף את מה שכתבתם (תוספות, שתייה, כמויות).' : 'מסעדות מגישות מנות גדולות ושמנות מבבית — ההערכה כבר לוקחת את זה בחשבון.'}
-              onSaved={() => { track('resto-log'); setOpen(false); }} />
+              onReanalyze={viaBuild ? undefined : (h) => ask(h)} fixLabel="מה לא נכון?" fixPlaceholder="למשל: הצ'יפס היה בטטה, השתייה הייתה רגילה ולא זירו" fixInvite="כתבו מה לא נכון ואחשב מחדש"
+              onRetake={() => setStep(viaBuild ? 'build' : 'menu')} disclaimer={viaBuild ? 'הערכה לפי ערכים מקובלים, לא שקילה. אינו ייעוץ תזונתי.' : undefined} retakeLabel={viaBuild ? 'חזרה להרכבה' : 'חזרה לתפריט'}
+              footnote={viaBuild ? 'אכלתם רק חלק? הורידו עם המינוס. ההרכבה נשמרת, ובפעם הבאה היא תחכה לכם בלחיצה אחת.' : fromMenuOnly ? 'לפי ההערכה מהתפריט בלבד. "חשב את הארוחה" מוסיף את מה שכתבתם (תוספות, שתייה, כמויות).' : 'מסעדות מגישות מנות גדולות ושמנות מבבית — ההערכה כבר לוקחת את זה בחשבון.'}
+              onSaved={() => { track('resto-log'); if (viaBuild && draft) rememberBuild(draft); setOpen(false); }} />
           </div>
         )}
       </Sheet>
@@ -258,9 +319,10 @@ export function RestaurantMeal({ date }: { date: string }) {
   );
 }
 
-function DishRow({ d, n, set }: { d: Dish; n: number; set: (v: number) => void }) {
+function DishRow({ d, n, set, build, built }: { d: Dish; n: number; set: (v: number) => void; build?: () => void; built?: number }) {
   return (
-    <li className={`rounded-2xl well px-3 py-2 flex items-center gap-2 ${n ? 'ring-2 ring-emerald-400/60' : ''}`}>
+    <li className={`rounded-2xl well px-3 py-2 ${n ? 'ring-2 ring-emerald-400/60' : ''}`}>
+      <div className="flex items-center gap-2">
       <button className="flex-1 min-w-0 text-right" onClick={() => set(n ? n : 1)} aria-label={`הזמנתי ${d.name}`}>
         <div className="font-semibold leading-tight">{d.name}{d.price > 0 && <span className="muted font-normal text-xs"> · ₪<span className="ltr">{r0(d.price)}</span></span>}</div>
         {d.desc && <div className="text-xs muted line-clamp-2">{d.desc}</div>}
@@ -278,6 +340,12 @@ function DishRow({ d, n, set }: { d: Dish; n: number; set: (v: number) => void }
         </div>
       ) : (
         <button className="btn btn-ghost !min-h-[36px] !p-1.5 shrink-0" aria-label={`הוסף ${d.name}`} onClick={() => set(1)}><Plus size={16} /></button>
+      )}
+      </div>
+      {n > 0 && build && (
+        <button className="w-full text-right text-sm pt-2 min-h-[40px]" onClick={build}>
+          {built ? <>✅ <b>הורכב: <span className="ltr">{built}</span> קק״ל</b> <u className="muted">שינוי</u></> : <>🔧 <b>מה בדיוק היה בפנים?</b> <span className="muted">סמנו רכיבים ותוספות</span></>}
+        </button>
       )}
     </li>
   );

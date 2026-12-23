@@ -3,7 +3,9 @@ import { Camera } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from './ui';
 import { PlateReview } from './PlateReview';
+import { BuildDish } from './BuildDish';
 import { getMeta, setMeta } from '../data/db';
+import { dishFor, draftItems, newDraft, rememberBuild, type Draft } from '../lib/builder';
 import { analyzePlate, foodAIStatus, photoToJpeg, type PlateResult, aiLeftText, useAiLeft } from '../lib/foodAI';
 
 /** "Photograph my plate": the app estimates the components, asks up to 3 quick questions, and logs it. */
@@ -17,6 +19,9 @@ export function PlatePhoto({ date }: { date: string }) {
   const [err, setErr] = useState('');
   const [res, setRes] = useState<PlateResult | null>(null);
   const [resKey, setResKey] = useState(0);
+  // a camera can't see inside a burger: the person can build it part by part instead
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [building, setBuilding] = useState(false);
   const [b64, setB64] = useState('');
 
   // the button always shows: if the server can't be reached, the tap explains why instead of hiding the feature
@@ -39,14 +44,14 @@ export function PlatePhoto({ date }: { date: string }) {
     try {
       const r = await analyzePlate(img, hint);
       track(hint ? 'ai-photo-fix' : 'ai-photo');
-      setRes(r); setResKey((k) => k + 1);
+      setRes(r); setResKey((k) => k + 1); setDraft(null); setBuilding(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'הניתוח נכשל — נסה שוב.');
     }
     setBusy(false);
   };
   const onFile = async (f: File) => {
-    setOpen(true); setErr(''); setRes(null);
+    setOpen(true); setErr(''); setRes(null); setDraft(null); setBuilding(false);
     setBusy(true);
     try {
       const { b64: img, url } = await photoToJpeg(f);
@@ -57,6 +62,8 @@ export function PlatePhoto({ date }: { date: string }) {
       setBusy(false);
     }
   };
+
+  const type = res && !res.notFood ? dishFor(res.dish) ?? res.items.map((x) => dishFor(x.name)).find(Boolean) ?? null : null;
 
   return (
     <>
@@ -104,8 +111,21 @@ export function PlatePhoto({ date }: { date: string }) {
             )}
             {res && !res.notFood && (
               <>
-                <PlateReview key={resKey} res={res} date={date} prefix="📸" busy={busy} onReanalyze={(h) => analyze(b64, h)}
-                  onRetake={() => input.current?.click()} onSaved={() => { setOpen(false); setPhoto(null); setRes(null); }} />
+                {building && draft ? (
+                  <BuildDish draft={draft} onChange={setDraft} doneLabel="זה מה שהיה בצלחת" backLabel="חזרה למה שהמצלמה זיהתה" onBack={() => setBuilding(false)}
+                    onDone={() => { track('resto-build'); setRes({ ...res, items: draftItems(draft), questions: [], note: '' }); setResKey((k) => k + 1); setBuilding(false); }} />
+                ) : (
+                  <>
+                    {type && (
+                      <button className="w-full text-right rounded-2xl well p-3" onClick={() => { setDraft((d) => d ?? newDraft(type, `${res.dish} ${res.items.map((x) => x.name).join(', ')}`.replace(/\d+/g, ' '))); setBuilding(true); }}>
+                        🔧 <b>{draft ? 'שינוי ההרכבה' : 'המצלמה לא רואה מה יש בפנים'}</b><br />
+                        <span className="text-sm muted">{type.icon} סמנו בדיוק מה היה ב{type.he}: משקל, גבינה, רטבים, תוספות ושתייה</span>
+                      </button>
+                    )}
+                    <PlateReview key={resKey} res={res} date={date} prefix="📸" busy={busy} disclaimer={draft ? 'הערכה לפי ערכים מקובלים, לא שקילה. אינו ייעוץ תזונתי.' : undefined} onReanalyze={draft ? undefined : (h) => analyze(b64, h)}
+                      onRetake={() => input.current?.click()} onSaved={() => { if (draft) rememberBuild(draft); setOpen(false); setPhoto(null); setRes(null); }} />
+                  </>
+                )}
               </>
             )}
           </div>
