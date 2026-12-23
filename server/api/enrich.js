@@ -67,7 +67,8 @@ export default async function handler(req, res) {
   // (the rest stay unmarked and come back next run) so every call finishes well inside the function's time limit
   let out = null, used = '';
   const order = ORDER(); const lite = order.filter((m) => /lite/.test(m));
-  const tries = [...lite, ...lite, ...order.filter((m) => !/lite/.test(m))];
+  // background work uses only the light model: the stronger models' free daily quota is kept for people photographing food
+  const tries = [...lite, ...lite];
   for (let k = 0; k < tries.length && !out; k++) {
     const m = tries[k];
     if (k > 0 && tries[k - 1] === m) await new Promise((r) => setTimeout(r, 2000));
