@@ -7,6 +7,8 @@ import { MEALS, r0, r1, useAllFoods } from '../lib/nutri';
 import { atOn, clockOf } from '../engine/timing';
 import { NumField, Sheet } from './ui';
 import { FoodPicker } from './FoodPicker';
+import { Counter } from './PieceCount';
+import { countText, pieceOf } from '../lib/pieces';
 
 /** Macros for a logged entry at a new amount: from the food itself when we still have it, otherwise scaled from what was logged. */
 export function rescale(entry: Pick<FoodEntry, 'grams' | 'macros'>, grams: number, food?: Pick<FoodItem, 'per100'> | null): Macros {
@@ -30,17 +32,24 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
   const [quick, setQuick] = useState<Macros>({ kcal: 0, p: 0, c: 0, f: 0 });
   const [name, setName] = useState('');
   const [time, setTime] = useState('');
+  const [counted, setCounted] = useState(false);
   useEffect(() => {
     if (!entry) return;
-    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name); setTime(clockOf(entry.at)); setSwapTo(null); setPicking(false);
+    setMeal(entry.meal); setGrams(entry.grams); setQuick(entry.macros); setName(entry.name); setTime(clockOf(entry.at)); setSwapTo(null); setPicking(false); setCounted(false);
   }, [entry]);
   if (!entry) return null;
   const byWeight = entry.grams > 0 || !!swapTo;
   const unit = food && isLiquid(food) ? 'מ״ל' : 'גרם';
+  // logged by count, or a product that can be counted: change it in cookies, not in grams
+  const piece = food && (food.barcode || food.piece) ? pieceOf(food) : null;
+  // the unit weight it was logged with (a "large" cookie stays large)
+  const n0 = entry.amt && !swapTo ? (/^חצי /.test(entry.amt) ? 0.5 : Number(entry.amt.match(/^[\d.]+/)?.[0] ?? 1)) : 0;
+  const each = piece ? (n0 > 0 ? { ...piece, g: entry.grams / n0 } : piece) : null;
+  const count = each && each.g > 0 ? Math.round(((grams ?? 0) / each.g) * 100) / 100 : 0;
   const m = byWeight ? rescale(entry, grams ?? 0, food) : quick;
   const changed = !!swapTo || time !== clockOf(entry.at) || meal !== entry.meal || name.trim() !== entry.name || (byWeight ? grams !== entry.grams : JSON.stringify(quick) !== JSON.stringify(entry.macros));
   const save = async () => {
-    await db.food.update(entry.id, { meal, at: time && time !== clockOf(entry.at) ? atOn(entry.date, time) : entry.at, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m, ...(swapTo ? { foodId: swapTo.id } : {}) });
+    await db.food.update(entry.id, { meal, at: time && time !== clockOf(entry.at) ? atOn(entry.date, time) : entry.at, name: name.trim() || entry.name, grams: byWeight ? grams ?? entry.grams : 0, macros: m, ...(byWeight ? { amt: each && (entry.amt || counted) && Math.abs(count * 2 - Math.round(count * 2)) < 0.02 ? countText(count, each) : undefined } : {}), ...(swapTo ? { foodId: swapTo.id } : {}) });
     onClose();
   };
   const remove = async () => { await db.food.delete(entry.id); onClose(); };
@@ -82,6 +91,7 @@ export function EditFoodEntry({ entry, onClose }: { entry: FoodEntry | null; onC
         </label>
         {byWeight ? (
           <>
+            {each && <Counter value={count} piece={each} onChange={(v) => { setCounted(true); setGrams(Math.round(v * each.g * 10) / 10); }} />}
             <NumField label={`כמה ${unit}?`} step={10} value={grams} onChange={setGrams} />
             <div className="flex gap-2 flex-wrap">
               {[0.5, 1.5, 2].map((k) => (

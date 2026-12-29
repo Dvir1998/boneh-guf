@@ -94,6 +94,12 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!ORIGINS.has(origin)) return res.status(403).json({ error: 'origin' });
   if (limited(`p${ip}`, 60)) return res.status(429).json({ error: 'rate' });
+  if (req.body?.pieceG !== undefined) { // what one unit weighs, counted by someone holding the package
+    const code = String(req.body.code ?? ''), g = Number(req.body.pieceG);
+    if (!validCode(code) || !(g >= 0.5 && g <= 1500)) return res.status(400).json({ error: 'piece' });
+    const r = await rpc('piece_save', { p_code: code, p_g: Math.round(g * 10) / 10 }).catch(() => null);
+    return r ? res.status(r.error ? 400 : 200).json(r) : res.status(502).json({ error: 'store' });
+  }
   const { product, error } = cleanProduct(req.body || {});
   if (error) return res.status(400).json({ error });
   const cur = await read(product.code).catch(() => null);

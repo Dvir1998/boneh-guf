@@ -18,6 +18,8 @@ export interface FoodEntry {
   foodId?: string;
   /** When it was eaten (ms) — the user can set it; the food day and the timing advice use it. */
   at: number;
+  /** The amount as the person counted it: "3 עוגיות". */
+  amt?: string;
   /** Grams of pure alcohol in this entry, for the night-out count. */
   alc?: number;
 }

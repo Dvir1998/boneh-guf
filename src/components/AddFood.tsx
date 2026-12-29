@@ -5,17 +5,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAT_HE, FOOD_BY_ID, isLiquid, servings, withEggUnit, type FoodCat, type FoodItem } from '../content/foods';
 import { BROWSE, searchFoods } from '../lib/foodSearch';
 import { aiLeftText, analyzeByName, analyzeLabel, photoToJpeg, useAiLeft } from '../lib/foodAI';
-import { catalogSearch, catFromName, fromCatalog, shareProduct, sharedLookup, type CatalogHit, type ShareSource } from '../lib/products';
+import { catalogSearch, catFromName, fromCatalog, sharePiece, shareProduct, sharedLookup, type CatalogHit, type ShareSource } from '../lib/products';
 import { IDEA_FOR } from '../content/meals';
 import { MealIdeas } from './MealIdeas';
 import { db, type MealId } from '../data/db';
-import { portion } from '../engine/nutrition';
+import { GLASS_ML, portion } from '../engine/nutrition';
 import { addEntry, MEALS, r0, r1, useAllFoods } from '../lib/nutri';
 import { atOn, clockOf, getDayClock, mealAt, nutritionDay, typicalTime } from '../engine/timing';
 import type { FoodEntry } from '../data/db';
 import { hasRealName, lookupBarcode } from '../lib/off';
 import { cropBand, getDetector, makeConfirmer, readFromPhoto, tuneCamera, validFoodCode } from '../lib/barcode';
 import { uid } from '../lib/store';
+import { countText, pieceOf, pieceWords, teachPiece, type Piece } from '../lib/pieces';
+import { Counter, PieceHelp } from './PieceCount';
 import { Chips, NumField, Sheet } from './ui';
 
 type Mode = 'ideas' | 'search' | 'quick' | 'recent' | 'saved' | 'scan' | 'custom';
@@ -57,16 +59,39 @@ function WhenRow({ stamp, custom, onTime }: { stamp: number; custom: boolean; on
   );
 }
 
-function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact, when }: { food: FoodItem; onAdd: (grams: number, more: boolean) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void; estimate?: boolean; onExact?: () => void; when?: React.ReactNode }) {
-  const servs = servings(food);
+function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact, when }: { food: FoodItem; onAdd: (grams: number, more: boolean, amt?: string) => void; onBack: () => void; meal: MealId; onMeal: (m: MealId) => void; estimate?: boolean; onExact?: () => void; when?: React.ReactNode }) {
   const liquid = isLiquid(food);
+  // a scanned package: count what is inside it (3 cookies), not only whole packages
+  const [taught, setTaught] = useState<Piece | null>(null);
+  const [size, setSize] = useState<number | null>(null);
+  const found = useMemo(() => taught ?? (food.barcode || food.piece ? pieceOf(food) : null), [food, taught]);
+  const piece: Piece | null = found && (found.src === 'est' && size ? { ...found, g: size } : found);
+  const packG = food.unit?.g ?? 0;
+  const bigPack = !!food.barcode && packG > (liquid ? 600 : 250);
+  const servs = [...(piece ? [{ he: piece.he, g: piece.g }] : []), ...(liquid && bigPack ? [{ he: 'כוס', g: GLASS_ML }] : []), ...servings(food)];
   const gUnit = liquid ? 'מ״ל' : 'גרם';
   // -1 = grams / ml; otherwise the index of the serving
-  const [su, setSu] = useState(servs.length ? 0 : -1);
-  const [qty, setQty] = useState<number | undefined>(servs.length ? 1 : 100);
+  // a big package with nothing to count in it (flour, cheese) starts in grams: nobody eats the whole bag by default
+  const byGrams = !servs.length || (!piece && !liquid && bigPack && servings(food).length === 1);
+  const [su, setSu] = useState(byGrams ? -1 : 0);
+  const [qty, setQty] = useState<number | undefined>(byGrams ? 100 : 1);
+  const counting = !!piece && su === 0;
   const grams = su >= 0 ? (qty ?? 0) * servs[su].g : qty ?? 0;
+  const amt = counting && piece && qty ? countText(qty, piece) : undefined;
   const m = portion(food.per100, grams);
   const alc = food.alc ? Math.round((food.alc * grams) / 10) / 10 : 0;
+  // counting comes first: how many, what it adds up to, and only then which meal
+  const mealRow = (
+      <div>
+        <div className="text-sm muted mb-1.5">לאיזו ארוחה?</div>
+        <div className="flex gap-1.5 flex-wrap" role="group" aria-label="לאיזו ארוחה להוסיף">
+          {MEALS.map((x) => (
+            <button key={x.id} className={`chip !min-h-[40px] !py-1.5 text-sm ${meal === x.id ? 'chip-on' : ''}`} aria-pressed={meal === x.id} onClick={() => onMeal(x.id)}>{x.icon} {x.he}</button>
+          ))}
+        </div>
+        {when && <div className="mt-2">{when}</div>}
+      </div>
+  );
   return (
     <div className="space-y-4">
       <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={onBack}>→ חזרה לרשימה</button>
@@ -80,15 +105,7 @@ function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact, when }: 
         <div className="text-xl font-extrabold">{food.he}</div>
         <div className="text-xs muted">ל־100 {liquid ? 'מ״ל' : 'גרם'}: <MacroLine {...food.per100} /></div>
       </div>
-      <div>
-        <div className="text-sm muted mb-1.5">לאיזו ארוחה?</div>
-        <div className="flex gap-1.5 flex-wrap" role="group" aria-label="לאיזו ארוחה להוסיף">
-          {MEALS.map((x) => (
-            <button key={x.id} className={`chip !min-h-[40px] !py-1.5 text-sm ${meal === x.id ? 'chip-on' : ''}`} aria-pressed={meal === x.id} onClick={() => onMeal(x.id)}>{x.icon} {x.he}</button>
-          ))}
-        </div>
-        {when && <div className="mt-2">{when}</div>}
-      </div>
+      {!piece && mealRow}
       <div className="flex gap-1.5 flex-wrap" role="group" aria-label="איך למדוד">
         {servs.map((u, i) => (
           <button key={u.he + i} className={`chip !min-h-[40px] !py-1.5 text-sm ${su === i ? 'chip-on' : ''}`} aria-pressed={su === i}
@@ -97,21 +114,27 @@ function Amount({ food, onAdd, onBack, meal, onMeal, estimate, onExact, when }: 
         <button className={`chip !min-h-[40px] !py-1.5 text-sm ${su === -1 ? 'chip-on' : ''}`} aria-pressed={su === -1}
           onClick={() => { setSu(-1); setQty(su >= 0 ? servs[su].g : 100); }}>{liquid ? 'מ״ל' : 'גרמים'}</button>
       </div>
-      <NumField label={su >= 0 ? `כמה? (${servs[su].he})` : `כמה ${gUnit}?`} step={su >= 0 ? 0.5 : 10} value={qty} onChange={setQty} />
-      <div className="flex gap-2 flex-wrap">
+      {counting && piece ? (
+        <>
+          <Counter value={qty ?? 0} onChange={setQty} piece={piece} />
+          <PieceHelp food={food} piece={piece} base={found!} onSize={setSize} onTeach={(p) => { setTaught(p); setSize(null); }} />
+        </>
+      ) : <NumField label={su >= 0 ? `כמה? (${servs[su].he})` : `כמה ${gUnit}?`} step={su >= 0 ? 0.5 : 10} value={qty} onChange={setQty} />}
+      {!counting && <div className="flex gap-2 flex-wrap">
         {(su >= 0 ? [0.5, 1, 2, 3] : liquid ? [100, 250, 330, 500] : [50, 100, 150, 200, 250]).map((v) => (
           <button key={v} className={`chip ${qty === v ? 'chip-on' : ''}`} onClick={() => setQty(v)}><span className="ltr">{v}</span></button>
         ))}
-      </div>
+      </div>}
       <div className="rounded-2xl bg-black/25 p-3 text-center">
         <div className="text-3xl font-black text-amber-300 ltr">{m.kcal}</div>
-        <div className="text-xs muted">קק״ל · <span className="ltr">{r0(grams)}</span> {gUnit}</div>
+        <div className="text-xs muted">קק״ל · {counting && piece && (qty ?? 0) > 0 ? <>{countText(qty ?? 0, piece)} × <span className="ltr">{piece.g}</span> ג׳ = </> : ''}<span className="ltr">{grams < 20 ? r1(grams) : r0(grams)}</span> {gUnit}{counting && piece?.src === 'est' ? ' (בערך)' : ''}</div>
         <div className="flex justify-center gap-4 mt-2 text-sm"><span>חלבון <b className="ltr">{r1(m.p)}</b></span><span>פחמ׳ <b className="ltr">{r1(m.c)}</b></span><span>שומן <b className="ltr">{r1(m.f)}</b></span></div>
         {alc > 0 && <div className="text-xs muted mt-1.5">🍺 אלכוהול <b className="ltr">{alc}</b> ג׳ (<span className="ltr">{Math.round(alc * 7)}</span> מהקלוריות)</div>}
       </div>
+      {piece && mealRow}
       <div className="flex gap-2">
-        <button className="btn btn-primary flex-1 text-lg" disabled={!grams} onClick={() => onAdd(grams, false)}>הוסף ✓</button>
-        <button className="btn btn-ghost !px-3" disabled={!grams} onClick={() => onAdd(grams, true)}>הוסף ועוד משהו ＋</button>
+        <button className="btn btn-primary flex-1 text-lg" disabled={!grams} onClick={() => onAdd(grams, false, amt)}>הוסף ✓</button>
+        <button className="btn btn-ghost !px-3" disabled={!grams} onClick={() => onAdd(grams, true, amt)}>הוסף ועוד משהו ＋</button>
       </div>
     </div>
   );
@@ -250,6 +273,7 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
   const [barcode, setBarcode] = useState(initial?.barcode);
   const [ai, setAi] = useState<{ busy?: boolean; msg?: string; err?: string }>({});
   const [source, setSource] = useState<ShareSource>(initialSource ?? 'manual');
+  const [piece, setPiece] = useState<Piece | undefined>(initial?.piece);
   const aiLeft = useAiLeft();
   const cam = useRef<HTMLInputElement>(null);
   const liquid = cat === 'drinks' || cat === 'alcohol';
@@ -265,6 +289,10 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
       if (r.liquid) setCat('drinks');
       if (r.size > 0 && !unitG) { setUnitName(r.liquid ? (r.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה'); setUnitG(r.size); }
       if (r.barcode && !barcode) setBarcode(r.barcode);
+      if (r.pieceG > 0 || (r.pieces > 1 && r.size > 0)) {
+        const [he, pl] = pieceWords({ he: r.name || name, cat: r.liquid ? 'drinks' : cat });
+        setPiece(teachPiece({ he, pl }, r.pieceG > 0 ? { one: r.pieceG } : { pack: r.size, count: r.pieces }) ?? undefined);
+      }
       setSource(r.source);
       setAi({ msg: r.source === 'label' ? '✓ הועתק מטבלת הערכים — תעיף מבט שהמספרים נכונים ושמור.'
         : r.source === 'known' ? 'זיהיתי את המוצר ומילאתי את הערכים הרגילים שלו. לדיוק מלא — צלם גם את טבלת הערכים.'
@@ -275,9 +303,10 @@ function CustomFood({ initial, initialSource, onSaved, onSearch }: { initial?: P
     const food: FoodItem = {
       id: initial?.id ?? `my-${uid()}`, he: name.trim(), cat, src: initial?.src ?? 'custom', barcode,
       per100: { kcal: m.kcal ?? 0, p: m.p ?? 0, c: m.c ?? 0, f: m.f ?? 0 },
-      unit: unitName.trim() && unitG ? { he: unitName.trim(), g: unitG } : undefined,
+      unit: unitName.trim() && unitG ? { he: unitName.trim(), g: unitG } : undefined, ...(piece ? { piece } : {}),
     };
     await db.myFoods.put(food);
+    if (food.barcode && piece) void sharePiece(food.barcode, piece.g);
     if (food.barcode) { void shareProduct(food, source); track('scan-taught'); }
     onSaved(food);
   };
@@ -377,8 +406,9 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
     return [...foods].sort((a, b) => used(b) - used(a) || order.indexOf(a.cat) - order.indexOf(b.cat)).slice(0, 60);
   }, [foods, q, cat, meal, freq]);
 
-  const add = async (food: FoodItem, grams: number, more = false) => {
-    const fb = await log({ date, meal, name: food.he, grams, macros: portion(food.per100, grams), foodId: food.id, alc: food.alc ? Math.round(food.alc * grams) / 100 : undefined });
+  const add = async (food: FoodItem, grams: number, more = false, amt?: string) => {
+    const fb = await log({ date, meal, name: food.he, grams, macros: portion(food.per100, grams), foodId: food.id, ...(amt ? { amt } : {}), alc: food.alc ? Math.round(food.alc * grams) / 100 : undefined });
+    if (amt) track('piece-log');
     if (!more) { onClose(); return; }
     setPicked(null); setQ(''); setAdded(`${food.he} נוסף ✓ ${fb || '— מה עוד?'}`);
   };
@@ -406,7 +436,17 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
   };
   const onCode = async (code: string) => {
     const mine = await db.myFoods.where('barcode').equals(code).first();
-    if (mine) { setPicked(withEggUnit(mine)); return; }
+    if (mine) {
+      setPicked(withEggUnit(mine));
+      // saved on this phone before anyone counted its units: ask once, in the background, whether somebody has since
+      if (!mine.piece && navigator.onLine) void sharedLookup(code).then(async (r) => {
+        const piece = r?.food?.piece;
+        if (!piece) return;
+        await db.myFoods.update(mine.id, { piece });
+        setPicked((p) => (p && p.id === mine.id && !p.piece ? { ...p, piece } : p));
+      });
+      return;
+    }
     setBusy('מחפש את המוצר…');
     if (!navigator.onLine) { toCustom({ barcode: code, src: 'custom' }, 'אין חיבור לאינטרנט — אפשר להוסיף ידנית מהתווית.'); return; }
     // 1. the shared database — products other people already taught
@@ -433,7 +473,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {picked ? <Amount food={picked} meal={meal} onMeal={setMeal} when={whenRow} onBack={() => { setPicked(null); setEstimate(''); }} onAdd={(g, more) => add(picked, g, more)}
+      {picked ? <Amount key={`${picked.id}:${picked.piece?.g ?? ''}`} food={picked} meal={meal} onMeal={setMeal} when={whenRow} onBack={() => { setPicked(null); setEstimate(''); }} onAdd={(g, more, amt) => add(picked, g, more, amt)}
         estimate={estimate === picked.id} onExact={() => { const f = picked; setPicked(null); setEstimate(''); toCustom({ ...f, src: 'custom' }, 'צלם את טבלת הערכים שעל האריזה — ואעדכן את המוצר לכולם.', 'label'); }} /> : (
         <div className="space-y-3">
           <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="לאיזו ארוחה">
@@ -474,7 +514,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
                   <div className="text-xs muted mb-1.5">🕘 שוב אותו דבר? לחיצה אחת ומוסיפים</div>
                   <div className="flex gap-1.5 overflow-x-auto pb-1">
                     {recent.slice(0, 8).map((e) => (
-                      <button key={e.id} className="chip shrink-0 !min-h-[36px] !py-1 !px-3 text-xs" onClick={async () => { const fb = await log({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId, alc: e.alc }); setAdded(`${e.name} נוסף ✓ ${fb || '— מה עוד?'}`); }}>
+                      <button key={e.id} className="chip shrink-0 !min-h-[36px] !py-1 !px-3 text-xs" onClick={async () => { const fb = await log({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId, alc: e.alc, ...(e.amt ? { amt: e.amt } : {}) }); setAdded(`${e.name} נוסף ✓ ${fb || '— מה עוד?'}`); }}>
                         ＋ {e.name} <span className="muted ltr">{r0(e.macros.kcal)}</span>
                       </button>
                     ))}
@@ -547,7 +587,7 @@ export function AddFood({ open, onClose, date, meal: initialMeal, startMode, sta
               {recent.map((e) => (
                 <li key={e.id}>
                   <button className="w-full text-right rounded-2xl bg-black/20 px-3 py-2.5" onClick={async () => { await log({ date, meal, name: e.name, grams: e.grams, macros: e.macros, foodId: e.foodId, alc: e.alc }); onClose(); }}>
-                    <div className="font-semibold">{e.name} {e.grams > 0 && <span className="muted text-xs">· <span className="ltr">{r0(e.grams)}</span> ג׳</span>}</div>
+                    <div className="font-semibold">{e.name} {e.grams > 0 && <span className="muted text-xs">· {e.amt ? `${e.amt} · ` : ''}<span className="ltr">{r0(e.grams)}</span> ג׳</span>}</div>
                     <MacroLine {...e.macros} />
                   </button>
                 </li>

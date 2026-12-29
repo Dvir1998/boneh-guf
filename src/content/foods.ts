@@ -21,6 +21,8 @@ export interface FoodItem {
   /** usda = USDA FoodData Central typical values; label = typical Israeli label; custom/off = user / Open Food Facts. */
   src: 'usda' | 'label' | 'custom' | 'off' | 'community';
   barcode?: string;
+  /** Weight of one unit inside the package, when somebody counted or weighed it. Otherwise worked out by lib/pieces. */
+  piece?: import('../lib/pieces').Piece;
 }
 
 export const CAT_HE: Record<FoodCat, string> = {

@@ -64,7 +64,8 @@ Return JSON only, in the given schema.
 2. If a nutrition table is visible, copy the values PER 100 g or PER 100 ml exactly as printed (Hebrew: "ב-100 גרם" / "ב-100 מ״ל"; אנרגיה (קלוריות) = kcal, חלבונים = protein, פחמימות = carbs, שומנים = fat). If the table only shows per serving, convert to per 100. Set source="label".
 3. If no table is visible but you recognise the exact product (brand + flavour), give its usual label values per 100 and set source="known". Otherwise give the typical values for that kind of product and set source="guess".
 4. name_he: the product name as a shopper would say it, brand first (e.g. "שוופס מוגז עדין אפרסק", "במבה אסם"). Max 40 characters.
-5. liquid=true for drinks. package_size: the net quantity in g or ml printed on the pack (e.g. 330 for a can), or 0 if not visible. barcode: the digits under the barcode if readable, else empty.`;
+5. liquid=true for drinks. package_size: the net quantity in g or ml printed on the pack (e.g. 330 for a can), or 0 if not visible. barcode: the digits under the barcode if readable, else empty.
+6. If the pack holds separate units (cookies, balls, burgers, slices): piece_g = grams of ONE unit, only if printed (e.g. "משקל יחידה 12.5 ג'", or a serving given as a number of units); piece_count = number of units in the pack, only if printed or clearly countable. Otherwise 0. Never estimate these two.`;
 
 const NAME_PROMPT = `You know the packaged foods and drinks sold in Israel. Given a product name (Hebrew or English, maybe with brand and size) and its barcode, return the values printed on its label PER 100 g or PER 100 ml, in the given schema.
 If you know this exact product, set source="known". If you only know the kind of product, give typical values for it and set source="guess". Never invent precision you don't have.
@@ -75,7 +76,7 @@ const LABEL_SCHEMA = {
   properties: {
     not_product: { type: 'BOOLEAN' }, name_he: { type: 'STRING' },
     source: { type: 'STRING', enum: ['label', 'known', 'guess'] }, liquid: { type: 'BOOLEAN' },
-    kcal: NUM, protein: NUM, carbs: NUM, fat: NUM, package_size: NUM, barcode: { type: 'STRING' },
+    kcal: NUM, protein: NUM, carbs: NUM, fat: NUM, package_size: NUM, barcode: { type: 'STRING' }, piece_g: NUM, piece_count: NUM,
   },
   required: ['not_product', 'name_he', 'source', 'liquid', 'kcal', 'protein', 'carbs', 'fat', 'package_size', 'barcode'],
 };
@@ -138,7 +139,7 @@ export function cleanLabel(r) {
     notProduct: !!r?.not_product, name: str(r?.name_he, 40),
     source: ['label', 'known', 'guess'].includes(r?.source) ? r.source : 'guess', liquid: !!r?.liquid,
     per100: { kcal: num(r?.kcal, 900), p: num(r?.protein, 100), c: num(r?.carbs, 100), f: num(r?.fat, 100) },
-    size: num(r?.package_size, 5000), barcode: code.length >= 8 && code.length <= 14 ? code : '',
+    size: num(r?.package_size, 5000), pieceG: num(r?.piece_g, 1500), pieces: num(r?.piece_count, 500), barcode: code.length >= 8 && code.length <= 14 ? code : '',
   };
 }
 

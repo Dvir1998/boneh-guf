@@ -7,7 +7,7 @@ export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
 const GC_SCRIPT = 'https://gc.zgo.at/count.js';
 
 export type EventName = 'classes-open' | 'class-book' | 'class-trial' | 'class-cal' | 'timetable-open' | 'naim-member' | 'naim-nonmember' |
-  'cam-open' | 'cam-set' | 'machine-view' | 'water' | 'food-log' | 'plan-start' | 'program-own' | 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog' | 'resto-open' | 'resto-menu' | 'resto-ai' | 'resto-log' | 'resto-build' | 'move-log' | 'steps-log' | 'health-send';
+  'cam-open' | 'cam-set' | 'machine-view' | 'water' | 'food-log' | 'plan-start' | 'program-own' | 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog' | 'resto-open' | 'resto-menu' | 'resto-ai' | 'resto-log' | 'resto-build' | 'move-log' | 'steps-log' | 'health-send' | 'piece-taught' | 'piece-log';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'classes-open': 'פתח את שיעורי הסטודיו',
@@ -31,6 +31,8 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'workout-start': 'התחיל אימון',
   'quick-workout': 'התחיל אימון מהיר',
   'workout-finish': 'סיים אימון',
+  'piece-taught': 'לימד משקל יחידה',
+  'piece-log': 'רשם אוכל ביחידות',
   'move-log': 'רשם תנועה חופשית',
   'steps-log': 'הכניס צעדים מהטלפון',
   'health-send': 'שלח תנועה לאפליקציית הבריאות',

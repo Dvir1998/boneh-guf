@@ -139,7 +139,7 @@ export async function postAI(body: Record<string, unknown>, timeoutMs = 75_000) 
   return j;
 }
 
-export interface LabelResult { notProduct: boolean; name: string; source: 'label' | 'known' | 'guess'; liquid: boolean; per100: Macros; size: number; barcode: string }
+export interface LabelResult { notProduct: boolean; name: string; source: 'label' | 'known' | 'guess'; liquid: boolean; per100: Macros; size: number; barcode: string; /** printed on the package, 0 when not */ pieceG: number; pieces: number }
 
 /** Photo of a package or its nutrition table → per-100 values, so a product the barcode database lacks is added in one photo. */
 export async function analyzeLabel(b64: string): Promise<LabelResult> {
@@ -156,7 +156,7 @@ function toLabel(j: any): LabelResult {
   const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   return {
     notProduct: !!j.notProduct, name: String(j.name ?? ''), source: j.source === 'label' || j.source === 'known' ? j.source : 'guess', liquid: !!j.liquid,
-    per100: { kcal: n(j.per100?.kcal), p: n(j.per100?.p), c: n(j.per100?.c), f: n(j.per100?.f) }, size: n(j.size), barcode: String(j.barcode ?? ''),
+    per100: { kcal: n(j.per100?.kcal), p: n(j.per100?.p), c: n(j.per100?.c), f: n(j.per100?.f) }, size: n(j.size), barcode: String(j.barcode ?? ''), pieceG: n(j.pieceG), pieces: n(j.pieces),
   };
 }
 

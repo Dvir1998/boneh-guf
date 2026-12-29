@@ -3,22 +3,25 @@
  * is recognised on every phone after that. Only the product's name and values are sent — nothing about the person.
  */
 import type { FoodCat, FoodItem } from '../content/foods';
+import { pieceWords } from './pieces';
 
 export const PRODUCTS_URL = 'https://boneh-guf-server.vercel.app/api/products';
 export type ShareSource = 'label' | 'known' | 'guess' | 'manual';
 
-interface Shared { code: string; name: string; cat: FoodCat; per100: { kcal: number; p: number; c: number; f: number }; size: number; unitName?: string; source: ShareSource }
+interface Shared { code: string; name: string; cat: FoodCat; per100: { kcal: number; p: number; c: number; f: number }; size: number; unitName?: string; source: ShareSource; pieceG?: number | null }
 
 export function fromShared(s: Shared): FoodItem {
   const liquid = s.cat === 'drinks' || s.cat === 'alcohol';
+  const [he, pl] = pieceWords({ he: s.name, cat: s.cat });
   return {
+    ...(s.pieceG ? { piece: { he, pl, g: s.pieceG, src: 'taught' as const } } : {}),
     id: `com-${s.code}`, he: s.name, cat: s.cat, src: 'community', barcode: s.code, per100: s.per100,
     unit: s.size > 0 ? { he: s.unitName || (liquid ? (s.size <= 355 ? 'פחית / בקבוק קטן' : 'בקבוק') : 'אריזה'), g: s.size } : undefined,
   };
 }
 
 /** A product the chains' public price files know by barcode — name and package size, values only if someone taught them. */
-export interface CatalogHit { code: string; name: string; brand?: string | null; size?: number | null; chains?: number; per100?: Shared['per100'] | null; cat?: FoodCat | null; unitName?: string | null; source?: ShareSource | null }
+export interface CatalogHit { code: string; name: string; brand?: string | null; size?: number | null; chains?: number; per100?: Shared['per100'] | null; cat?: FoodCat | null; unitName?: string | null; source?: ShareSource | null; pieceG?: number | null }
 
 /** Shared database first (full values); otherwise the catalog name, which the AI completes on the phone. */
 export async function sharedLookup(code: string): Promise<{ food?: FoodItem; catalog?: CatalogHit } | null> {
@@ -41,7 +44,7 @@ export async function catalogSearch(q: string, signal?: AbortSignal): Promise<Ca
 /** A catalog hit that already has values → a food, straight away. */
 export function fromCatalog(h: CatalogHit): FoodItem | null {
   if (!h.per100 || !h.cat) return null;
-  return fromShared({ code: h.code, name: h.name, cat: h.cat, per100: h.per100, size: h.size ?? 0, unitName: h.unitName ?? undefined, source: h.source ?? 'guess' });
+  return fromShared({ code: h.code, name: h.name, cat: h.cat, per100: h.per100, size: h.size ?? 0, unitName: h.unitName ?? undefined, source: h.source ?? 'guess', pieceG: h.pieceG });
 }
 
 const CAT_WORDS: [FoodCat, RegExp][] = [
@@ -75,6 +78,14 @@ export async function shareProduct(f: FoodItem, source: ShareSource): Promise<bo
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
       body: JSON.stringify({ code: f.barcode, name: f.he, cat: f.cat, per100: f.per100, size: f.unit?.g ?? 0, unitName: f.unit?.he ?? '', source }),
     });
+    return r.ok;
+  } catch { return false; }
+}
+
+/** Teach everyone what one unit of this product weighs (counted from the package). Fire-and-forget. */
+export async function sharePiece(code: string, g: number): Promise<boolean> {
+  try {
+    const r = await fetch(PRODUCTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ code, pieceG: g }) });
     return r.ok;
   } catch { return false; }
 }

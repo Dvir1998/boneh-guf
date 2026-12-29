@@ -239,7 +239,7 @@ export function Nutrition() {
                   <li key={e.id} className="flex items-center gap-1.5 rounded-2xl well px-3 py-2">
                     <button className="flex-1 min-w-0 text-right" onClick={() => setEditing(e)}>
                       <div className="truncate">{e.name}</div>
-                      <div className="text-xs muted">{e.grams > 0 ? <><span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
+                      <div className="text-xs muted">{e.grams > 0 ? <>{e.amt ? `${e.amt} · ` : ''}<span className="ltr">{r0(e.grams)}</span> ג׳ · </> : '⚡ מהיר · '}חלבון <span className="ltr">{r1(e.macros.p)}</span></div>
                     </button>
                     <span className="rounded-full px-2.5 py-0.5 text-sm font-bold ltr flex items-center gap-1" style={{ background: 'var(--card)' }}><Flame size={13} className="text-orange-400" />{r0(e.macros.kcal)}</span>
                     <button className="p-2" style={{ color: 'var(--accent, #FF6B4A)' }} onClick={() => setEditing(e)} aria-label={`ערוך או העבר ${e.name}`}><Pencil size={16} /></button>
