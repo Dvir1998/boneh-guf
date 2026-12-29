@@ -1,6 +1,6 @@
 import { EX_BY_ID } from '../content/exercises';
 import type { Exercise, MuscleId } from '../content/types';
-import { DAY, type Session, type SetLog } from './model';
+import { DAY, isWorkout, type Session, type SetLog } from './model';
 import { e1rm } from './progression';
 import { forEachSet } from './recovery';
 
@@ -18,7 +18,7 @@ export function exerciseSeries(sessions: Session[], id: string): Point[] {
   const ex = EX_BY_ID[id];
   const help = !!ex?.assist && ex.track === 'weight';
   return [...sessions].sort((a, b) => a.start - b.start).flatMap((s) => {
-    const sets = done(s.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets));
+    const sets = done(s.exercises.filter((e) => e.exerciseId === id && !e.est).flatMap((e) => e.sets));
     if (!sets.length) return [];
     const p = {
       t: s.start,
@@ -44,7 +44,7 @@ export function personalRecords(sessions: Session[], now = Date.now()): PR[] {
     const ex = EX_BY_ID[id];
     let bestSet: SetLog | null = null, at = 0, bestV = -1;
     for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
-      for (const x of done(s.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets))) {
+      for (const x of done(s.exercises.filter((e) => e.exerciseId === id && !e.est).flatMap((e) => e.sets))) {
         if (e1rm(x, ex) > bestV + 1e-9) { bestV = e1rm(x, ex); bestSet = x; at = s.start; }
       }
     }
@@ -69,7 +69,7 @@ export function weekStats(sessions: Session[], now: number, weeksAgo = 0): WeekS
   const end = now - weeksAgo * 7 * DAY, start = end - 7 * DAY;
   const w = sessions.filter((s) => s.start > start && s.start <= end && !s.light);
   return {
-    workouts: w.length,
+    workouts: w.filter(isWorkout).length,
     sets: w.reduce((a, s) => a + s.exercises.reduce((b, e) => b + done(e.sets).length, 0), 0),
     volume: Math.round(w.reduce((a, s) => a + s.exercises.reduce((b, e) => b + done(e.sets).reduce((c, x) => c + Math.max(0, x.weight ?? 0) * x.reps, 0), 0), 0)),
     minutes: w.reduce((a, s) => a + (s.end ? Math.round((s.end - s.start) / 60000) : 0), 0),

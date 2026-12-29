@@ -37,7 +37,7 @@ export type Pose = 'front' | 'side' | 'back';
 export interface ProgressPhoto { id: string; date: string; pose: Pose; dataUrl: string }
 export interface WaterEntry { date: string; ml: number }
 /** One cardio block (treadmill, bike…). kcal is an estimate from METs × body weight. */
-export interface CardioEntry { id: string; date: string; at: number; kind: string; minutes: number; level: 1 | 2 | 3; kcal: number }
+export interface CardioEntry { id: string; date: string; at: number; kind: string; minutes: number; level: 1 | 2 | 3; kcal: number; /** Set on the one-per-day entry that holds the phone's step count. */ steps?: number }
 
 class AppDB extends Dexie {
   kv!: Table<KV, string>;

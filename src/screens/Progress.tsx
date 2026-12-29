@@ -57,8 +57,8 @@ function Strength() {
             <article key={s.id} className="card p-3">
               <button className="w-full flex items-center gap-3 text-right" onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen}>
                 <div className="flex-1">
-                  <div className="font-bold">{fmtDate(s.start)} · {s.place === 'home' ? '🏠' : '🏋️'} {s.light ? 'יום קל' : ''}</div>
-                  <div className="text-xs muted"><span className="ltr">{sets}</span> סטים · <span className="ltr">{mins}</span> דק׳ · {muscles.map((m) => MUSCLES[m].he).join(', ')}</div>
+                  <div className="font-bold">{fmtDate(s.start)} · {s.loose ? '🤸 תנועה חופשית' : <>{s.place === 'home' ? '🏠' : '🏋️'} {s.light ? 'יום קל' : ''}</>}</div>
+                  <div className="text-xs muted">{sets === 1 ? 'סט אחד' : <><span className="ltr">{sets}</span> סטים</>} · {!s.loose && <><span className="ltr">{mins}</span> דק׳ · </>}{muscles.map((m) => MUSCLES[m].he).join(', ')}</div>
                 </div>
                 <ChevronDown size={18} className={isOpen ? 'rotate-180' : ''} />
               </button>
@@ -66,14 +66,14 @@ function Strength() {
                 <div className="mt-2 space-y-1 text-sm">
                   {s.exercises.map((e, i) => (
                     <div key={i} className="flex justify-between gap-2">
-                      <span>{EX_BY_ID[e.exerciseId]?.he}</span>
+                      <span>{EX_BY_ID[e.exerciseId]?.he}{e.est ? <span className="muted"> (הערכה)</span> : ''}</span>
                       <span className="ltr muted">{e.sets.map((x) => fmtSet(x, EX_BY_ID[e.exerciseId])).join(', ')}</span>
                     </div>
                   ))}
                   <div className="flex gap-2 mt-2">
                     <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={() => setEditing(s.id)}><Pencil size={14} /> ערוך</button>
                     <button className="btn btn-ghost !min-h-[40px] !py-1.5 text-sm" onClick={() => shareCard(cardFor(s, [], lv))}><Share2 size={14} /> שתף</button>
-                    <button className="btn btn-danger !min-h-[40px] !py-1.5 text-sm" onClick={() => setDel(s.id)}><Trash2 size={14} /> מחק אימון</button>
+                    <button className="btn btn-danger !min-h-[40px] !py-1.5 text-sm" onClick={() => setDel(s.id)}><Trash2 size={14} /> {s.loose ? 'מחק' : 'מחק אימון'}</button>
                   </div>
                 </div>
               )}

@@ -16,7 +16,7 @@ import { personalRecords } from '../engine/stats';
 import { DAYS_HE } from '../lib/reminders';
 import { r0, r1, targetsFor } from '../lib/nutri';
 import { useApp } from '../lib/store';
-import type { Profile, Session } from '../engine/model';
+import { isWorkout, type Profile, type Session } from '../engine/model';
 
 const DAY = 864e5;
 const done = (s: Session) => s.exercises.some((e) => e.sets.some((x) => x.done));
@@ -255,9 +255,10 @@ function PlanView({ profile, plan, onEdit, onNext }: { profile: Profile; plan: P
   const tpw = profile.trainDays?.length || profile.trainPerWeek || 3;
   const kg = weekAvg(weights, now);
   const waist = [...measures].reverse().find((m) => m.waist)?.waist;
-  const workouts = sessions.filter(done).map((s) => s.end ?? s.start);
+  const workouts = sessions.filter(isWorkout).map((s) => s.end ?? s.start);
+  const moves = sessions.filter((s) => s.loose).map((s) => s.start);
   const prs = personalRecords(sessions, now).filter((p) => p.isNew).length;
-  const care = careMessage({ now, name: profile.name, plan, workouts, trainPerWeek: tpw, currentKg: kg, latestWaist: waist, prsThisWeek: prs, proteinDays: 0 });
+  const care = careMessage({ now, name: profile.name, plan, workouts, moves, trainPerWeek: tpw, currentKg: kg, latestWaist: waist, prsThisWeek: prs, proteinDays: 0 });
   const steps = weekSteps(plan, tpw);
   const day = sampleDay({ targets: t, wake: profile.wakeAt, sleep: profile.sleepAt, shake: plan.blockers.includes('eating') || plan.track === 'bulk' });
   const unit = plan.unit === 'cm' ? 'ס״מ' : 'ק״ג';

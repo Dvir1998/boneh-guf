@@ -29,11 +29,11 @@ export function WeekStrip({ days }: { days: ReturnType<typeof weekReport>['days'
   return (
     <div className="grid grid-cols-7 gap-1.5" role="list" aria-label="השבוע">
       {days.map((d) => {
-        const icon = d.trained ? '💪' : d.cardio ? '🏃' : d.planned ? (d.future || d.today ? '○' : '✗') : '·';
-        const label = `${DAYS_HE[d.dow]}: ${d.trained ? 'התאמנת' : d.cardio ? 'אירובי' : d.planned ? (d.future || d.today ? 'מתוכנן' : 'מתוכנן ולא בוצע') : 'מנוחה'}`;
+        const icon = d.trained ? '💪' : d.cardio ? '🏃' : d.moved ? '🤸' : d.planned ? (d.future || d.today ? '○' : '✗') : '·';
+        const label = `${DAYS_HE[d.dow]}: ${d.trained ? 'התאמנת' : d.cardio ? 'אירובי' : d.moved ? 'תנועה חופשית' : d.planned ? (d.future || d.today ? 'מתוכנן' : 'מתוכנן ולא בוצע') : 'מנוחה'}`;
         return (
           <div key={d.date} role="listitem" aria-label={label}
-            className={`rounded-xl py-1.5 text-center ${d.today ? 'border-2 border-amber-400' : 'border border-white/10'} ${d.trained || d.cardio ? 'bg-emerald-500/20' : 'bg-white/5'}`}>
+            className={`rounded-xl py-1.5 text-center ${d.today ? 'border-2 border-amber-400' : 'border border-white/10'} ${d.trained || d.cardio || d.moved ? 'bg-emerald-500/20' : 'bg-white/5'}`}>
             <div className="text-[11px] muted">{DAYS_HE[d.dow]}</div>
             <div className={`text-lg leading-6 ${icon === '✗' ? 'text-red-300' : ''}`}>{icon}</div>
           </div>

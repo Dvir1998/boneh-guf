@@ -3,7 +3,7 @@ import { AREAS } from './plan';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { Equip, Exercise, MuscleId, Place } from '../content/types';
 import type { Plan, PlanItem, Profile, Session, SetLog } from './model';
-import { nextTarget } from './progression';
+import { exerciseHistory, nextTarget } from './progression';
 import { consecutiveDays, readiness, weeklySets } from './recovery';
 import { MIN_PER_SET_SUPERSET, pairSupersets } from './superset';
 
@@ -31,10 +31,7 @@ export interface GenInput {
 
 /** Completed sets of one exercise per session, most recent first. */
 export function historyFor(sessions: Session[], exerciseId: string): SetLog[][] {
-  return [...sessions]
-    .sort((a, b) => b.start - a.start)
-    .map((s) => s.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets))
-    .filter((sets) => sets.some((x) => x.done));
+  return exerciseHistory(sessions, exerciseId);
 }
 
 export function equipFor(place: Place, p: Profile): Equip[] {

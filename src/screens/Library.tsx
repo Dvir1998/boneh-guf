@@ -9,7 +9,6 @@ import { Chips, ExImage, Sheet } from '../components/ui';
 import { EXERCISES, EX_BY_ID } from '../content/exercises';
 import { EQUIP_HE, MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId } from '../content/types';
-import { historyFor } from '../engine/generator';
 import { bestE1rm, isLoadable } from '../engine/progression';
 import { fmtSet } from '../lib/setFormat';
 import { fmtDate, fmtKg, useApp } from '../lib/store';
@@ -66,7 +65,7 @@ export function Library() {
 export function ExerciseView() {
   const { exerciseOpen, openExercise, sessions, profile, saveProfile } = useApp();
   const ex = exerciseOpen ? EX_BY_ID[exerciseOpen] : null;
-  const hist = useMemo(() => (ex ? historyFor(sessions, ex.id) : []), [ex, sessions]);
+  const hist = useMemo(() => (ex ? [...sessions].sort((a, b) => b.start - a.start).map((s) => s.exercises.filter((e) => e.exerciseId === ex.id).flatMap((e) => e.sets)).filter((h) => h.some((x) => x.done)) : []), [ex, sessions]);
   const dates = useMemo(() => (ex ? [...sessions].sort((a, b) => b.start - a.start).filter((s) => s.exercises.some((e) => e.exerciseId === ex.id && e.sets.some((x) => x.done))).map((s) => s.start) : []), [ex, sessions]);
   const [cam, setCam] = useState(false);
   if (!ex || !profile) return null;
@@ -82,7 +81,7 @@ export function ExerciseView() {
     <Sheet open onClose={() => openExercise(null)} title={ex.he}>
       <div className="space-y-4">
         {ex.video && <Video id={ex.video} title={ex.he} />}
-        <ExImage img={ex.img} alt={`הדגמה של ${ex.he}`} animate className="w-full aspect-[4/3] rounded-2xl" />
+        {ex.img && <ExImage img={ex.img} alt={`הדגמה של ${ex.he}`} animate className="w-full aspect-[4/3] rounded-2xl" />}
         <div className="flex gap-2 flex-wrap">
           <button className={`chip ${fav ? 'chip-on' : ''}`} onClick={toggleFav} aria-pressed={fav}><Star size={16} className="inline -mt-0.5" /> {fav ? 'במועדפים' : 'הוסף למועדפים'}</button>
           {!ex.video && <a className="chip inline-flex items-center gap-1" href={yt} target="_blank" rel="noreferrer"><PlayCircle size={16} /> חפש סרטון ביוטיוב</a>}
@@ -135,7 +134,7 @@ export function ExerciseView() {
           <div className="section-title">ההיסטוריה שלך</div>
           {hist.length === 0 ? <p className="muted text-sm">עוד לא ביצעת את התרגיל הזה.</p> : (
             <>
-              {points.length > 1 && <LineChart points={points} label={plainReps ? 'חזרות מקסימום' : ex.track === 'weight' && !ex.assist ? 'כוח משוער (1RM)' : 'מדד כוח (פחות עזרה / יותר משקל = גבוה יותר)'} />}
+              {points.length > 1 && <LineChart points={points} label={ex.hold ? 'שניות מקסימום' : plainReps ? 'חזרות מקסימום' : ex.track === 'weight' && !ex.assist ? 'כוח משוער (1RM)' : 'מדד כוח (פחות עזרה / יותר משקל = גבוה יותר)'} />}
               <ul className="text-sm space-y-1 mt-2">
                 {hist.slice(0, 6).map((h, i) => (
                   <li key={i} className="flex justify-between"><span className="muted">{fmtDate(dates[i])}</span>

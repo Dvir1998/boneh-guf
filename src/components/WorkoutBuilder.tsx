@@ -4,6 +4,7 @@ import { ProgramEditor } from './ProgramEditor';
 import { useEffect, useState } from 'react';
 import { BodyMap } from './BodyMap';
 import { CardioLogger } from './CardioLogger';
+import { MoveLink } from './MoveLog';
 import { Chips, ExImage, Sheet } from './ui';
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
@@ -19,9 +20,12 @@ import { targetText } from '../screens/Today';
 
 export interface BuildRequest { force?: boolean; muscles?: MuscleId[]; place?: Place; minutes?: number }
 let pending: BuildRequest | null = null;
+/** Set while the builder is on screen, so a request made from the workout tab itself runs right away. */
+let live: ((r: BuildRequest) => void) | null = null;
 
 /** Home and other screens ask for a workout; the builder on the workout tab picks the request up when it opens. */
 export function requestBuild(r: BuildRequest, setTab: (t: 'workout') => void) {
+  if (live) { live(r); return; }
   pending = r;
   setTab('workout');
 }
@@ -57,6 +61,7 @@ export function WorkoutBuilder() {
       if (r) build(!!r.force, r.muscles, { place: r.place ?? pl, minutes: r.minutes ?? mn });
     });
   }, [planned]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { live = (r) => build(!!r.force, r.muscles, { place: r.place, minutes: r.minutes }); return () => { live = null; }; });
 
   if (!profile) return null;
 
@@ -126,6 +131,7 @@ export function WorkoutBuilder() {
           <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setPickMuscles(true)}>או בחר בעצמך אילו שרירים</button>
           <button className="text-sm muted underline flex-1 min-h-[40px]" onClick={() => setCardio(true)}>🏃 רק אירובי? רשום כאן</button>
         </div>
+        <MoveLink />
         {!profile.program && <button className="text-sm underline w-full min-h-[40px] text-amber-500" onClick={() => setOwn(true)}>📋 יש לך תוכנית ממאמן או משלך? הכנס אותה</button>}
       </section>
       <CardioLogger open={cardio} onClose={() => setCardio(false)} />

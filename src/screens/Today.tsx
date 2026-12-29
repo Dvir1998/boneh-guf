@@ -7,6 +7,7 @@ import { LastWeekCard } from '../components/WeekCard';
 import { Download, Flame } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { BodyMap, readyColor } from '../components/BodyMap';
+import { MoveCard } from '../components/MoveLog';
 import { StudioPill } from '../components/StudioCard';
 import { NaimClassesSheet, useBestClass } from '../components/NaimClasses';
 import { classify, KIND_HE, spot, spotHe, title as classTitle } from '../engine/classes';
@@ -22,9 +23,10 @@ import { ExplainerCard, ExplainerPlayer, explainerQueued, explainerSeen, markExp
 import { EX_BY_ID } from '../content/exercises';
 import { MUSCLES, MUSCLE_IDS } from '../content/muscles';
 import type { MuscleId, Place } from '../content/types';
-import { getMeta } from '../data/db';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, getMeta } from '../data/db';
 import { LevelCard } from '../components/AchievementsTab';
-import { consecutiveDays, readiness, weeklySets } from '../engine/recovery';
+import { moveDays, moveStreak, readiness, weeklySets } from '../engine/recovery';
 import { fmtKg, useApp } from '../lib/store';
 import { useInstall } from '../lib/install';
 import { targetsFor, useDay } from '../lib/nutri';
@@ -115,7 +117,8 @@ export function Today() {
 
   const ready = useMemo(() => readiness(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
   const weekly = useMemo(() => weeklySets(sessions, now), [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const streak = consecutiveDays(sessions, now);
+  const cardioAll = useLiveQuery(() => db.cardio.toArray(), []) ?? [];
+  const streak = moveStreak(moveDays(sessions, cardioAll), now);
   if (!profile) return null;
 
   // the builder lives on the workout tab: home only asks for a workout and hands over
@@ -184,6 +187,8 @@ export function Today() {
           </div>
         </section>
       )}
+
+      <MoveCard />
 
       <PlanCard />
 

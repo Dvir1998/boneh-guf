@@ -8,6 +8,10 @@ import * as data from '../data/db';
 import { historyFor } from '../engine/generator';
 import type { Plan, Profile, Session } from '../engine/model';
 import { bestE1rm } from '../engine/progression';
+import { cardioKcal } from '../engine/cardio';
+import { measureSteps } from './steps';
+import { addLoose, toExercises, type ActItem, type MoveItem } from '../engine/moves';
+import { dayKey } from '../engine/nutrition';
 
 export type Tab = 'today' | 'workout' | 'library' | 'nutrition' | 'progress' | 'settings' | 'plan';
 
@@ -34,6 +38,8 @@ interface AppState {
   finishWorkout: () => Promise<FinishSummary | null>;
   discardWorkout: () => Promise<void>;
   removeSession: (id: string) => Promise<void>;
+  /** Save free movement ("זזתי היום"): sets join that day's loose session, activities and steps go to the cardio log. */
+  logMoves: (m: { at: number; moves: MoveItem[]; acts: ActItem[]; steps?: number }) => Promise<Session | null>;
   /** Save edits to a finished workout (fix a typo in weight/reps, remove a set). */
   updateSession: (s: Session) => Promise<void>;
   reload: () => Promise<void>;
@@ -135,6 +141,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async removeSession(id) {
       await data.deleteSession(id);
       setSessions((x) => x.filter((s) => s.id !== id));
+    },
+    async logMoves({ at, moves, acts, steps }) {
+      const date = dayKey(at);
+      const kg = profile?.weightKg ?? 70;
+      const exercises = toExercises(moves);
+      let session: Session | null = null;
+      if (exercises.length) {
+        session = addLoose(sessions, at, exercises, uid());
+        const saved = session;
+        await data.saveSession(saved);
+        setSessions((x) => [...x.filter((y) => y.id !== saved.id), saved].sort((a, b) => a.start - b.start));
+      }
+      for (const a of acts) if (a.minutes > 0) await data.db.cardio.put({ id: uid(), date, at, kind: a.kind, minutes: a.minutes, level: a.level, kcal: cardioKcal(a.kind, a.level, a.minutes, kg) });
+      await measureSteps(date, kg, steps, at);
+      track('move-log');
+      return session;
     },
     async updateSession(s) {
       const clean = { ...s, exercises: s.exercises.filter((e) => e.sets.length > 0) };

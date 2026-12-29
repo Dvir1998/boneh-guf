@@ -15,6 +15,7 @@ export function fmtLoad(w: number | undefined, ex: Exercise | null | undefined):
 /** Compact set text: "22.5×8", "+5×8", "−20×8" (help) or "12" for plain bodyweight reps. */
 export function fmtSet(s: { weight?: number; reps: number }, ex: Exercise | null | undefined): string {
   if (!ex) return `${s.reps}`;
+  if (ex.hold) return `${s.reps}״`;
   if (ex.track === 'reps' && !isLoadable(ex)) return `${s.reps}`;
   const load = fmtLoad(s.weight, ex);
   return load ? `${load}×${s.reps}` : `${s.reps}`;

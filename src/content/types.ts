@@ -42,6 +42,10 @@ export interface Exercise {
   machine?: MachineId;
   /** Assisted machine: more weight = easier, so progression lowers the weight. */
   assist?: boolean;
+  /** Held for time: `reps` in the log are seconds (plank, dead hang). */
+  hold?: boolean;
+  /** Can be logged as free movement, but never picked for a built workout or shown in the library. */
+  logOnly?: boolean;
   /** YouTube video id for an embedded demo. */
   video?: string;
 }

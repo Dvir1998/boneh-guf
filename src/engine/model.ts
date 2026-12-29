@@ -75,6 +75,8 @@ export interface SessionExercise {
   sets: SetLog[];
   /** What the engine suggested for this exercise when the workout was built. */
   target?: Target;
+  /** The amount was filled in by the app, not reported: counts for muscles, never for records or targets. */
+  est?: boolean;
   /** Superset group — exercises sharing a number alternate sets. */
   group?: number;
   /** The person's own rep range (from their program), instead of the exercise's default. */
@@ -87,12 +89,22 @@ export interface Session {
   end?: number;
   place: Place;
   light?: boolean;
+  /** Free movement logged after the fact ("זזתי היום"), one per day — not a planned workout. */
+  loose?: boolean;
   /** Rest override for quick workouts (seconds). */
   restSec?: number;
   exercises: SessionExercise[];
   /** Index of the day in the person's own program, when the workout came from it. */
   programDay?: number;
 }
+
+export const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+
+/** From this many sets, a day of free movement is as much work as a short built workout, and counts as one. */
+export const LOOSE_FULL = 6;
+
+/** Does this session count as a workout? Free movement below the bar still counts for muscles, sets and the move streak. */
+export const isWorkout = (s: Session) => { const n = doneSets(s); return n > 0 && (!s.loose || n >= LOOSE_FULL); };
 
 export interface Target {
   weight?: number;

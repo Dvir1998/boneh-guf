@@ -1,8 +1,9 @@
 /** Weekly view + report (Sunday–Saturday, the Israeli week). Pure — unit tested. */
-import type { Session } from './model';
+import { doneSets, isWorkout, type Session } from './model';
+import { MOVE_MIN } from './recovery';
 import { dayKey, isTeen, rateRange, type Goal, type Macros } from './nutrition';
 
-export interface DayCell { date: string; dow: number; trained: boolean; cardio: boolean; planned: boolean; today: boolean; future: boolean }
+export interface DayCell { date: string; dow: number; trained: boolean; cardio: boolean; /** Some free movement, less than a workout. */ moved: boolean; planned: boolean; today: boolean; future: boolean }
 
 export interface WeekReport {
   start: string;
@@ -31,7 +32,7 @@ export function weekStart(t: number, offset = 0): Date {
 
 export function weekReport(input: {
   sessions: Session[];
-  cardio: { date: string; minutes: number; kcal: number }[];
+  cardio: { date: string; minutes: number; kcal: number; steps?: number }[];
   food: { date: string; macros: Macros }[];
   trainDays?: number[];
   now: number;
@@ -45,8 +46,9 @@ export function weekReport(input: {
     const key = dayKey(d);
     days.push({
       date: key, dow: i, today: key === todayKey, future: key > todayKey,
-      trained: input.sessions.some((s) => dayKey(s.start) === key && s.exercises.some((e) => e.sets.some((x) => x.done))),
-      cardio: input.cardio.some((c) => c.date === key),
+      trained: input.sessions.some((s) => dayKey(s.start) === key && isWorkout(s)),
+      cardio: input.cardio.some((c) => c.date === key && c.steps === undefined),
+      moved: input.sessions.some((s) => dayKey(s.start) === key && doneSets(s) > 0) || input.cardio.some((c) => c.date === key && (c.steps ?? 0) >= MOVE_MIN.steps),
       planned: !!input.trainDays?.includes(i),
     });
   }
@@ -63,7 +65,7 @@ export function weekReport(input: {
   const soFar = days.filter((d) => d.planned && !d.future);
   return {
     start: days[0].date, days,
-    workouts: ws.length,
+    workouts: ws.filter(isWorkout).length,
     sets: ws.reduce((a, s) => a + s.exercises.reduce((b, e) => b + e.sets.filter((x) => x.done).length, 0), 0),
     minutes: ws.reduce((a, s) => a + (s.end ? Math.round((s.end - s.start) / 60000) : 0), 0),
     cardioMin: cw.reduce((a, c) => a + c.minutes, 0),

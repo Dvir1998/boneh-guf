@@ -3,7 +3,7 @@
 import { EXERCISES, EX_BY_ID } from '../content/exercises';
 import type { Exercise } from '../content/types';
 import type { Plan as WorkoutPlan, Profile, Session, SetLog } from './model';
-import { nextTarget } from './progression';
+import { exerciseHistory, nextTarget } from './progression';
 
 export interface ProgramItem { exerciseId: string; sets: number; repLo: number; repHi: number; /** The line as the person wrote it. */ raw?: string }
 export interface ProgramDay { name: string; /** 0 = Sunday … 6 = Saturday, when the day is tied to a weekday. */ weekday?: number; items: ProgramItem[] }
@@ -200,10 +200,6 @@ export function programNext(p: Program, sessions: Session[], now = Date.now()): 
 }
 export const programToday = (p: Program, sessions: Session[], now = Date.now()) => programNext(p, sessions, now).idx;
 
-function history(sessions: Session[], id: string): SetLog[][] {
-  return [...sessions].sort((a, b) => b.start - a.start).map((s) => s.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets)).filter((h) => h.length);
-}
-
 /** One program day as a workout: the person's sets and rep range, with double progression inside that range. */
 export function programWorkout(p: Program, dayIdx: number, profile: Profile, sessions: Session[]): WorkoutPlan {
   const day = p.days[dayIdx];
@@ -213,7 +209,7 @@ export function programWorkout(p: Program, dayIdx: number, profile: Profile, ses
       const base: Exercise = EX_BY_ID[i.exerciseId];
       const ex: Exercise = { ...base, repRange: [i.repLo, i.repHi] };
       const place = base.places.includes('gym') ? 'gym' : 'home';
-      return { exerciseId: i.exerciseId, sets: i.sets, range: [i.repLo, i.repHi] as [number, number], target: nextTarget(ex, history(sessions, i.exerciseId), { place, dumbbells: profile.dumbbells, known: profile.known[i.exerciseId] }) };
+      return { exerciseId: i.exerciseId, sets: i.sets, range: [i.repLo, i.repHi] as [number, number], target: nextTarget(ex, exerciseHistory(sessions, i.exerciseId), { place, dumbbells: profile.dumbbells, known: profile.known[i.exerciseId] }) };
     }),
   };
 }

@@ -1,6 +1,6 @@
 import { EX_BY_ID } from '../content/exercises';
 import type { Exercise, Place } from '../content/types';
-import type { SetLog, Target } from './model';
+import type { Session, SetLog, Target } from './model';
 
 export const MAX_REPS = 25;
 
@@ -41,6 +41,23 @@ export function e1rm(s: SetLog, ex?: Exercise | null): number {
 
 export function bestE1rm(sets: SetLog[], ex?: Exercise | null): number {
   return sets.filter((s) => s.done).reduce((m, s) => Math.max(m, e1rm(s, ex)), 0);
+}
+
+/**
+ * Completed sets of one exercise per session, most recent first — what targets are built on.
+ * Free movement can raise the bar but never lower it: a few casual reps say nothing about what you can do.
+ * Amounts the app guessed are left out.
+ */
+export function exerciseHistory(sessions: Session[], id: string): SetLog[][] {
+  const ex = EX_BY_ID[id];
+  const kept: SetLog[][] = [];
+  for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
+    const sets = s.exercises.filter((e) => e.exerciseId === id && !e.est).flatMap((e) => e.sets);
+    if (!sets.some((x) => x.done)) continue;
+    if (s.loose && kept.length && bestE1rm(sets, ex) < bestE1rm(kept[kept.length - 1], ex)) continue;
+    kept.push(sets);
+  }
+  return kept.reverse();
 }
 
 function usesOwnedDumbbells(ex: Exercise, ctx: ProgressCtx) {

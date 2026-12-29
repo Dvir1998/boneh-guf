@@ -296,6 +296,8 @@ export interface CareInput {
   plan: Plan;
   /** Ends of completed workouts, any order. */
   workouts: number[];
+  /** Times of free movement (loose sets, walks): enough to know the person didn't disappear. */
+  moves?: number[];
   trainPerWeek: number;
   /** Latest weekly average weight. */
   currentKg?: number;
@@ -312,7 +314,8 @@ export function careMessage(i: CareInput): Care {
   const { day, week } = planDay(i.plan, i.now);
   const steps = weekSteps(i.plan, i.trainPerWeek);
   const name = i.name.split(' ')[0] || '';
-  const last = i.workouts.length ? Math.max(...i.workouts) : null;
+  const seen = [...i.workouts, ...(i.moves ?? [])];
+  const last = seen.length ? Math.max(...seen) : null;
   const sinceStartDays = Math.floor((i.now - toTime(i.plan.start)) / DAY);
   const daysOff = last ? Math.floor((i.now - last) / DAY) : sinceStartDays;
   const weekCount = i.workouts.filter((t) => i.now - t < 7 * DAY).length;

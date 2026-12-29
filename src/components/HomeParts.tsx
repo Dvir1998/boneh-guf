@@ -7,7 +7,7 @@ import { dayKey, GLASS_ML, waterTarget } from '../engine/nutrition';
 import { setsSummary, type Load, type SetsState } from '../engine/home';
 import { MUSCLES } from '../content/muscles';
 import type { MuscleId } from '../content/types';
-import type { Session } from '../engine/model';
+import { doneSets, isWorkout, LOOSE_FULL, type Session } from '../engine/model';
 import { r0, targetsFor, toggleCreatine, useDay } from '../lib/nutri';
 import { useApp } from '../lib/store';
 import { useCardio } from './CardioLogger';
@@ -67,7 +67,8 @@ export function ForYouCard({ kicker, title, tag, tone, icon, onClick, green }: {
 const L = (ml: number) => (ml / 1000).toLocaleString('he-IL', { maximumFractionDigits: 2 });
 
 const trainedOn = (sessions: Session[], date: string) =>
-  sessions.some((s) => !s.light && dayKey(new Date(s.start)) === date && s.exercises.some((e) => e.sets.some((x) => x.done)));
+  sessions.some((s) => !s.light && dayKey(new Date(s.start)) === date && isWorkout(s));
+const looseSets = (sessions: Session[], date: string) => sessions.filter((s) => s.loose && dayKey(new Date(s.start)) === date).reduce((a, s) => a + doneSets(s), 0);
 
 export function GoalRings() {
   const { profile, sessions, active, setTab } = useApp();
@@ -83,15 +84,16 @@ export function GoalRings() {
   const trained = trainedOn(sessions, date);
   const wTarget = waterTarget(profile.weightKg, trained);
   const ml = water?.ml ?? 0;
+  const loose = looseSets(sessions, date);
   const act = active ? active.exercises.flatMap((e) => e.sets) : [];
-  const workoutPct = trained ? 1 : act.length ? act.filter((x) => x.done).length / act.length : 0;
+  const workoutPct = trained ? 1 : act.length ? act.filter((x) => x.done).length / act.length : loose / LOOSE_FULL;
   const burned = cardio.reduce((a, c) => a + c.kcal, 0);
 
   const rings = [
     { label: 'חלבון', value: `${r0(total.p)}/${t.p} ג׳`, pct: total.p / t.p, r: 70, color: 'var(--r-protein)' },
     { label: 'קלוריות', value: `${r0(total.kcal).toLocaleString('he-IL')}/${t.kcal.toLocaleString('he-IL')}`, pct: total.kcal / t.kcal, r: 54, color: 'var(--r-kcal)' },
     { label: 'מים', value: `${L(ml)}/${L(wTarget)} ל׳`, pct: ml / wTarget, r: 38, color: 'var(--r-water)' },
-    { label: 'אימון', value: trained ? '✓' : active ? `${Math.round(workoutPct * 100)}%` : '0/1', pct: workoutPct, r: 22, color: 'var(--r-workout)' },
+    { label: 'אימון', value: trained ? '✓' : active ? `${Math.round(workoutPct * 100)}%` : loose ? `${loose}/${LOOSE_FULL} סטים` : '0/1', pct: workoutPct, r: 22, color: 'var(--r-workout)' },
   ];
   const aria = rings.map((x) => `${x.label} ${Math.round(Math.min(1, x.pct) * 100)}%`).join(', ');
 
@@ -236,8 +238,9 @@ export function PlanCard() {
   const pd = planDay(plan, now);
   const recent = weights.filter((w) => now - new Date(`${w.date}T12:00:00`).getTime() < 7 * 864e5);
   const kg = recent.length ? Math.round((recent.reduce((a, w) => a + w.kg, 0) / recent.length) * 10) / 10 : undefined;
-  const workouts = sessions.filter((s) => s.exercises.some((e) => e.sets.some((x) => x.done))).map((s) => s.end ?? s.start);
-  const care = careMessage({ now, name: profile.name, plan, workouts, trainPerWeek: profile.trainDays?.length || profile.trainPerWeek || 3, currentKg: kg, prsThisWeek: 0, proteinDays: 0 });
+  const workouts = sessions.filter(isWorkout).map((s) => s.end ?? s.start);
+  const moves = sessions.filter((s) => s.loose).map((s) => s.start);
+  const care = careMessage({ now, name: profile.name, plan, workouts, moves, trainPerWeek: profile.trainDays?.length || profile.trainPerWeek || 3, currentKg: kg, prsThisWeek: 0, proteinDays: 0 });
   return (
     <button className="card p-4 w-full text-right space-y-2" onClick={() => setTab('plan')} aria-label={`התהליך שלי: יום ${pd.day} מתוך ${pd.total}. ${care.title}`}>
       <div className="flex items-baseline justify-between">

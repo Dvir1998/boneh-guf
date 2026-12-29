@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { db } from '../data/db';
 import { CARDIO, CARDIO_BY_ID, cardioKcal, LEVEL_HE } from '../engine/cardio';
 import { dayKey } from '../engine/nutrition';
+import { measureSteps } from '../lib/steps';
 import { uid, useApp } from '../lib/store';
 import { NumField, Sheet } from './ui';
 
@@ -24,6 +25,7 @@ export function CardioLogger({ open, onClose, date = dayKey() }: { open: boolean
   const save = async () => {
     if (!minutes) return;
     await db.cardio.put({ id: uid(), date, at: Date.now(), kind, minutes, level, kcal });
+    await measureSteps(date, profile.weightKg);
     onClose();
   };
   const k = CARDIO_BY_ID[kind];
@@ -41,7 +43,7 @@ export function CardioLogger({ open, onClose, date = dayKey() }: { open: boolean
           <div className="text-sm muted mb-1">עצימות</div>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="עצימות">
             {([1, 2, 3] as const).map((l) => (
-              <button key={l} className={`chip !min-h-[52px] flex-col text-sm ${level === l ? 'chip-on' : ''}`} aria-pressed={level === l} onClick={() => setLevel(l)}>
+              <button key={l} className={`chip !min-h-[52px] !px-1 flex flex-col items-center justify-center text-sm ${level === l ? 'chip-on' : ''}`} aria-pressed={level === l} onClick={() => setLevel(l)}>
                 <b>{LEVEL_HE[l - 1]}</b><span className="text-[11px] opacity-80">{k.hint[l - 1]}</span>
               </button>
             ))}
@@ -54,7 +56,7 @@ export function CardioLogger({ open, onClose, date = dayKey() }: { open: boolean
           <ul className="divide-y divide-white/10 text-sm">
             {list.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-2">
-                <span className="flex-1">{CARDIO_BY_ID[c.kind]?.icon} {CARDIO_BY_ID[c.kind]?.he ?? c.kind} · <span className="ltr">{c.minutes}</span> דק׳ · {LEVEL_HE[c.level - 1]}</span>
+                <span className="flex-1">{c.steps !== undefined ? <>👣 <span className="ltr">{c.steps.toLocaleString('he-IL')}</span> צעדים ביום</> : <>{CARDIO_BY_ID[c.kind]?.icon} {CARDIO_BY_ID[c.kind]?.he ?? c.kind} · <span className="ltr">{c.minutes}</span> דק׳ · {LEVEL_HE[c.level - 1]}</>}</span>
                 <b className="ltr text-amber-300">{c.kcal}</b>
                 <button className="btn btn-ghost !min-h-[40px] !p-2" onClick={() => db.cardio.delete(c.id)} aria-label="מחק אירובי"><Trash2 size={16} /></button>
               </li>
@@ -73,13 +75,13 @@ export function CardioHistory() {
   if (!list.length) return null;
   return (
     <section className="space-y-2">
-      <div className="section-title">🏃 אירובי</div>
+      <div className="section-title">🏃 אירובי והליכה</div>
       <div className="card p-3 text-sm">
         <ul className="divide-y divide-white/10">
           {(open ? list : list.slice(0, 5)).map((c) => (
             <li key={c.id} className="flex items-center gap-2 py-2">
               <span className="muted w-20 shrink-0">{new Date(`${c.date}T12:00:00`).toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric' })}</span>
-              <span className="flex-1">{CARDIO_BY_ID[c.kind]?.icon} {CARDIO_BY_ID[c.kind]?.he ?? c.kind} · <span className="ltr">{c.minutes}</span> דק׳</span>
+              <span className="flex-1">{c.steps !== undefined ? <>👣 <span className="ltr">{c.steps.toLocaleString('he-IL')}</span> צעדים</> : <>{CARDIO_BY_ID[c.kind]?.icon} {CARDIO_BY_ID[c.kind]?.he ?? c.kind} · <span className="ltr">{c.minutes}</span> דק׳</>}</span>
               <b className="ltr text-amber-300">{c.kcal}</b>
               <button className="btn btn-ghost !min-h-[40px] !p-2" onClick={() => db.cardio.delete(c.id)} aria-label="מחק אירובי"><Trash2 size={16} /></button>
             </li>

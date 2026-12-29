@@ -1,7 +1,7 @@
 /** XP, levels, badges and weekly challenges — all derived from data already stored. Pure. */
 import { EX_BY_ID } from '../content/exercises';
 import { dayKey } from './nutrition';
-import type { Session } from './model';
+import { doneSets, isWorkout, type Session } from './model';
 import { bestE1rm } from './progression';
 import { consecutiveDays } from './recovery';
 
@@ -18,9 +18,7 @@ export interface GameData {
   taper?: number | null;
 }
 
-export const XP = { set: 10, workout: 50, pr: 100, protein: 30, creatine: 5, water: 10, measure: 20, photo: 20 } as const;
-
-const doneSets = (s: Session) => s.exercises.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+export const XP = { set: 10, workout: 50, loose: 15, pr: 100, protein: 30, creatine: 5, water: 10, measure: 20, photo: 20 } as const;
 
 /** Each time an exercise's best estimated strength beats every earlier session (first session doesn't count). */
 export function countPRs(sessions: Session[]): number {
@@ -29,7 +27,7 @@ export function countPRs(sessions: Session[]): number {
   for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
     for (const e of s.exercises) {
       const done = e.sets.filter((x) => x.done);
-      if (!done.length || !EX_BY_ID[e.exerciseId]) continue;
+      if (!done.length || e.est || !EX_BY_ID[e.exerciseId]) continue;
       const v = bestE1rm(done, EX_BY_ID[e.exerciseId]);
       if (best[e.exerciseId] !== undefined && v > best[e.exerciseId]) prs++;
       best[e.exerciseId] = Math.max(best[e.exerciseId] ?? 0, v);
@@ -44,7 +42,7 @@ export function totalXP(d: GameData, now = Date.now()): number {
 
 function baseXP(d: GameData): number {
   const sets = d.sessions.reduce((a, s) => a + doneSets(s), 0);
-  return sets * XP.set + d.sessions.length * XP.workout + countPRs(d.sessions) * XP.pr
+  return sets * XP.set + d.sessions.reduce((a, s) => a + (isWorkout(s) || !s.loose ? XP.workout : XP.loose), 0) + countPRs(d.sessions) * XP.pr
     + d.proteinDays.length * XP.protein + d.creatineDays.length * XP.creatine + d.waterDays.length * XP.water
     + d.measureDays.length * XP.measure + d.photoDays.length * XP.photo;
 }
@@ -78,11 +76,12 @@ export function longestRun(days: string[]): number {
 export interface Badge { id: string; icon: string; he: string; how: string; earned: boolean }
 
 export function badges(d: GameData, now = Date.now()): Badge[] {
-  const n = d.sessions.length;
+  const full = d.sessions.filter((s) => !s.loose || isWorkout(s)); // free movement below a workout doesn't earn workout badges
+  const n = full.length;
   const prs = countPRs(d.sessions);
-  const trainDays = d.sessions.map((s) => dayKey(s.start));
+  const trainDays = full.map((s) => dayKey(s.start));
   const sets = d.sessions.reduce((a, s) => a + doneSets(s), 0);
-  const early = d.sessions.some((s) => new Date(s.start).getHours() < 7);
+  const early = full.some((s) => !s.loose && new Date(s.start).getHours() < 7);
   const supersets = d.sessions.filter((s) => s.exercises.some((e) => e.group !== undefined)).length;
   const list: (Omit<Badge, 'earned'> & { ok: boolean })[] = [
     { id: 'first', icon: '🎬', he: 'יצאנו לדרך', how: 'אימון ראשון', ok: n >= 1 },
@@ -116,7 +115,7 @@ export function weekStart(now = Date.now()): number {
 export interface Challenge { id: string; icon: string; he: string; value: number; goal: number; xp: number }
 
 const CHALLENGES: ((d: GameData, from: number, inWeek: (day: string) => boolean) => Challenge)[] = [
-  (d, from) => ({ id: 'workouts', icon: '🏋️', he: '4 אימונים השבוע', goal: 4, xp: 150, value: d.sessions.filter((s) => s.start >= from).length }),
+  (d, from) => ({ id: 'workouts', icon: '🏋️', he: '4 אימונים השבוע', goal: 4, xp: 150, value: d.sessions.filter((s) => s.start >= from && (!s.loose || isWorkout(s))).length }),
   (d, from) => ({
     id: 'wide', icon: '🦅', he: '16 סטים לגב וכתפיים צדדיות', goal: 16, xp: 150,
     value: d.sessions.filter((s) => s.start >= from).reduce((a, s) => a + s.exercises

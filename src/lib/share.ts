@@ -127,11 +127,11 @@ export function cardFor(s: Session, prIds: string[], lv: { n: number; title: str
   const minutes = s.end ? Math.max(1, Math.round((s.end - s.start) / 60000)) : 0;
   const muscles = [...new Set(s.exercises.flatMap((e) => EX_BY_ID[e.exerciseId]?.primary ?? []))].slice(0, 5).map((m) => MUSCLES[m].he).join(' · ');
   return {
-    title: s.light ? 'יום קל ✔' : 'אימון הושלם!',
+    title: s.loose ? 'זזתי היום ✔' : s.light ? 'יום קל ✔' : 'אימון הושלם!',
     date: new Date(s.start).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
     stats: [
       [String(done.length), 'סטים'],
-      [String(minutes), 'דקות'],
+      s.loose ? [String(s.exercises.length), 'תרגילים'] : [String(minutes), 'דקות'],
       volume > 0 ? [volume.toLocaleString('en-US'), 'ק״ג נפח'] : [String(done.reduce((a, x) => a + x.reps, 0)), 'חזרות'],
     ],
     muscles,
@@ -141,7 +141,7 @@ export function cardFor(s: Session, prIds: string[], lv: { n: number; title: str
       const sets = e.sets.filter((x) => x.done);
       const best = sets.reduce((a, x) => ((x.weight ?? 0) * 100 + x.reps > (a.weight ?? 0) * 100 + a.reps ? x : a), sets[0]);
       // \u2066…\u2069 isolates the numbers so "10×8" isn't flipped inside right-to-left text
-      const top = ex.track === 'weight' && best.weight ? `\u2066${best.weight}×${best.reps}\u2069 ק״ג` : `${best.reps} חזרות`;
+      const top = ex.track === 'weight' && best.weight ? `\u2066${best.weight}×${best.reps}\u2069 ק״ג` : `${best.reps} ${ex.hold ? 'שניות' : 'חזרות'}`;
       return `${ex.he}  ·  ${sets.length === 1 ? 'סט אחד' : `${sets.length} סטים`}  ·  ${top}`;
     }),
     level: lv,

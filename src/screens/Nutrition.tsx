@@ -1,3 +1,4 @@
+import { isWorkout } from '../engine/model';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { PlatePhoto } from '../components/PlatePhoto';
 import { RestaurantMeal } from '../components/RestaurantMeal';
@@ -102,7 +103,7 @@ export function Nutrition() {
   const creatineG = profile.creatineG ?? 5;
   const cStreak = streak(creatineDays.map((x) => x.date));
 
-  const trainedOn = sessions.some((x) => dayKey(x.start) === date);
+  const trainedOn = sessions.some((x) => dayKey(x.start) === date && isWorkout(x));
   const wTarget = waterTarget(todayKg(), trainedOn);
   const ml = water?.ml ?? 0;
   const setWater = (v: number) => db.water.put({ date, ml: Math.max(0, v) });

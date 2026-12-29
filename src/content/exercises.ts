@@ -351,4 +351,28 @@ for (const x of EXERCISES) {
   if (x.id === 'bandAssistedPullup') { x.assist = true; x.harder = 'pullup'; }
 }
 
-export const EX_BY_ID: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((x) => [x.id, x]));
+/**
+ * Moves people do on their own, outside a planned workout. They count for muscles and history
+ * (they are in EX_BY_ID) but stay out of EXERCISES, so the workout builder and the library are unchanged.
+ */
+export const LOG_ONLY: Exercise[] = [
+  e('pushupIncline', 'שכיבות סמיכה עם ידיים על כיסא', 'Incline Push-Up', ['chest'], ['triceps', 'frontDelt'], ['bodyweight', 'chair'], H, 'compound', 'reps', [8, 25],
+    'ידיים על כיסא או ספסל יציב, רגליים על הרצפה|גוף ישר, רדו עד שהחזה קרוב למשענת|דחפו חזרה למעלה', 'כיסא שזז — הצמידו אותו לקיר|אגן ששוקע', 'pushup'),
+  e('pushupKnee', 'שכיבות סמיכה על הברכיים', 'Knee Push-Up', ['chest'], ['triceps', 'frontDelt'], ['bodyweight'], H, 'compound', 'reps', [8, 25],
+    'ברכיים על הרצפה, גוף ישר מהברך עד הראש|רדו עד שהחזה קרוב לרצפה|דחפו למעלה ונשפו', 'אגן שנשאר למעלה|מרפקים פתוחים ב־90°', 'pushup'),
+  e('bwSquat', 'סקוואט במשקל גוף', 'Bodyweight Squat', ['quads', 'glutes'], ['hamstrings'], ['bodyweight'], H, 'compound', 'reps', [10, 25],
+    'רגליים ברוחב הכתפיים|שבו לאחור כמו על כיסא, חזה גבוה|רדו עד שהירכיים בערך מקבילות לרצפה וקומו', 'עקבים שמתרוממים|ברכיים שקורסות פנימה', 'gobletSquat'),
+  e('bwLunge', 'מכרעים במשקל גוף', 'Bodyweight Lunge', ['quads', 'glutes'], ['hamstrings'], ['bodyweight'], H, 'compound', 'reps', [8, 20],
+    'צעד ארוך קדימה|רדו עד שהברך האחורית כמעט נוגעת ברצפה|דחפו עם העקב הקדמי חזרה', 'צעד קצר מדי|גב שנוטה קדימה', 'dbLunge'),
+  e('burpee', 'ברפי', 'Burpee', ['quads'], ['chest', 'triceps', 'abs'], ['bodyweight'], H, 'compound', 'reps', [5, 20],
+    'ירידה לכריעה, ידיים לרצפה|קפיצה לאחור למצב שכיבת סמיכה|חזרה לכריעה וקפיצה למעלה', 'גב שקורס במצב השכיבה|נחיתה קשה על העקבים'),
+  e('plank', 'פלאנק', 'Plank', ['abs'], [], ['bodyweight'], H, 'isolation', 'reps', [20, 60],
+    'אמות על הרצפה, מרפקים מתחת לכתפיים|גוף ישר מהראש עד העקבים|מכווצים בטן וישבן ונושמים', 'אגן ששוקע או מתרומם|עצירת נשימה'),
+  e('wallSit', 'ישיבת קיר', 'Wall Sit', ['quads'], ['glutes'], ['bodyweight'], H, 'isolation', 'reps', [20, 60],
+    'גב צמוד לקיר|יורדים עד שהברכיים ב־90°|מחזיקים ונושמים', 'ברכיים שעוברות הרבה מעבר לכפות הרגליים|ידיים שנשענות על הירכיים'),
+  e('deadHang', 'תלייה על המתח', 'Dead Hang', ['forearms'], ['lats'], ['pullupBar'], H, 'isolation', 'reps', [15, 60],
+    'אחיזה מלאה במוט, ידיים ישרות|כתפיים פעילות, לא צמודות לאוזניים|נושמים ומחזיקים', 'קפיצה מהמוט בסוף|תלייה דרך כאב בכתף'),
+];
+for (const x of LOG_ONLY) { x.logOnly = true; if (x.id === 'plank' || x.id === 'wallSit' || x.id === 'deadHang') x.hold = true; }
+
+export const EX_BY_ID: Record<string, Exercise> = Object.fromEntries([...EXERCISES, ...LOG_ONLY].map((x) => [x.id, x]));
