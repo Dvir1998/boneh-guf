@@ -186,4 +186,7 @@ export function teachPiece(p: Pick<Piece, 'he' | 'pl'>, o: { pack?: number; coun
   if (!(g >= 0.5 && g <= 1500) || (o.count !== undefined && (o.count < 1 || o.count > 500))) return null;
   return { he: p.he, pl: p.pl, g: r1(g), src: 'taught' };
 }
-export const pieceWords = (f: Pick<FoodItem, 'he' | 'cat'>): [string, string] => { const k = kindOf(f.he, f.cat); return k ? [k.he, k.pl] : U; };
+export const pieceWords = (f: Pick<FoodItem, 'he' | 'cat'>): [string, string] => {
+  const k = BRANDS.find((b) => b.rx.test(f.he) && !b.not?.test(f.he)) ?? kindOf(f.he, f.cat);
+  return k ? [k.he, k.pl] : U;
+};

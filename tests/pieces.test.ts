@@ -51,6 +51,10 @@ describe('one unit of a scanned product (real shelf names)', () => {
     expect(portion(shira, 3 * pieceOf({ he: "עוגיות שוקוצ'יפס לבן שירה 600 גרם", cat: 'snacks', unit: { he: 'אריזה', g: 600 } })!.g).kcal).toBe(230);
   });
   it('an egg carton keeps its own egg sizes', () => expect(pieceOf({ he: 'ביצים L 12 יח', cat: 'protein', unit: { he: 'ביצה L', g: 60 } })).toBeNull());
+  it('a counted product keeps the right word (a Rocher is a ball, not a bonbon)', () => {
+    const f = fromShared({ code: '8000500009673', name: 'בונבוניירה פררו רושה 300 גרם', cat: 'snacks', per100: { kcal: 603, p: 8.2, c: 44.4, f: 42.7 }, size: 300, source: 'guess', pieceG: 12.5 });
+    expect(pieceOf(f)).toMatchObject({ he: 'כדור', pl: 'כדורים', g: 12.5 });
+  });
   it('what people counted beats every rule', () => {
     const f = fromShared({ code: '7290017884264', name: 'עוגיות שוקוציפס שירה', cat: 'snacks', per100: { kcal: 480, p: 5, c: 62, f: 23 }, size: 0, source: 'guess', pieceG: 20 });
     expect(pieceOf(f)).toEqual({ he: 'עוגייה', pl: 'עוגיות', g: 20, src: 'taught' });
