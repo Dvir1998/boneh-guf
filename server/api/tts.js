@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 // a separate, prepaid key just for the recordings (TTS_GEMINI_KEY) keeps the app's own key on the free tier
 const KEY = () => process.env.TTS_GEMINI_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_API_KE;
-const LOCK = 'e1ccdf12ad3f6538b8f1c79bb80a18987f29e546af6404a843c416de08300a96'; // sha256 of the one-off token (the token itself is never in the code)
+const LOCK = '3b51f8b31ff1107481393062ef47bf0fa16a4b785ae6da8e13d1c304fbfbe529'; // sha256 of the one-off token (the token itself is never in the code)
 const ok = (t) => typeof t === 'string' && createHash('sha256').update(t).digest('hex') === LOCK;
 export default async function handler(req, res) {
   if (!ok(req.headers['x-tts-token'])) return res.status(404).end();
