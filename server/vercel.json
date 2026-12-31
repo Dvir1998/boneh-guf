@@ -13,9 +13,6 @@
       "maxDuration": 240,
       "memory": 2048,
       "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
-    },
-    "api/tts.js": {
-      "maxDuration": 90
     }
   }
 }
