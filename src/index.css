@@ -347,6 +347,7 @@ input.field[type='time']::-webkit-calendar-picker-indicator, input.field[type='d
 @keyframes camCount { 0% { transform: scale(2); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 100% { transform: scale(.92); opacity: 1; } }
 .cam-count { animation: camCount .85s ease-out both; }
 @keyframes camCue { from { transform: translateY(10px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 .cam-cue { animation: camCue .22s ease-out; }
 @keyframes camSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 .cam-sheet { animation: camSheet .3s cubic-bezier(.2,.9,.3,1.1); }

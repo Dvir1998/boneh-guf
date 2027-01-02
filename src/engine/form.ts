@@ -37,7 +37,11 @@ const vis = (p?: P) => (p?.visibility ?? 1);
 
 /* ---------- exercise specs ---------- */
 export type View = 'side' | 'front' | 'any';
-interface Ctx { w: P[]; img: P[]; aspect: number; s: Side; view: 'side' | 'front'; /** trunk tilt change from the person's own standing posture (degrees) */ dTrunk: number }
+interface Ctx { w: P[]; img: P[]; aspect: number; s: Side; view: 'side' | 'front'; /** trunk tilt change from the person's own standing posture (degrees) */ dTrunk: number; /** the person's own upright, in the picture: unit vector hips → shoulders */ up?: V2 }
+interface V2 { x: number; y: number }
+/** Where the body should be, drawn over the live picture: the joint to move, its right place, and the limb as it should look. */
+export interface Guide { joint: number; to: V2; /** the corrected limb: landmarks, with 'T' standing for the right place */ path: (number | 'T')[]; /** a fault to fix now, or a depth to reach */ kind: 'fix' | 'reach' }
+type GuideOf = (c: Ctx) => Omit<Guide, 'kind'> | null;
 interface Check {
   id: string;
   cue: string;
@@ -45,6 +49,8 @@ interface Check {
   segs: (s: Side) => [number, number][];
   /** True while the form is wrong (checked every frame, debounced). */
   live?: (c: Ctx) => boolean;
+  /** The right place for the part that is wrong. */
+  guide?: GuideOf;
 }
 interface EndCheck { cue: string; bad: (r: RepStats) => boolean }
 export interface RepStats { min: number; max: number; ms: number; trunkMin: number; trunkMax: number; /** the spec's own extra measure */ mMin: number; mMax: number }
@@ -85,6 +91,27 @@ const kneeAng = (c: Ctx) => { const j = J(c.s); return angle(c.w[j.hip], c.w[j.k
 const hipAng = (c: Ctx) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.kn]); };
 const upperArmFromVertical = (c: Ctx) => { const j = J(c.s); return fromVertical(c.w[j.sh], c.w[j.el]); };
 
+/* ---------- the right place for a joint, in the picture ---------- */
+const px2 = (c: Ctx, i: number): V2 => ({ x: c.img[i].x * c.aspect, y: c.img[i].y });
+const back = (c: Ctx, p: V2): V2 => ({ x: p.x / c.aspect, y: p.y });
+const unit = (a: V2, b: V2): V2 => { const d = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6; return { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
+const gap = (a: V2, b: V2) => Math.hypot(b.x - a.x, b.y - a.y);
+const go = (a: V2, d: V2, l: number): V2 => ({ x: a.x + d.x * l, y: a.y + d.y * l });
+const turn = (d: V2, deg: number): V2 => { const r = (deg * Math.PI) / 180; return { x: d.x * Math.cos(r) - d.y * Math.sin(r), y: d.x * Math.sin(r) + d.y * Math.cos(r) }; };
+/** back to the person's own upright; `allow` = how far the exercise itself lets the trunk lean */
+const trunkBack = (allow = 0): GuideOf => (c) => {
+  const j = J(c.s), hip = px2(c, j.hip), sh = px2(c, j.sh), now = unit(hip, sh), up = c.up ?? { x: 0, y: -1 };
+  const side = Math.sign(up.x * now.y - up.y * now.x) || 1;
+  return { joint: j.sh, to: back(c, go(hip, allow ? turn(up, side * allow) : up, gap(hip, sh))), path: [j.hip, 'T'] };
+};
+/** the elbow next to the ribs: the upper arm along the trunk */
+const elbowIn: GuideOf = (c) => { const j = J(c.s), sh = px2(c, j.sh); return { joint: j.el, to: back(c, go(sh, unit(sh, px2(c, j.hip)), gap(sh, px2(c, j.el)))), path: [j.sh, 'T'] }; };
+/** the hip on the straight line from shoulder to ankle */
+const hipInLine: GuideOf = (c) => {
+  const j = J(c.s), sh = px2(c, j.sh), an = px2(c, j.an), hip = px2(c, j.hip), d = unit(sh, an), l = (hip.x - sh.x) * d.x + (hip.y - sh.y) * d.y;
+  return { joint: j.hip, to: back(c, go(sh, d, l)), path: [j.sh, 'T', j.an] };
+};
+
 const CURL: FormSpec = {
   id: 'curl', he: 'כפיפת מרפקים', view: 'any', sides: 'each',
   setup: 'עמוד מול המצלמה או בצד, 2–3 מטר ממנה, שיראו אותך מהראש עד הברכיים.',
@@ -93,8 +120,8 @@ const CURL: FormSpec = {
   // wrist below the shoulder, in upper-arm lengths (picture): ~1.9 arm down, ~0.3 at a full curl — readable from any side
   metric: (c) => { const j = J(c.s), sh = c.img[j.sh], el = c.img[j.el], wr = c.img[j.wr]; return (wr.y - sh.y) / (Math.hypot((el.x - sh.x) * c.aspect, el.y - sh.y) || 1e-6); },
   checks: [
-    { id: 'elbowFwd', cue: 'המרפק בורח קדימה — הצמד אותו לגוף', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 55 },
-    { id: 'swing', cue: 'בלי להתנדנד עם הגב — רק המרפק זז', segs: torso, live: (c) => c.dTrunk > 15 },
+    { id: 'elbowFwd', cue: 'המרפק בורח קדימה — הצמד אותו לגוף', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 55, guide: elbowIn },
+    { id: 'swing', cue: 'בלי להתנדנד עם הגב — רק המרפק זז', segs: torso, live: (c) => c.dTrunk > 15, guide: trunkBack() },
   ],
   end: [
     { cue: 'עלה עד הסוף — כווץ את היד למעלה', bad: (r) => r.mMin > 0.75 },
@@ -110,7 +137,7 @@ const SQUAT: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
   primary: kneeAng, rest: 155, work: 118, restIsHigh: true,
   checks: [
-    { id: 'chest', cue: 'חזה למעלה, גב ישר', segs: torso, live: (c) => c.dTrunk > 52 },
+    { id: 'chest', cue: 'חזה למעלה, גב ישר', segs: torso, live: (c) => c.dTrunk > 52, guide: trunkBack(36) },
     {
       id: 'valgus', cue: 'דחוף את הברכיים החוצה, בכיוון האצבעות', segs: (s) => [[J(s).hip, J(s).kn], [J(s).kn, J(s).an]],
       live: (c) => {
@@ -118,6 +145,7 @@ const SQUAT: FormSpec = {
         const kn = Math.abs(c.img[L.lKn].x - c.img[L.rKn].x), an = Math.abs(c.img[L.lAn].x - c.img[L.rAn].x);
         return kneeAng(c) < 140 && an > 0.05 && kn < an * 0.75;
       },
+      guide: (c) => { const j = J(c.s); return { joint: j.kn, to: { x: c.img[j.an].x + Math.sign(c.img[j.an].x - (c.img[L.lAn].x + c.img[L.rAn].x) / 2) * 0.01, y: c.img[j.kn].y }, path: [j.hip, 'T', j.an] }; },
     },
   ],
   end: [
@@ -136,11 +164,11 @@ const PUSHUP: FormSpec = {
   checks: [
     {
       id: 'sag', cue: 'הדק בטן — האגן נופל', segs: (s) => [[J(s).sh, J(s).hip], [J(s).hip, J(s).an]],
-      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 150 && hipBelowLine(c); },
+      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 150 && hipBelowLine(c); }, guide: hipInLine,
     },
     {
       id: 'pike', cue: 'האגן גבוה מדי — יישר את הגוף לקו אחד', segs: (s) => [[J(s).sh, J(s).hip], [J(s).hip, J(s).an]],
-      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 140 && !hipBelowLine(c); },
+      live: (c) => { const j = J(c.s); return angle(c.w[j.sh], c.w[j.hip], c.w[j.an]) < 140 && !hipBelowLine(c); }, guide: hipInLine,
     },
   ],
   end: [
@@ -162,8 +190,9 @@ const LATERAL: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
   primary: abduction, rest: 30, work: 70, restIsHigh: false,
   checks: [
-    { id: 'tooHigh', cue: 'עד גובה הכתפיים, לא מעל', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 135 },
-    { id: 'swing', cue: 'בלי תנופה מהגב — הידיים עושות את העבודה', segs: torso, live: (c) => c.dTrunk > 14 },
+    { id: 'tooHigh', cue: 'עד גובה הכתפיים, לא מעל', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => abduction(c) > 135,
+      guide: (c) => { const j = J(c.s), sh = px2(c, j.sh), el = px2(c, j.el), l = gap(sh, el); const out = Math.sign(el.x - sh.x) || Math.sign(sh.x - px2(c, L.nose).x) || 1; return { joint: j.el, to: back(c, { x: sh.x + out * l * 0.99, y: sh.y + l * 0.1 }), path: [j.sh, 'T'] }; } },
+    { id: 'swing', cue: 'בלי תנופה מהגב — הידיים עושות את העבודה', segs: torso, live: (c) => c.dTrunk > 14, guide: trunkBack() },
   ],
   end: [
     { cue: 'הרם עד גובה הכתפיים', bad: (r) => r.max < 68 },
@@ -178,7 +207,7 @@ const PRESS: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
   primary: elbowAng, rest: 105, work: 150, restIsHigh: false,
   checks: [
-    { id: 'arch', cue: 'בלי להתקמר אחורה — בטן אסופה', segs: torso, live: (c) => c.dTrunk > 15 },
+    { id: 'arch', cue: 'בלי להתקמר אחורה — בטן אסופה', segs: torso, live: (c) => c.dTrunk > 15, guide: trunkBack() },
   ],
   end: [
     { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 142 },
@@ -193,7 +222,8 @@ const ROW: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
   primary: elbowAng, rest: 140, work: 105, restIsHigh: true,
   checks: [
-    { id: 'upright', cue: 'התכופף קדימה יותר — גב כמעט מקביל לרצפה', segs: torso, live: (c) => trunk(c) < 22 },
+    { id: 'upright', cue: 'התכופף קדימה יותר — גב כמעט מקביל לרצפה', segs: torso, live: (c) => trunk(c) < 22,
+      guide: (c) => { const j = J(c.s), hip = px2(c, j.hip), sh = px2(c, j.sh), face = Math.sign(c.img[L.nose].x - c.img[j.sh].x) || 1; const r = (58 * Math.PI) / 180; return { joint: j.sh, to: back(c, go(hip, { x: face * Math.sin(r), y: -Math.cos(r) }, gap(hip, sh))), path: [j.hip, 'T'] }; } },
   ],
   end: [
     { cue: 'משוך את המרפק גבוה יותר, צמוד לגוף', bad: (r) => r.min > 102 },
@@ -209,7 +239,8 @@ const OVERHEAD_EXT: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
   primary: elbowAng, rest: 145, work: 85, restIsHigh: true,
   checks: [
-    { id: 'elbowsMove', cue: 'המרפקים זזים — כוון אותם לתקרה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => upperArmFromVertical(c) > 45 },
+    { id: 'elbowsMove', cue: 'המרפקים זזים — כוון אותם לתקרה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => upperArmFromVertical(c) > 45,
+      guide: (c) => { const j = J(c.s), sh = px2(c, j.sh); return { joint: j.el, to: back(c, go(sh, unit(px2(c, j.hip), sh), gap(sh, px2(c, j.el)))), path: [j.sh, 'T'] }; } },
   ],
   end: [
     { cue: 'ישר את הידיים עד הסוף למעלה', bad: (r) => r.max < 138 },
@@ -224,7 +255,8 @@ const RDL: FormSpec = {
   need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
   primary: hipAng, rest: 148, work: 125, restIsHigh: true,
   checks: [
-    { id: 'squatting', cue: 'ברכיים כמעט ישרות — זה לא סקוואט, הישבן הולך אחורה', segs: leg, live: (c) => kneeAng(c) < 110 },
+    { id: 'squatting', cue: 'ברכיים כמעט ישרות — זה לא סקוואט, הישבן הולך אחורה', segs: leg, live: (c) => kneeAng(c) < 110,
+      guide: (c) => { const j = J(c.s), h = px2(c, j.hip), a = px2(c, j.an), k = px2(c, j.kn), m = { x: (h.x + a.x) / 2, y: (h.y + a.y) / 2 }; return { joint: j.kn, to: back(c, { x: m.x + (k.x - m.x) * 0.3, y: m.y + (k.y - m.y) * 0.3 }), path: [j.hip, 'T', j.an] }; } },
   ],
   end: [
     { cue: 'רד נמוך יותר — ישבן אחורה עד שמרגישים מתיחה', bad: (r) => r.min > 118 },
@@ -263,7 +295,7 @@ const PULLDOWN: FormSpec = {
   setup: 'הצב את הטלפון מולך, 2–3 מטר, שיראו אותך מהידיים למעלה ועד המותניים.',
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr]; },
   primary: elbowAng, rest: 135, work: 100, restIsHigh: true,
-  checks: [{ id: 'leanBack', cue: 'בלי להישען אחורה — רק נטייה קלה', segs: torso, live: (c) => c.dTrunk > 30 }],
+  checks: [{ id: 'leanBack', cue: 'בלי להישען אחורה — רק נטייה קלה', segs: torso, live: (c) => c.dTrunk > 30, guide: trunkBack(8) }],
   end: [
     { cue: 'משוך עד הסוף — מרפקים למטה, ליד הגוף', bad: (r) => r.min > 85 },
     { cue: 'ישר את הידיים למעלה בכל חזרה', bad: (r) => r.max < 130 },
@@ -275,7 +307,7 @@ const SEATED_ROW: FormSpec = {
   id: 'seatedRow', he: 'חתירה', view: 'side', sides: 'best', setup: SIDE_ON,
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr, j.hip]; },
   primary: elbowAng, rest: 140, work: 100, restIsHigh: true,
-  checks: [{ id: 'swing', cue: 'בלי להתנדנד עם הגוף — הגב יציב, הידיים מושכות', segs: torso, live: (c) => c.dTrunk > 18 }],
+  checks: [{ id: 'swing', cue: 'בלי להתנדנד עם הגוף — הגב יציב, הידיים מושכות', segs: torso, live: (c) => c.dTrunk > 18, guide: trunkBack() }],
   end: [
     { cue: 'משוך עד הבטן — מרפקים אחורה', bad: (r) => r.min > 105 },
     { cue: 'שחרר את הידיים קדימה עד הסוף', bad: (r) => r.max < 135 },
@@ -286,7 +318,7 @@ const PUSHDOWN: FormSpec = {
   id: 'pushdown', he: 'פשיטת מרפקים', view: 'side', sides: 'best', setup: SIDE_ON,
   need: (s) => { const j = J(s); return [j.sh, j.el, j.wr]; },
   primary: elbowAng, rest: 100, work: 150, restIsHigh: false,
-  checks: [{ id: 'elbowsMove', cue: 'המרפקים צמודים לגוף — רק האמה זזה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => { const j = J(c.s); return 180 - fromVertical(c.w[j.sh], c.w[j.el]) > 32; } }],
+  checks: [{ id: 'elbowsMove', cue: 'המרפקים צמודים לגוף — רק האמה זזה', segs: (s) => [[J(s).sh, J(s).el]], live: (c) => { const j = J(c.s); return 180 - fromVertical(c.w[j.sh], c.w[j.el]) > 32; }, guide: elbowIn }],
   end: [{ cue: 'ישר את הידיים עד הסוף למטה', bad: (r) => r.max < 145 }],
   draw: (s) => [...arm(s), ...torso(s)],
 };
@@ -301,7 +333,7 @@ const LUNGE: FormSpec = {
   setup: 'הצב את הטלפון בצד, 2–3 מטר ממך, בגובה המותניים — שיראו את כל הגוף כולל כפות הרגליים.',
   need: (s) => { const j = J(s); return [j.sh, j.hip, j.kn, j.an]; },
   primary: frontKnee, rest: 138, work: 112, restIsHigh: true,
-  checks: [{ id: 'chest', cue: 'גב זקוף — חזה למעלה', segs: torso, live: (c) => c.dTrunk > 35 }],
+  checks: [{ id: 'chest', cue: 'גב זקוף — חזה למעלה', segs: torso, live: (c) => c.dTrunk > 35, guide: trunkBack(8) }],
   end: [{ cue: 'רד עמוק יותר — הברך האחורית קרוב לרצפה', bad: (r) => r.min > 108 }],
   draw: (s) => [...leg(s), ...torso(s)],
 };
@@ -400,6 +432,10 @@ export interface CoachOut {
   side?: 'L' | 'R';
   /** Set on the frame a rep was counted. */
   rep?: RepRec;
+  /** Where the coach's hand leads: the right place for the part that is wrong, or the depth to reach after a short rep. */
+  guide?: Guide;
+  /** Set on the frame a mistake of the last rep was put right: the cue that worked. */
+  fixed?: string;
 }
 
 /** One counted rep, for the screen and the end-of-set card. */
@@ -422,6 +458,8 @@ export interface SetSummary {
   topFix: string | null;
   /** reps that came back before reaching the depth that counts (not counted) */
   partials: number;
+  /** mistakes that were put right during the set, by their cue */
+  fixed?: string[];
 }
 
 /** Clean reps out of the reps counted: judged arms scaled to reps, so "2 reps · 2/2 clean", never "2 reps · 4/4". null = nothing judged. */
@@ -446,7 +484,32 @@ export function summarize(reps: number, good: number, total: number, recs: RepRe
   return { reps, good, total, clean: cleanReps(reps, good, total), avgDepth: d === null ? null : Math.round(d), avgSec: sc === null ? null : Math.round(sc * 10) / 10, topFix: most >= 2 ? topFix : null, partials };
 }
 
-interface SideState { phase: 'rest' | 'work'; stats: RepStats | null; started: number; reps: number; ema?: number; /** furthest point of the rest position before this rep */ peak?: number }
+/** After a rep that stopped short: where the moving part has to get to. Squats and lunges: the hips down to knee height.
+ *  A limb seen from the side: the forearm (or shin) at the angle that counts. */
+export function reachGuide(sp: FormSpec, c: Ctx, a: number): Omit<Guide, 'kind'> | null {
+  const j = J(c.s);
+  if (sp.id === 'squat' || sp.id === 'lunge') return c.img[j.hip].y < c.img[j.kn].y - 0.01 ? { joint: j.hip, to: { x: c.img[j.hip].x, y: c.img[j.kn].y }, path: ['T', j.kn] } : null;
+  if (c.view !== 'side') return null;
+  const [p, q] = sp.draw(c.s); if (!p || !q || p[1] !== q[0]) return null;
+  const goal = sp.work + (sp.restIsHigh ? -12 : 8); // a little past the line that counts, so a clean rep is clearly in
+  const A = px2(c, p[0]), B = px2(c, p[1]), C = px2(c, q[1]), u = unit(B, A), w = unit(B, C), cr = u.x * w.y - u.y * w.x;
+  if (Math.abs(cr) < 0.2 || (sp.restIsHigh ? a <= goal : a >= goal)) return null; // straight arm: which way it bends isn't clear yet
+  return { joint: q[1], to: back(c, go(B, turn(u, Math.sign(cr) * goal), gap(B, C))), path: [p[1], 'T'] };
+}
+
+interface SideState { phase: 'rest' | 'work'; stats: RepStats | null; started: number; reps: number; ema?: number; /** furthest point of the rest position before this rep */ peak?: number;
+  /** the last turning point, which way it is going now, and the one before: for reps that never reach one of the ends */
+  ext?: number; dir?: 1 | -1; turn?: number; misses?: number }
+
+/** The words for a movement that keeps turning back too early: before the depth that counts ('short'), or before the start position ('ret'). */
+export function missCue(sp: FormSpec, kind: 'short' | 'ret'): string {
+  const ideal = { ms: 99999, trunkMin: 0, trunkMax: 0 }, far = 999;
+  const r: RepStats = kind === 'short'
+    ? { ...ideal, min: sp.restIsHigh ? sp.rest : -far, max: sp.restIsHigh ? far : sp.rest, mMin: far, mMax: far }
+    : { ...ideal, min: sp.restIsHigh ? -far : sp.work, max: sp.restIsHigh ? sp.work : far, mMin: -far, mMax: -far };
+  return sp.end.find((e) => e.bad(r))?.cue ?? PARTIAL;
+}
+const PARTIAL = 'חזרה חלקית — לא נספרה. תעשה טווח תנועה מלא';
 
 export class FormCoach {
   private side: Record<Side, SideState> = { L: { phase: 'rest', stats: null, started: 0, reps: 0 }, R: { phase: 'rest', stats: null, started: 0, reps: 0 } };
@@ -465,6 +528,7 @@ export class FormCoach {
   // trust: the picture's own steadiness, the body's size in it, light and phone tilt
   private prev: { x: number; y: number }[][] = [];
   private jit?: number;
+  private size?: number;
   private level: 0 | 1 | 2 = 1;
   private pending = 0;
   private lastCount = -1e9;
@@ -474,7 +538,13 @@ export class FormCoach {
   constructor(readonly spec: FormSpec) {}
 
   private partials = 0;
-  summary(): SetSummary { return summarize(this.reps, this.good, this.total, this.recs, this.fixes, this.partials); }
+  private upBase?: V2;
+  private trunkDir?: { x: number; y: number; z: number };
+  /** what was wrong in the last judged rep, and whether the last rep stopped short */
+  private lastWrong: string | null = null;
+  private stopped = false;
+  private corrected: string[] = [];
+  summary(): SetSummary { return { ...summarize(this.reps, this.good, this.total, this.recs, this.fixes, this.partials), fixed: [...this.corrected] }; }
 
   /** Say something — at most every 2.5 s, the same words at most every 7 s; fixes beat counting. */
   private say(text: string, kind: NonNullable<CoachOut['cue']>['kind'], t: number): CoachOut['cue'] {
@@ -530,7 +600,9 @@ export class FormCoach {
     const veryDark = !!lt && lt.mean < 16, dark = !!lt && lt.mean < 40, flat = !!lt && lt.std < 22;
     const tilted = f.roll !== undefined && Math.abs(f.roll) > 12;
     const shaky = (this.jit ?? 0) > 0.05, veryShaky = (this.jit ?? 0) > 0.12;
-    const far = body < 0.25, veryFar = body < 0.13;
+    // someone crouching at the bottom of a squat is smaller in the picture, not further away: judge the distance by how big they were lately
+    this.size = Math.max(body, (this.size ?? body) * 0.995);
+    const far = this.size < 0.25, veryFar = this.size < 0.13;
     const raw: 0 | 1 | 2 = veryDark || veryFar || veryShaky ? 0 : dark || flat || tilted || far || shaky ? 1 : 2;
     // down quickly (6 frames), up slowly (15 frames): never green on a hunch
     if (raw === this.level) this.pending = 0;
@@ -561,8 +633,13 @@ export class FormCoach {
     // the person's own posture: learned while resting between reps, so camera tilt and body build don't count as faults
     const trNow = trunk({ w: f.world, img: f.img, aspect: f.aspect, s: sides[0], view, dTrunk: 0 });
     if (sides.every((s) => this.side[s].phase === 'rest' && !this.side[s].stats)) this.trunkBase = this.trunkBase === undefined ? trNow : this.trunkBase * 0.85 + trNow * 0.15;
-    const dTrunk = Math.abs(trNow - (this.trunkBase ?? trNow));
-    const ctxOf = (s: Side): Ctx => ({ w: f.world, img: f.img, aspect: f.aspect, s, view, dTrunk });
+    // measured as the angle between the two directions, so swinging from leaning forward to leaning back counts in full
+    const tv = sub(mid(f.world[L.lSh], f.world[L.rSh]), mid(f.world[L.lHip], f.world[L.rHip])), tl = len(tv), tu = { x: tv.x / tl, y: tv.y / tl, z: tv.z / tl };
+    if (sides.every((s) => this.side[s].phase === 'rest' && !this.side[s].stats)) { const o = this.trunkDir ?? tu; this.trunkDir = { x: o.x * 0.85 + tu.x * 0.15, y: o.y * 0.85 + tu.y * 0.15, z: o.z * 0.85 + tu.z * 0.15 }; }
+    const bd = this.trunkDir ?? tu, dTrunk = (Math.acos(Math.max(-1, Math.min(1, dot(tu, bd) / len(bd)))) * 180) / Math.PI;
+    const upNow = unit({ x: hipM.x * f.aspect, y: hipM.y }, { x: shM.x * f.aspect, y: shM.y });
+    if (sides.every((s) => this.side[s].phase === 'rest' && !this.side[s].stats)) { const o = this.upBase ?? upNow; this.upBase = unit({ x: 0, y: 0 }, { x: o.x * 0.85 + upNow.x * 0.15, y: o.y * 0.85 + upNow.y * 0.15 }); }
+    const ctxOf = (s: Side): Ctx => ({ w: f.world, img: f.img, aspect: f.aspect, s, view, dTrunk, up: this.upBase });
     let cue: CoachOut['cue'];
 
     // live checks, debounced: wrong for 6 frames → red; right for 4 frames → back to green
@@ -590,9 +667,25 @@ export class FormCoach {
       st.ema = st.ema === undefined ? raw : st.ema * 0.45 + raw * 0.55;
       prims[s] = st.ema;
     }
-    let partial = false;
+    let partial = false; let miss: 'short' | 'ret' | null = null, missed = 0;
     const step = (s: Side, a: number, tr: number, m: number) => {
       const st = this.side[s];
+      // turning points: a whole swing that reached neither a counted rep nor a partial one is a miss, and two in a row get a word —
+      // otherwise someone who never straightens the arm would hear nothing and see 0
+      if (st.ext === undefined) { st.ext = a; }
+      else if (!st.dir) { if (Math.abs(a - st.ext) > 12) { st.dir = a > st.ext ? 1 : -1; st.turn = st.ext; st.ext = a; } }
+      else if (st.dir * (a - st.ext) > 0) st.ext = a;
+      else if (Math.abs(a - st.ext) > 12) {
+        const from = st.turn!, to = st.ext, swing = Math.abs(to - from); st.turn = to; st.dir = (-st.dir) as 1 | -1; st.ext = a;
+        // count the swing that ends on the work side: where it started (rest side) and where it got to
+        const towardWork = sp.restIsHigh ? to < from : to > from;
+        if (towardWork && swing >= Math.max(22, 0.4 * Math.abs(sp.rest - sp.work))) {
+          const gotWork = sp.restIsHigh ? to < sp.work : to > sp.work, gotRest = sp.restIsHigh ? from > sp.rest : from < sp.rest;
+          const half = gotRest && !gotWork && (sp.restIsHigh ? sp.rest - to : to - sp.rest) >= 0.55 * Math.abs(sp.rest - sp.work) && Math.abs(to - sp.work) > 8; // the partial-rep rule below speaks for these
+          if (gotWork && gotRest) st.misses = 0;
+          else if (!half) { st.misses = (st.misses ?? 0) + 1; if (st.misses >= 2) { miss = gotWork ? 'ret' : 'short'; missed = st.misses === 2 ? 2 : 1; } }
+        }
+      }
       const inWork = sp.restIsHigh ? a < sp.work : a > sp.work;
       const inRest = sp.restIsHigh ? a > sp.rest : a < sp.rest;
       if (st.phase === 'rest') {
@@ -607,7 +700,7 @@ export class FormCoach {
           st.stats = null; st.started = 0;
         } else if (!st.stats) {
           const p = st.peak ?? a;
-          st.started = t; st.stats = { min: Math.min(a, p), max: Math.max(a, p), ms: 0, trunkMin: tr, trunkMax: tr, mMin: m, mMax: m };
+          st.started = t; st.stats = { min: Math.min(a, p), max: Math.max(a, p), ms: 0, trunkMin: Math.min(tr, this.trunkBase ?? tr), trunkMax: Math.max(tr, this.trunkBase ?? tr), mMin: m, mMax: m };
         }
         if (inWork) st.phase = 'work';
       }
@@ -638,7 +731,7 @@ export class FormCoach {
     if (done.length) this.lastCount = t;
     let allClean = true;
     this.reps = Math.max(this.side.L.reps, this.side.R.reps);
-    let rep: RepRec | undefined;
+    let rep: RepRec | undefined, fixed: string | undefined;
     const span = Math.abs(sp.rest - sp.work) || 1;
     for (const { r, s: who } of done) {
       const depth = Math.round(100 * (sp.restIsHigh ? sp.rest - r.min : r.max - sp.rest) / span);
@@ -652,12 +745,18 @@ export class FormCoach {
       mine.forEach((k) => this.repFaults.delete(k));
       if (endBad) cue = this.say(endBad.cue, 'fix', t) ?? cue;
       if (!clean) allClean = false;
+      // put right: the last rep had a mistake, this one is clean
+      const wrong = mine.length ? sp.checks.find((ch) => ch.id === mine[0].split(':')[0])?.cue ?? null : endBad?.cue ?? null;
+      if (clean && this.lastWrong) { fixed = this.lastWrong; if (!this.corrected.includes(fixed)) this.corrected.push(fixed); }
+      this.lastWrong = wrong; this.stopped = !!endBad && endBad === sp.end.find((e) => e.bad({ ...r, max: sp.restIsHigh ? 999 : r.max, min: sp.restIsHigh ? r.min : -999, ms: 99999 }));
       rep.clean = clean;
       this.recs.push(rep);
     }
-    if (partial) this.partials++;
-    if (partial && judging && !cue) cue = this.say('חזרה חלקית — לא נספרה. תעשה טווח תנועה מלא', 'fix', t);
-    if (!cue && this.reps > before) cue = judging && allClean && this.reps % 3 === 0 ? this.say(praiseFor(this.reps), 'good', t) : this.say(String(this.reps), 'rep', t);
+    if (partial) { this.partials++; this.stopped = true; this.lastWrong = missCue(sp, 'short'); }
+    // a fault in posture is said first; the early turn-back waits for a quiet moment
+    if (miss && judging && !partial) { if (miss === 'short') this.stopped = true; this.partials += missed; this.lastWrong = missCue(sp, miss); if (!cue) cue = this.say(missCue(sp, miss), 'fix', t); }
+    if (partial && judging && !cue) cue = this.say(PARTIAL, 'fix', t);
+    if (!cue && this.reps > before) cue = judging && fixed ? this.say(PRAISE[0], 'good', t) ?? this.say(String(this.reps), 'rep', t) : judging && allClean && this.reps % 3 === 0 ? this.say(praiseFor(this.reps), 'good', t) : this.say(String(this.reps), 'rep', t);
     if (cue && this.reps > before) cue = { ...cue, n: this.reps };
 
     // paint: every drawn segment green while tracked, red when a live check flags it
@@ -668,7 +767,12 @@ export class FormCoach {
       for (const [a, b] of sp.draw(s)) segs.push({ a, b, state: !judging ? 'idle' : red.has(`${a}-${b}`) ? 'bad' : 'good' });
       for (const k of red) { const [a, b] = k.split('-').map(Number); if (!segs.some((x) => x.a === a && x.b === b)) segs.push({ a, b, state: 'bad' }); }
     }
+    // the coach's hand: first a mistake happening now, otherwise the depth the last rep missed
+    let guide: Guide | undefined;
+    if (judging && firstFault?.guide) { const s = sides.find((q) => nowBad.has(`${firstFault.id}:${q}`))!; const g = firstFault.guide(ctxOf(s)); if (g) guide = { ...g, kind: 'fix' }; }
+    if (judging && !guide && this.stopped) { const s = sides.find((q) => this.side[q].stats) ?? sides[0], a = prims[s] ?? sp.rest; if (this.side[s].stats && progressOf(a, sp) > 0.15) { const g = reachGuide(sp, ctxOf(s), a); if (g) guide = { ...g, kind: 'reach' }; } }
     return {
+      guide, fixed,
       status: 'tracking', confidence, issue: judging ? undefined : issue, reps: this.reps, repsL: this.side.L.reps, repsR: this.side.R.reps, segs,
       // a fair warning when the coach stops judging, once
       cue: cue ?? (!judging && issue ? this.say(`${issue}. עד אז אני רק סופר`, 'setup', t) : undefined),

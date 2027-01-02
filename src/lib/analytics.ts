@@ -1,13 +1,10 @@
 // Anonymous usage counting: no cookies, no personal data, no consent banner.
 // Counts the visit (and where it came from, e.g. ?ref=ig) plus a handful of key actions.
-// Two counters: GoatCounter, and our own server (daily totals per channel, see /api/stats).
+// One counter: our own server (daily totals per channel, see /api/stats).
 // Runs only on the live site, so local builds, QA and tests never send anything.
 
-export const GC_ENDPOINT = 'https://boneh-guf.goatcounter.com/count';
-const GC_SCRIPT = 'https://gc.zgo.at/count.js';
-
 export type EventName = 'classes-open' | 'class-book' | 'class-trial' | 'class-cal' | 'timetable-open' | 'naim-member' | 'naim-nonmember' |
-  'cam-open' | 'cam-set' | 'machine-view' | 'water' | 'food-log' | 'plan-start' | 'program-own' | 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog' | 'resto-open' | 'resto-menu' | 'resto-ai' | 'resto-log' | 'resto-build' | 'move-log' | 'steps-log' | 'health-send' | 'piece-taught' | 'piece-log';
+  'cam-open' | 'cam-set' | 'machine-view' | 'water' | 'food-log' | 'plan-start' | 'program-own' | 'backup-on' | 'ai-photo' | 'ai-photo-fix' | 'onboarding-done' | 'workout-start' | 'quick-workout' | 'workout-finish' | 'install' | 'restore-onboarding' | 'explainer-open' | 'explainer-done' | 'scan-shared' | 'scan-off' | 'scan-ai' | 'scan-unknown' | 'scan-taught' | 'scan-catalog' | 'search-catalog' | 'resto-open' | 'resto-menu' | 'resto-ai' | 'resto-log' | 'resto-build' | 'move-log' | 'steps-log' | 'health-send' | 'piece-taught' | 'piece-log' | 'fix-view';
 
 export const EVENT_TITLE: Record<EventName, string> = {
   'classes-open': 'פתח את שיעורי הסטודיו',
@@ -33,6 +30,7 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'workout-finish': 'סיים אימון',
   'piece-taught': 'לימד משקל יחידה',
   'piece-log': 'רשם אוכל ביחידות',
+  'fix-view': 'צפה במאמן מתקן טעות',
   'move-log': 'רשם תנועה חופשית',
   'steps-log': 'הכניס צעדים מהטלפון',
   'health-send': 'שלח תנועה לאפליקציית הבריאות',
@@ -54,17 +52,10 @@ export const EVENT_TITLE: Record<EventName, string> = {
   'resto-build': 'הרכיב מנה בעצמו',
 };
 
-type GoatCounter = { count?: (v: { path: string; title?: string; event?: boolean }) => void };
-declare global {
-  interface Window { goatcounter?: GoatCounter }
-}
-
 /** Only the published site is counted. */
 export function isTrackable(host: string): boolean {
   return host === 'dvir1998.github.io';
 }
-
-const pending: EventName[] = [];
 
 export const HIT_URL = 'https://boneh-guf-server.vercel.app/api/hit';
 const ls = {
@@ -157,20 +148,9 @@ async function countVisit(hasProfile: () => Promise<boolean>) {
   }
 }
 
-function send(name: EventName) {
-  window.goatcounter?.count?.({ path: name, title: EVENT_TITLE[name], event: true });
-}
-
 export function initAnalytics(hasProfile: () => Promise<boolean> = async () => false) {
   if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
   void countVisit(hasProfile);
-  if (document.querySelector('script[data-goatcounter]')) return;
-  const s = document.createElement('script');
-  s.async = true;
-  s.src = GC_SCRIPT;
-  s.dataset.goatcounter = GC_ENDPOINT;
-  s.onload = () => pending.splice(0).forEach(send);
-  document.head.appendChild(s);
   window.addEventListener('appinstalled', () => track('install'));
 }
 
@@ -178,6 +158,4 @@ export function track(name: EventName, code?: string) {
   if (typeof window === 'undefined' || !isTrackable(location.hostname)) return;
   beacon(name, code && /^\d{8,13}$/.test(code) ? `&c=${code}` : '');
   if (name === 'workout-finish') beacon(hourBucket(new Date().getHours()));
-  if (window.goatcounter?.count) send(name);
-  else if (pending.length < 20) pending.push(name);
 }

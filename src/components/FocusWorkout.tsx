@@ -180,7 +180,7 @@ export function FocusWorkout(p: Props) {
       </div>
       {music && <MusicPanel onClose={() => setMusic(false)} />}
       {camOpen && ex && step && (
-        <CameraCoach spec={specFor(ex.id)} exName={ex.he} target={targetTxt}
+        <CameraCoach sex={profile.sex} exId={ex.id} spec={specFor(ex.id)} exName={ex.he} target={targetTxt}
           onClose={(r) => { setCamOpen(false); if (r?.reps) p.onPatch(step.ei, step.si, { reps: r.reps }); }} />
       )}
       {ex && <MuscleInfo ex={ex} open={musclesOpen} onClose={() => setMusclesOpen(false)} onHow={() => { setMusclesOpen(false); p.onHow(ex.id); }} />}

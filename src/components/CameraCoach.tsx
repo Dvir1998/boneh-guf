@@ -1,9 +1,13 @@
 import { Camera, RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cleanReps, FormCoach, L, MirrorCounter, type CoachOut, type FormSpec, type P, type RepRec, type SetSummary } from '../engine/form';
 import { CoachSpeaker, cueParts, countWord, loadCamClips, prefetchCamClips, prioOf, repsWord } from '../lib/coachSpeech';
 import { LandmarkSmoother } from '../lib/oneEuro';
 import { track } from '../lib/analytics';
+import { lastFix, rememberSet } from '../lib/fixMemory';
+import { getVoiceCoach } from '../lib/voice';
+import { CoachFix } from './CoachFix';
 
 /** Result handed back when the person finishes. */
 export interface CoachResult { reps: number; good: number; total: number }
@@ -56,7 +60,7 @@ function jointOf(spec: FormSpec | undefined, side: 'L' | 'R' | undefined): [numb
 
 /** spec: the technique rules for this exercise; without one the camera is a mirror that shows the body and counts reps.
  *  saves: whether the reps go into the workout (the exercise library only practises). */
-export function CameraCoach({ spec, exName, target, onClose, saves = true }: { spec?: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void; saves?: boolean }) {
+export function CameraCoach({ exId = '', spec, exName, target, onClose, saves = true, sex }: { exId?: string; spec?: FormSpec; exName: string; target?: string; onClose: (r?: CoachResult) => void; saves?: boolean; sex?: 'male' | 'female' }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -76,6 +80,16 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
   const [lastRep, setLastRep] = useState<RepRec | null>(null);
   const [sum, setSum] = useState<SetSummary | null>(null);
   const [left, setLeft] = useState(AUTOSAVE_S);
+  // a mistake just put right (a short celebration), and the 3D lesson: before the set, or of this set's main mistake
+  const [won, setWon] = useState<string | null>(null);
+  const [lesson, setLesson] = useState<string | true | null>(null);
+  const [behind, setBehind] = useState<string | null>(null);
+  const before = useRef(spec ? lastFix(spec.id) : null);
+  const coachId = getVoiceCoach();
+  const face = useRef<HTMLImageElement | null>(null);
+  useEffect(() => { const i = new Image(); i.src = `./coach/face-${coachId}.webp`; i.onload = () => { face.current = i; }; }, [coachId]);
+  useEffect(() => { if (!won) return; const id = window.setTimeout(() => setWon(null), 2600); return () => window.clearTimeout(id); }, [won]);
+  const ghost = useRef<{ x: number; y: number; k: number; key: string; t: number } | null>(null);
   const speaker = useRef(new CoachSpeaker());
   speaker.current.muted = muted;
   const smoother = useRef(new LandmarkSmoother());
@@ -121,11 +135,11 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
 
   // the end-of-set card saves by itself, so the person never has to walk to the phone
   useEffect(() => {
-    if (stage !== 'summary') return;
+    if (stage !== 'summary' || lesson) return; // watching the lesson: the card waits
     if (left <= 0) { finish(); return; }
     const id = window.setTimeout(() => setLeft((s) => s - 1), 1000);
     return () => window.clearTimeout(id);
-  }, [stage, left]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stage, left, lesson]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function start(face = facing) {
     setPhase('loading'); setErr(''); setStageBoth('position'); setOut(null); setSaid(null); setSum(null);
@@ -197,6 +211,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
           bursts.current.push({ i: j ? j[1] : L.nose, t: now, c: r.clean === true ? '#22c55e' : r.clean === false ? '#f59e0b' : '#60a5fa' });
           if (st === 'summary') { setStageBoth('go'); setSum(null); } // kept going: the set isn't over after all
         }
+        if (o.fixed && st === 'go') setWon(o.fixed);
         if (o.cue && st === 'go') {
           setSaid(o.cue);
           talk(cueParts(o.cue), o.cue.kind);
@@ -206,6 +221,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
         if (st === 'go' && o.reps > 0 && (now - lastRepAt > SET_END_MS || (goneSince && now - goneSince > AWAY_END_MS))) endSet();
       }
       draw(c, v, smoother.current.apply(img, now), o, now, st);
+      if ((window as unknown as { __coach?: unknown[] }).__coach) (window as unknown as { __guide?: unknown }).__guide = o.guide ?? null;
       (window as unknown as { __coach?: unknown[] }).__coach?.push({ t: Math.round(now), s: o.status, a: o.angles, r: o.reps, c: o.confidence, i: o.issue, l: light && Math.round(light.mean), st, p: o.progress, sd: o.side });
       if (now - lastUi > 100 || o.cue || o.rep) { lastUi = now; setOut(o); }
     };
@@ -215,7 +231,8 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
   function endSet() {
     const s = coach.current.summary();
     if (s.reps > 0) track('cam-set');
-    setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
+    if (spec && s.reps > 0) setBehind(rememberSet(spec.id, s));
+    setWon(null); setSum(s); setLeft(AUTOSAVE_S); setStageBoth('summary'); setSaid(null);
     // fixed lines only, so the coach's recorded voice can say all of them
     const clean = s.clean === null ? '' : s.clean === s.reps ? (s.reps === 1 ? 'נקייה. מושלם' : 'כולן נקיות. מושלם') : 'יש מה לשפר בטכניקה';
     talk(['סט הושלם', repsWord(s.reps), clean].filter(Boolean), 'fix');
@@ -264,6 +281,7 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
       g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 6.5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = bad ? '#ef4444' : idle ? '#60a5fa' : '#22c55e'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, bad ? 12 + 6 * pulse : 10, 0, Math.PI * 2); g.stroke();
     }
+    drawGuide(g, o, at, now, mirrored, st, { ox, oy, w: vw * sc, h: vh * sc });
     // the angle being judged: an arc between the two limbs at the joint, with its degrees
     const j = jointOf(spec, o.side);
     const deg = o.side ? o.angles?.[o.side] : undefined;
@@ -296,6 +314,42 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
     }
   }
 
+  /** The coach's hand on the live picture: the limb as it should be, arrows leading there, and the coach's face at the right place. */
+  function drawGuide(g: CanvasRenderingContext2D, o: CoachOut, at: (i: number) => { x: number; y: number; v: number }, now: number, mirrored: boolean, st: Stage, fit: { ox: number; oy: number; w: number; h: number }) {
+    const gd = st === 'go' && o.status === 'tracking' ? o.guide : undefined, was = ghost.current;
+    if (!gd) { ghost.current = null; return; }
+    const key = `${gd.kind}${gd.joint}`, tx = fit.ox + gd.to.x * fit.w, ty = fit.oy + gd.to.y * fit.h, dt = was ? Math.min(0.1, (now - was.t) / 1000) : 0;
+    // glides to its place instead of trembling with every frame
+    const s = was && was.key === key ? { x: was.x + (tx - was.x) * Math.min(1, dt * 9), y: was.y + (ty - was.y) * Math.min(1, dt * 9), k: Math.min(1, was.k + dt * 4), key, t: now } : { x: tx, y: ty, k: 0, key, t: now };
+    ghost.current = s;
+    const from = at(gd.joint), d = Math.hypot(s.x - from.x, s.y - from.y), fix = gd.kind === 'fix', rgb = fix ? '74,222,128' : '96,165,250';
+    const pts = gd.path.map((q) => (q === 'T' ? s : at(q)));
+    g.save(); g.globalAlpha = s.k;
+    if (!fix && typeof gd.path[1] === 'number' && gd.path[0] === 'T') {
+      // the depth to reach: a line across at the right height
+      g.strokeStyle = `rgba(${rgb},.35)`; g.lineWidth = 16; g.beginPath(); g.moveTo(s.x - 110, s.y); g.lineTo(s.x + 110, s.y); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.setLineDash([16, 12]); g.lineDashOffset = -now / 30; g.beginPath(); g.moveTo(s.x - 110, s.y); g.lineTo(s.x + 110, s.y); g.stroke(); g.setLineDash([]);
+    } else {
+      const line = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); };
+      g.strokeStyle = `rgba(${rgb},.34)`; g.lineWidth = 34; line();
+      g.strokeStyle = `rgba(${rgb},.95)`; g.lineWidth = 9; g.setLineDash([2, 17]); g.lineDashOffset = -now / 26; line(); g.setLineDash([]);
+    }
+    // arrows from where the joint is to where it belongs
+    if (d > 26) {
+      const a = Math.atan2(s.y - from.y, s.x - from.x), n = Math.max(1, Math.min(4, Math.floor(d / 24)));
+      for (let i = 0; i < n; i++) {
+        const q = ((now / 650 + i / n) % 1), x = from.x + (s.x - from.x) * (0.12 + 0.72 * q), y = from.y + (s.y - from.y) * (0.12 + 0.72 * q);
+        g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = s.k * Math.sin(Math.PI * q); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 11; g.beginPath(); g.moveTo(-8, -12); g.lineTo(6, 0); g.lineTo(-8, 12); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.restore();
+      }
+    }
+    // the coach himself marks the spot
+    const r = 23 + 2.5 * Math.sin(now / 170);
+    g.globalAlpha = s.k; g.fillStyle = `rgba(${rgb},.35)`; g.beginPath(); g.arc(s.x, s.y, r + 9, 0, Math.PI * 2); g.fill();
+    if (face.current) { g.save(); g.translate(s.x, s.y); if (mirrored) g.scale(-1, 1); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = '#26345f'; g.fill(); g.clip(); g.drawImage(face.current, -r, -r, r * 2, r * 2); g.restore(); }
+    g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.beginPath(); g.arc(s.x, s.y, r, 0, Math.PI * 2); g.stroke();
+    g.restore();
+  }
+
   function finish() {
     speaker.current.stop();
     const o = outRef.current; stopCamera();
@@ -321,8 +375,9 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
     : out ? { t: `⛔ לא בודק · ${out.issue ?? 'לא רואה מספיק טוב'}`, c: 'rgba(220,38,38,.85)' } : null;
   const prog = out?.progress;
 
-  return (
-    <div className="fixed inset-0 z-[60] bg-black text-white select-none" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
+  // over the whole screen, also when opened from inside an exercise card (a moving card would otherwise clip it)
+  return createPortal(
+    <div className="fixed inset-0 z-[60] bg-black text-white keep-white select-none" role="dialog" aria-modal aria-label={`${spec ? 'מאמן מצלמה' : 'מצלמה'}: ${exName}`}>
       <video ref={video} className="absolute inset-0 w-full h-full object-cover" style={mirror} playsInline muted />
       <canvas ref={canvas} className="absolute inset-0 w-full h-full" style={mirror} aria-hidden />
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.45) 100%)' }} aria-hidden />
@@ -375,7 +430,12 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
             </div>
           )}
           <div className="absolute inset-x-3 bottom-0 space-y-2" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
-            {stage === 'go' && (statusText || out.now || said) && (
+            {stage === 'go' && won && !out.now && !statusText && (
+              <div key={`won-${won}`} className="cam-cue rounded-2xl px-4 py-3 font-extrabold text-lg flex items-center gap-3" role="status" style={{ background: 'linear-gradient(90deg,#15803d,#22c55e)' }}>
+                <img src={`./coach/face-${coachId}.webp`} alt="" className="w-11 h-11 rounded-full bg-white/20 object-cover shrink-0" /><span>תיקנת! 👏 ככה ממשיכים</span>
+              </div>
+            )}
+            {stage === 'go' && (statusText || out.now || (said && !won)) && (
               <div key={statusText || out.now || said?.text} className="cam-cue rounded-2xl px-4 py-3 text-center font-extrabold text-lg" role="status"
                 style={{ background: statusText ? 'rgba(30,36,71,.85)' : out.now ? 'rgba(220,38,38,.88)' : said?.kind === 'fix' ? 'rgba(217,119,6,.88)' : 'rgba(22,163,74,.85)' }}>
                 {statusText || out.now || (said?.n && said.kind !== 'rep' ? `${said.n} · ${said.text}` : said?.text)}
@@ -405,7 +465,14 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
             {spec && sum.reps > 0 && (sum.partials > 0
               ? <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(217,119,6,.22)' }}>↕️ <b>{sum.partials === 1 ? 'חזרה אחת חלקית' : `${sum.partials} חזרות חלקיות`}</b> לא נספרו — הגיעו עד הסוף בכל חזרה</div>
               : <div className="text-sm">👌 <b>טווח תנועה מלא</b> בכל החזרות</div>)}
-            {sum.topFix && <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(217,119,6,.22)' }}>🎯 לסט הבא: <b>{sum.topFix}</b></div>}
+            {behind && <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(22,163,74,.28)' }}>🎉 <b>הטעות מהפעם הקודמת מאחוריך:</b> {behind}</div>}
+            {!!sum.fixed?.length && <div className="text-sm rounded-xl px-3 py-2" style={{ background: 'rgba(22,163,74,.28)' }}>👏 <b>{sum.fixed.length === 1 ? 'תיקנת תוך כדי הסט:' : `תיקנת ${sum.fixed.length} דברים תוך כדי הסט:`}</b> {sum.fixed.join(' · ')}</div>}
+            {sum.topFix && (
+              <div className="text-sm rounded-xl px-3 py-2 flex items-center gap-2" style={{ background: 'rgba(217,119,6,.22)' }}>
+                <span className="flex-1">🎯 לסט הבא: <b>{sum.topFix}</b></span>
+                {spec && <button className="shrink-0 rounded-full min-h-[44px] px-4 font-extrabold bg-white text-[#1E2447]" onClick={() => { speaker.current.stop(); setLesson(sum.topFix); }}>▶ תראה לי</button>}
+              </div>
+            )}
             {sum.avgSec !== null && sum.avgSec < 1.6 && sum.reps >= 3 && <div className="text-sm opacity-90">⏱ החזרות מהירות — נסה 2–3 שניות לחזרה, עם ירידה איטית.</div>}
             <div className="flex gap-2">
               <button className="flex-1 rounded-2xl min-h-[54px] font-extrabold text-lg relative overflow-hidden" style={{ background: '#FF6B4A' }} onClick={finish}>
@@ -432,10 +499,11 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
               </>
             ) : (
               <>
+                {before.current && <p className="rounded-2xl px-3 py-2 text-sm font-bold" style={{ background: 'rgba(217,119,6,.28)' }}>🎯 בפעם הקודמת תיקנו: {before.current.cue}. היום שמים לב לזה.</p>}
                 <p className="leading-relaxed"><b>איך להעמיד את הטלפון:</b> {spec.setup}</p>
                 <ul className="text-sm opacity-85 space-y-1 text-right">
                   <li>🙌 בלי לגעת בטלפון: כשאני רואה אותך — ספירה 3-2-1 ומתחילים. כשתפסיק — אסכם ואשמור לבד.</li>
-                  <li>🟢 ירוק — עושה נכון. 🔴 אדום — המקום שצריך לתקן. הפס בצד מראה כמה עמוק ירדת.</li>
+                  <li>🟢 ירוק — עושה נכון. 🔴 אדום — המקום שצריך לתקן. המאמן מסמן על הגוף לאן להזיז, עם חצים.</li>
                   <li>🔊 המאמן סופר בקול ואומר את התיקון.</li>
                   <li>⚠️ כשהמאמן לא בטוח (חשוך, רחוק, טלפון עקום או רועד) — הוא לא צובע ולא מתקן, רק סופר, ואומר לך מה לשפר.</li>
                   <li>🔒 הכול רץ על הטלפון — הווידאו לא נשמר ולא יוצא מהמכשיר.</li>
@@ -446,10 +514,18 @@ export function CameraCoach({ spec, exName, target, onClose, saves = true }: { s
               <Camera size={20} /> {phase === 'loading' ? 'מכין את המאמן…' : phase === 'error' ? 'לנסות שוב' : 'הפעל מצלמה'}
             </button>
             {phase === 'loading' && <p className="text-xs opacity-70">בפעם הראשונה נטען המודל (כ־15MB). אחר כך זה מיידי, גם בלי אינטרנט.</p>}
+            {spec && phase === 'intro' && <button className="w-full rounded-2xl min-h-[50px] font-bold border" style={{ background: "rgba(255,255,255,.12)", borderColor: "rgba(255,255,255,.35)" }} onClick={() => setLesson(before.current?.cue ?? true)}>🤝 תראה לי קודם איך עושים נכון</button>}
             <button className="text-sm underline opacity-80 min-h-[40px]" onClick={() => onClose()}>לא עכשיו</button>
           </div>
         </div>
       )}
-    </div>
+      {lesson && spec && (
+        <div className="absolute inset-0 z-10 flex flex-col gap-3 p-3" style={{ background: 'rgba(8,12,30,.96)', paddingTop: 'calc(env(safe-area-inset-top) + 12px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }} role="dialog" aria-label="המאמן מראה את התיקון">
+          <div className="flex-1 min-h-0"><CoachFix exId={exId} spec={spec} sex={sex} cue={lesson === true ? null : lesson} only={stage === 'summary'} autoPlay tall /></div>
+          <button className="w-full rounded-2xl min-h-[56px] font-extrabold text-lg shrink-0" style={{ background: '#FF6B4A' }} onClick={() => setLesson(null)}>{stage === 'summary' ? 'הבנתי, חזרה לסיכום' : 'הבנתי, יאללה'}</button>
+        </div>
+      )}
+    </div>,
+    document.body,
   );
 }

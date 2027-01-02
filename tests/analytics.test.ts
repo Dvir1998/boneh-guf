@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_TITLE, GC_ENDPOINT, isTrackable, track } from '../src/lib/analytics';
+import { EVENT_TITLE, HIT_URL, isTrackable, track } from '../src/lib/analytics';
 
 describe('analytics', () => {
   it('counts only on the published site', () => {
@@ -13,8 +13,8 @@ describe('analytics', () => {
     for (const t of Object.values(EVENT_TITLE)) expect(t).toMatch(/[א-ת]/);
   });
 
-  it('points at the boneh-guf counter', () => {
-    expect(GC_ENDPOINT).toBe('https://boneh-guf.goatcounter.com/count');
+  it('counts only on our own server', () => {
+    expect(new URL(HIT_URL).host).toBe('boneh-guf-server.vercel.app');
   });
 
   it('is a safe no-op outside the browser', () => {

@@ -3,6 +3,7 @@ import { trackOnce } from '../lib/analytics';
 import { PlayCircle, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CameraCoach } from '../components/CameraCoach';
+import { CoachFix } from '../components/CoachFix';
 import { specFor } from '../engine/form';
 import { BodyMap } from '../components/BodyMap';
 import { Chips, ExImage, Sheet } from '../components/ui';
@@ -80,6 +81,12 @@ export function ExerciseView() {
   return (
     <Sheet open onClose={() => openExercise(null)} title={ex.he}>
       <div className="space-y-4">
+        {formSpec && (
+          <div>
+            <h3 className="font-extrabold text-lg mb-2">🤝 המאמן מתקן אותך</h3>
+            <CoachFix key={ex.id} exId={ex.id} spec={formSpec} sex={profile.sex} />
+          </div>
+        )}
         {ex.video && <Video id={ex.video} title={ex.he} />}
         {ex.img && <ExImage img={ex.img} alt={`הדגמה של ${ex.he}`} animate className="w-full aspect-[4/3] rounded-2xl" />}
         <div className="flex gap-2 flex-wrap">
@@ -92,7 +99,7 @@ export function ExerciseView() {
             ? <><span className="block font-extrabold">תרגל עם מאמן מצלמה</span><span className="block text-sm muted">מסמן בירוק ובאדום מה נכון ומה לתקן, ואומר לך בקול</span></>
             : <><span className="block font-extrabold">תרגל מול המצלמה</span><span className="block text-sm muted">מראה עם שלד וספירת חזרות (בדיקת טכניקה לתרגיל הזה בדרך)</span></>}</span>
         </button>
-        {cam && <CameraCoach spec={formSpec} exName={ex.he} saves={false} onClose={() => setCam(false)} />}
+        {cam && <CameraCoach sex={profile.sex} spec={formSpec} exId={ex.id} exName={ex.he} saves={false} onClose={() => setCam(false)} />}
         <ExerciseNote key={ex.id} exerciseId={ex.id} />
         {(() => {
           const where = stationFor(ex, profile.gymId); const ph = gymPhotoFor(ex, profile.gymId);

@@ -295,7 +295,7 @@ export function Workout() {
             <button className="btn btn-ghost !py-2 !px-3" onClick={() => setView('focus')} aria-label="מצב פוקוס עם המאמן"><Maximize2 size={20} /></button>
             {cam !== null && active.exercises[cam] && (() => {
               const ce = active.exercises[cam], cx = EX_BY_ID[ce.exerciseId], si = ce.sets.findIndex((x) => !x.done);
-              return <CameraCoach spec={specFor(ce.exerciseId)} exName={cx.he} onClose={(r) => { setCam(null); if (r?.reps && si >= 0) patchSet(cam, si, { reps: r.reps }); }} />;
+              return <CameraCoach sex={profile?.sex} exId={ce.exerciseId} spec={specFor(ce.exerciseId)} exName={cx.he} onClose={(r) => { setCam(null); if (r?.reps && si >= 0) patchSet(cam, si, { reps: r.reps }); }} />;
             })()}
             <button className="btn btn-primary !py-2" onClick={() => finish()}>סיים</button>
           </div>

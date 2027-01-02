@@ -9,6 +9,9 @@ import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
 import { useApp, type Tab } from './lib/store';
 import { useTheme } from './lib/theme';
+import { useEffect } from 'react';
+import { coachOf } from './lib/coach';
+import { setVoiceCoach } from './lib/voice';
 import { UpdateLayer } from './components/UpdateLayer';
 
 const NAV: { t: Tab; l: string; I: typeof Home }[] = [
@@ -21,6 +24,8 @@ const NAV: { t: Tab; l: string; I: typeof Home }[] = [
 
 export default function App() {
   const { ready, profile, tab, setTab, active } = useApp();
+  // the chosen coach speaks everywhere, also on an exercise page opened before any workout
+  useEffect(() => { if (profile) setVoiceCoach(coachOf(profile)); }, [profile]);
   useTheme(); // keeps light/dark in sync with the clock in "auto" mode
   if (!ready) return <div className="min-h-screen grid place-items-center text-4xl">💪</div>;
   if (!profile) return <><Onboarding /><UpdateLayer ready workoutActive={false} /></>;
